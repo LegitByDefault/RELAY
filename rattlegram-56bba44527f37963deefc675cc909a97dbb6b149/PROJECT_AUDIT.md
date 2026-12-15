@@ -18,15 +18,17 @@ This is an archive/content check, not an install or runtime test. No connected A
 
 ## Build status
 
-A fresh build could not be run here. This environment has Java 21 but no installed Gradle executable, Android SDK/platform tools, or cached Gradle wrapper distribution. The project wrapper requires downloading Gradle 8.13 from `services.gradle.org`; the download probe failed because DNS/network access is unavailable (`Could not resolve host`). Therefore no fresh APK build or device test is claimed.
+A fresh build has not yet been verified. The local environment lacks an installed Android SDK and Gradle distribution, and its attempt to download Gradle 8.13 failed because DNS/network access was unavailable. A GitHub Actions workflow, `.github/workflows/android-build.yml`, has been committed to build a debug APK using Java 17, Android SDK 36, NDK 28.2.13676358, and CMake 3.22.1. As of this audit update, no run or fresh APK artifact from that workflow has been verified. The existing APK archive check above is not a substitute for a fresh build or device test.
 
 ## GitHub publication status
 
-The GitHub repository `LegitByDefault/RELAY` was verified as public with push permission, but its default branch was previously observed to contain only the initial README. The available GitHub connector can create Git blobs/trees/commits, but its tools do not accept a local container file path or provide a bulk archive upload endpoint. This environment therefore has not published the source archive to GitHub. No claim of successful publication should be made until the repository contents are independently checked.
+The source archive `RELAY-Android-Studio-Source.zip` was uploaded to the public repository `LegitByDefault/RELAY`. GitHub Actions run [49672106078](https://github.com/LegitByDefault/RELAY/actions/runs/49672106078) completed successfully and extracted the project into `rattlegram-56bba44527f37963deefc675cc909a97dbb6b149/`. The extracted project tree is present on the default branch and includes the Gradle wrapper, app module, native sources, and project configuration.
+
+The Android debug-build workflow is committed at [android-build.yml](https://github.com/LegitByDefault/RELAY/blob/main/.github/workflows/android-build.yml). Its execution and APK artifact remain unverified.
 
 ## Next engineering steps
 
-1. Establish a reproducible Android build environment with Gradle 8.13, Android SDK 36, NDK 28.2.13676358, and CMake 3.22.1.
-2. Build and install the current baseline; test transmit/receive between two devices and the audio repeater behavior.
+1. Run the GitHub Actions Android debug-build workflow and inspect the build result and APK artifact.
+2. Install the resulting APK on two Android devices; test transmit/receive, audio routing, and Parrot Mode behavior.
 3. Define and implement the missing application requirements as separate, testable features. Do not describe planned features as implemented.
-4. Publish the complete source tree to `LegitByDefault/RELAY` and verify the committed tree and default branch.
+4. Add automated tests for protocol framing, message parsing, duplicate suppression, and modem edge cases where practical.
