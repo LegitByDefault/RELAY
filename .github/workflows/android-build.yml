@@ -1,0 +1,46 @@
+name: Android debug build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "rattlegram-56bba44527f37963deefc675cc909a97dbb6b149/**"
+      - ".github/workflows/android-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build components
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+
+      - name: Build debug APK
+        working-directory: rattlegram-56bba44527f37963deefc675cc909a97dbb6b149
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RELAY-debug-apk
+          path: rattlegram-56bba44527f37963deefc675cc909a97dbb6b149/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
