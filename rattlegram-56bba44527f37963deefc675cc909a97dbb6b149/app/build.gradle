@@ -34,6 +34,8 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
+        // Expose deprecated Java API usage during the diagnostic build.
+        options.compilerArgs += ['-Xlint:deprecation']
     }
     externalNativeBuild {
         cmake {
@@ -43,6 +45,7 @@ android {
     }
     buildFeatures {
         viewBinding true
+        buildConfig true
     }
     namespace 'com.legitbydefault.relay'
 }
