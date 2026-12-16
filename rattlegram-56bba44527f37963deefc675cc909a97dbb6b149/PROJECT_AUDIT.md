@@ -1,32 +1,35 @@
 # RELAY project audit — 2026-12-15
 
-## What this source tree contains
+## Verified project baseline
 
-This is an Android application derived from the Rattlegram audio modem project. The Android package namespace and application ID are `com.legitbydefault.relay`; the Gradle configuration declares version `1.18` (version code `19`), min SDK 21, target/compile SDK 36, Android Gradle Plugin 8.13.1, Gradle wrapper 8.13, and NDK 28.2.13676358.
+RELAY is an Android audio-text messaging application derived from the Rattlegram audio modem project. The application ID and namespace are `com.legitbydefault.relay`. The current Gradle configuration declares version `1.18` (version code `19`), min SDK 21, target/compile SDK 36, Android Gradle Plugin 8.13.1, Gradle wrapper 8.13, and NDK 28.2.13676358.
 
 The Java activity and native C++ modem implement audio-based UTF-8 text transmission and reception, call-sign metadata, ping, message history/export, configurable audio sample rates and channels, spectrum/spectrogram display, and a receive-and-repeat mode labelled “Parrot Mode” with delay and duplicate suppression.
 
+The current launcher icon is the user's supplied red/white RELAY icon. Preserve it unchanged in future builds.
+
 ## Features not found in this source tree
 
-A source scan found no implementation of GPS/location exchange, CW/Morse ID, delivery acknowledgements, a contact/address book, dispatch/SAR workflows, or a networked relay/mesh transport. These are not hidden behind the existing Parrot Mode setting: that mode repeats a decoded message over the audio modem.
+A source scan found no implementation of GPS/location exchange, CW/Morse ID, delivery acknowledgements, a contact/address book, dispatch/SAR workflows, or a networked relay/mesh transport. Parrot Mode repeats a decoded message over the audio modem; it is not a networked mesh relay.
 
-## Existing APK check
+## Current build and APK verification
 
-`RELAY-debug.apk` passed ZIP integrity validation. It contains `librelay.so` for arm64-v8a, armeabi-v7a, x86, and x86_64. DEX files contain the RELAY application namespace. SHA-256: `2b6837f136fd1e34a24e5702966746d26bc0b6733262a109c4f104beba0aeebc`.
+GitHub Actions build run [49676899469](https://github.com/LegitByDefault/RELAY/actions/runs/49676899469), commit `1128bb26f6c72614bf90a49a0fe8a9e3c62c70fe`, completed successfully. The `RELAY-debug-apk` artifact was downloaded and the APK passed ZIP integrity validation.
 
-This is an archive/content check, not an install or runtime test. No connected Android device/emulator is available in this environment.
+APK SHA-256: `34eab3ba9c66399a339a419933a359a806e6ff31c34946175801dce33076bc5d`.
 
-## Build status
+The APK contains `librelay.so` for arm64-v8a, armeabi-v7a, x86, and x86_64. The user installed this build successfully after removing an older RELAY installation that occupied the same package ID. The installation conflict was not evidence of a signing-key mismatch.
 
-A fresh build could not be run here. This environment has Java 21 but no installed Gradle executable, Android SDK/platform tools, or cached Gradle wrapper distribution. The project wrapper requires downloading Gradle 8.13 from `services.gradle.org`; the download probe failed because DNS/network access is unavailable (`Could not resolve host`). Therefore no fresh APK build or device test is claimed.
+Installation is verified by the user. Full runtime behavior, two-device transmit/receive, and Parrot Mode have not yet been independently tested.
 
-## GitHub publication status
+## Repository publication
 
-The GitHub repository `LegitByDefault/RELAY` was verified as public with push permission, but its default branch was previously observed to contain only the initial README. The available GitHub connector can create Git blobs/trees/commits, but its tools do not accept a local container file path or provide a bulk archive upload endpoint. This environment therefore has not published the source archive to GitHub. No claim of successful publication should be made until the repository contents are independently checked.
+The complete Android source tree is present in the public `LegitByDefault/RELAY` repository on the default branch. The extracted project is under `rattlegram-56bba44527f37963deefc675cc909a97dbb6b149/`.
 
 ## Next engineering steps
 
-1. Establish a reproducible Android build environment with Gradle 8.13, Android SDK 36, NDK 28.2.13676358, and CMake 3.22.1.
-2. Build and install the current baseline; test transmit/receive between two devices and the audio repeater behavior.
-3. Define and implement the missing application requirements as separate, testable features. Do not describe planned features as implemented.
-4. Publish the complete source tree to `LegitByDefault/RELAY` and verify the committed tree and default branch.
+1. Preserve the modem implementation and supplied red/white launcher icon.
+2. Review message presentation and history behavior before changing the UI; keep received messages separated and identifiable by callsign.
+3. Add developer diagnostics/system information and a useful exportable diagnostic report without exposing private message content by default.
+4. Define each new feature as a separate, testable change. Do not describe planned features as implemented.
+5. Arrange two-device tests for transmit/receive and Parrot Mode before making claims about RF/audio performance.
