@@ -29,6 +29,13 @@ import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
 import android.media.MediaRecorder;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -78,6 +85,7 @@ public class MainActivity extends AppCompatActivity {
 	private ArrayList<Message> repeatedMessages;
 
 	private final int permissionID = 1;
+	private final int notificationPermissionID = 2;
 	private final int audioFormat = AudioFormat.ENCODING_PCM_16BIT;
 	private final int sampleSize = 2;
 	private final int spectrumWidth = 360, spectrumHeight = 128;
@@ -241,8 +249,12 @@ public class MainActivity extends AppCompatActivity {
 						setStatus(getResources().getQuantityString(R.plurals.bits_flipped, result, result), true);
 						if (repeaterMode)
 							repeatMessage();
-						else
-							addMessage(new String(stagedCall).trim(), getString(R.string.received), new String(payload).trim());
+						else {
+							String sender = new String(stagedCall).trim();
+							String text = new String(payload).trim();
+							addMessage(sender, getString(R.string.received), text);
+							notifyIncomingMessage(sender, text);
+						}
 					}
 					break;
 			}
@@ -382,11 +394,11 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
 		super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-		if (requestCode != permissionID)
-			return;
-		for (int i = 0; i < permissions.length; ++i)
-			if (permissions[i].equals(Manifest.permission.RECORD_AUDIO) && grantResults[i] == PackageManager.PERMISSION_GRANTED)
-				initAudioRecord(false);
+		if (requestCode == permissionID) {
+			for (int i = 0; i < permissions.length; ++i)
+				if (permissions[i].equals(Manifest.permission.RECORD_AUDIO) && grantResults[i] == PackageManager.PERMISSION_GRANTED)
+					initAudioRecord(false);
+		}
 	}
 
 	@Override
@@ -530,6 +542,9 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (!permissions.isEmpty())
 			ActivityCompat.requestPermissions(this, permissions.toArray(new String[0]), permissionID);
+		if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+			ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, notificationPermissionID);
+		createNotificationChannels();
 
 		String message = extractIntent(getIntent());
 		if (message != null)
@@ -811,6 +826,7 @@ public class MainActivity extends AppCompatActivity {
 		updateRepeaterDebounceMenu();
 		updateFancyHeaderMenu();
 		updateRepeaterModeMenu();
+		updateNotificationMenu();
 		return true;
 	}
 
@@ -824,6 +840,18 @@ public class MainActivity extends AppCompatActivity {
 		if (id == R.id.action_delete_messages) {
 			if (messages.getCount() > 0)
 				deleteMessages();
+			return true;
+		}
+		if (id == R.id.action_incoming_sound) {
+			boolean enabled = !item.isChecked();
+			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("incomingSound", enabled).apply();
+			item.setChecked(enabled);
+			return true;
+		}
+		if (id == R.id.action_incoming_vibration) {
+			boolean enabled = !item.isChecked();
+			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("incomingVibration", enabled).apply();
+			item.setChecked(enabled);
 			return true;
 		}
 		if (id == R.id.action_conversations) {
@@ -1134,6 +1162,69 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 
+
+
+	private boolean incomingSoundEnabled() {
+		return getPreferences(Context.MODE_PRIVATE).getBoolean("incomingSound", true);
+	}
+
+	private boolean incomingVibrationEnabled() {
+		return getPreferences(Context.MODE_PRIVATE).getBoolean("incomingVibration", true);
+	}
+
+	private void createNotificationChannels() {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
+			return;
+		NotificationManager manager = getSystemService(NotificationManager.class);
+		Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+		for (int mode = 0; mode < 4; ++mode) {
+			boolean withSound = (mode & 1) != 0;
+			boolean withVibration = (mode & 2) != 0;
+			NotificationChannel channel = new NotificationChannel(notificationChannelId(withSound, withVibration),
+				getString(R.string.incoming_notification_channel), NotificationManager.IMPORTANCE_DEFAULT);
+			channel.setSound(withSound ? sound : null, null);
+			channel.enableVibration(withVibration);
+			if (withVibration)
+				channel.setVibrationPattern(new long[]{0, 250, 150, 250});
+			manager.createNotificationChannel(channel);
+		}
+	}
+
+	private String notificationChannelId(boolean sound, boolean vibration) {
+		return "incoming_" + (sound ? "sound" : "silent") + "_" + (vibration ? "vibrate" : "still");
+	}
+
+	private void notifyIncomingMessage(String sender, String message) {
+		if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+			return;
+		boolean sound = incomingSoundEnabled();
+		boolean vibration = incomingVibrationEnabled();
+		Intent intent = new Intent(this, MainActivity.class);
+		intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+		PendingIntent pending = PendingIntent.getActivity(this, 0, intent,
+			PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+		NotificationCompat.Builder builder = new NotificationCompat.Builder(this,
+			Build.VERSION.SDK_INT >= 26 ? notificationChannelId(sound, vibration) : "incoming")
+			.setSmallIcon(R.drawable.ic_baseline_notifications_none_24)
+			.setContentTitle(getString(R.string.incoming_message_from, sender))
+			.setContentText(message)
+			.setStyle(new NotificationCompat.BigTextStyle().bigText(message))
+			.setContentIntent(pending)
+			.setAutoCancel(true)
+			.setPriority(NotificationCompat.PRIORITY_DEFAULT);
+		if (Build.VERSION.SDK_INT < 26) {
+			if (sound)
+				builder.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
+			if (vibration)
+				builder.setVibrate(new long[]{0, 250, 150, 250});
+		}
+		NotificationManagerCompat.from(this).notify((int)(System.currentTimeMillis() & 0x7fffffff), builder.build());
+	}
+
+	private void updateNotificationMenu() {
+		menu.findItem(R.id.action_incoming_sound).setChecked(incomingSoundEnabled());
+		menu.findItem(R.id.action_incoming_vibration).setChecked(incomingVibrationEnabled());
+	}
 
 	private String callFromLog(String entry) {
 		String[] parts = entry.split(" - ", 3);

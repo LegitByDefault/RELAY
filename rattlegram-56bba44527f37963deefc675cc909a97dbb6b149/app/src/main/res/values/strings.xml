@@ -7,6 +7,11 @@
 	<string name="export_messages">Export Message Log</string>
 	<string name="quick_messages">Quick Messages</string>
 	<string name="conversations">Conversations</string>
+	<string name="notification_settings">Incoming Notifications</string>
+	<string name="incoming_sound">Sound</string>
+	<string name="incoming_vibration">Vibration</string>
+	<string name="incoming_notification_channel">RELAY incoming messages</string>
+	<string name="incoming_message_from">Message from %1$s</string>
 	<string name="no_conversations">No messages are available to group by callsign.</string>
 	<string name="quick_messages_empty">No quick messages saved. Select Edit to add some.</string>
 	<string name="edit_quick_messages">Edit Quick Messages</string>

@@ -231,6 +231,14 @@
 				android:title="@string/disable" />
 		</menu>
 	</item>
+	<item android:title="@string/notification_settings">
+		<menu>
+			<group android:checkableBehavior="all">
+				<item android:id="@+id/action_incoming_sound" android:title="@string/incoming_sound" android:checkable="true" />
+				<item android:id="@+id/action_incoming_vibration" android:title="@string/incoming_vibration" android:checkable="true" />
+			</group>
+		</menu>
+	</item>
 	<item
 		android:id="@+id/action_conversations"
 		android:title="@string/conversations" />
