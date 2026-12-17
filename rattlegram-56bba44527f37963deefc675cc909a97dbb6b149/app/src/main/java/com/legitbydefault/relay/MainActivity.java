@@ -1718,6 +1718,9 @@ public class MainActivity extends AppCompatActivity {
 		cwTimer = new Runnable() {
 			@Override public void run() {
 				if (cwCountdown != null) {
+					if (cwManualPending && activityResumed && !modemTxBusy && !decoderBusy && cwAudioTrack == null) {
+						startCwIdNow();
+					}
 					if (!cwAutoEnabled || nextCwIdAt <= 0) cwCountdown.setText(getString(R.string.cw_id_auto_off));
 					else {
 						long remaining = Math.max(0, (nextCwIdAt - System.currentTimeMillis() + 999) / 1000);
