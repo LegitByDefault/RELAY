@@ -826,6 +826,10 @@ public class MainActivity extends AppCompatActivity {
 				deleteMessages();
 			return true;
 		}
+		if (id == R.id.action_quick_messages) {
+			showQuickMessages();
+			return true;
+		}
 		if (id == R.id.action_export_messages) {
 			exportMessages();
 			return true;
@@ -1123,6 +1127,59 @@ public class MainActivity extends AppCompatActivity {
 		builder.setOnCancelListener(dialogInterface -> showSpectrum = false);
 		builder.show();
 		showSpectrum = true;
+	}
+
+
+	private String[] getQuickMessages() {
+		String saved = getPreferences(Context.MODE_PRIVATE).getString("quickMessages", "");
+		if (saved.trim().isEmpty())
+			return new String[0];
+		return saved.split("\n");
+	}
+
+	private void showQuickMessages() {
+		String[] choices = getQuickMessages();
+		AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_AlertDialog);
+		builder.setTitle(R.string.quick_messages);
+		if (choices.length == 0)
+			builder.setMessage(R.string.quick_messages_empty);
+		else
+			builder.setItems(choices, (dialog, which) -> composeMessage(choices[which]));
+		builder.setPositiveButton(R.string.edit, (dialog, which) -> editQuickMessages());
+		builder.setNegativeButton(R.string.close, null);
+		builder.show();
+	}
+
+	private void editQuickMessages() {
+		EditText edit = new EditText(this);
+		edit.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+		edit.setMinLines(6);
+		edit.setMaxLines(12);
+		edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+		edit.setHint(R.string.quick_messages_hint);
+		edit.setText(android.text.TextUtils.join("\n", getQuickMessages()));
+		AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_AlertDialog);
+		builder.setTitle(R.string.edit_quick_messages);
+		builder.setView(edit);
+		builder.setNegativeButton(R.string.cancel, null);
+		builder.setPositiveButton(R.string.save, (dialog, which) -> {
+			StringBuilder valid = new StringBuilder();
+			String[] lines = edit.getText().toString().split("\\r?\\n");
+			for (String line : lines) {
+				String phrase = line.trim();
+				if (phrase.isEmpty())
+					continue;
+				if (phrase.getBytes(StandardCharsets.UTF_8).length > 170) {
+					setStatus(getString(R.string.quick_message_too_long), true);
+					return;
+				}
+				if (valid.length() > 0)
+					valid.append('\n');
+				valid.append(phrase);
+			}
+			getPreferences(Context.MODE_PRIVATE).edit().putString("quickMessages", valid.toString()).apply();
+		});
+		builder.show();
 	}
 
 	private void composeMessage(String temp) {

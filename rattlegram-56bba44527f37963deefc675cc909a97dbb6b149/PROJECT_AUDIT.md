@@ -1,32 +1,42 @@
-# RELAY project audit — 2026-12-15
+# RELAY project audit — 2026-12-17
 
-## What this source tree contains
+## Scope
+This repository is for RELAY only. Preserve the existing RELAY app identity, audio modem, user settings, message history, and supplied app icon.
 
-This is an Android application derived from the Rattlegram audio modem project. The Android package namespace and application ID are `com.legitbydefault.relay`; the Gradle configuration declares version `1.18` (version code `19`), min SDK 21, target/compile SDK 36, Android Gradle Plugin 8.13.1, Gradle wrapper 8.13, and NDK 28.2.13676358.
+## Existing foundation
+- COFDM audio-text transmit and receive using the existing native modem.
+- Callsign metadata and ping.
+- Local message history and TXT export.
+- Configurable audio sample rate, channel selection, and audio source.
+- Spectrum and spectrogram display.
+- Parrot Mode with configurable delay and duplicate debounce.
+- App ID: `com.legitbydefault.relay`; baseline version 1.18 / versionCode 19.
 
-The Java activity and native C++ modem implement audio-based UTF-8 text transmission and reception, call-sign metadata, ping, message history/export, configurable audio sample rates and channels, spectrum/spectrogram display, and a receive-and-repeat mode labelled “Parrot Mode” with delay and duplicate suppression.
+## Confirmed additions and implementation order
+1. Message conversations grouped by sender callsign, timestamps, editable quick messages, and configurable incoming-message sound/vibration notifications.
+2. GPS action inserts editable coordinates into the composer; never transmit location without explicit user action.
+3. Parrot safety controls: hop limit, expiry, filters, queue management, and duplicate suppression, verified with loop tests.
+4. CW/Morse station identification: persistent callsign/speed/tone/interval settings, automatic/manual modes, visible countdown, and manual ID.
+5. CW decoder with decoded text/callsign display.
+6. VOX-triggered recording and voice-to-text with audio-session arbitration.
+7. Configurable code-phrase reactions, each independently controlled.
+8. Radio-focused screen with Receive/Transmit controls, configurable notifications, and auto-dimming.
+9. Delivery confirmation only if a compatible modem-level acknowledgement can be implemented and verified.
 
-## Features not found in this source tree
+## Explicitly deferred
+- Message envelope/protocol redesign.
+- Audio diagnostics.
 
-A source scan found no implementation of GPS/location exchange, CW/Morse ID, delivery acknowledgements, a contact/address book, dispatch/SAR workflows, or a networked relay/mesh transport. These are not hidden behind the existing Parrot Mode setting: that mode repeats a decoded message over the audio modem.
+## Engineering constraints
+- The modem uses a legacy fixed-size 170-byte text payload. Do not fake delivery receipts; mark them blocked if a real compatible acknowledgement cannot be proven without the deferred envelope redesign.
+- GPS permission is requested only when the user invokes GPS insertion; allow editing and manual coordinates.
+- VOX recording/transcription must not interrupt modem receive/transmit or corrupt decoding.
+- CW scheduling must not interrupt active modem TX/RX.
+- Repeater hop/expiry/queue behavior requires duplicate and loop testing.
+- Preserve app ID, modem implementation, settings, history, and icon unless a documented migration is necessary.
 
-## Existing APK check
+## Completed in this change
+- Added persistent editable quick messages. Each non-empty line is a separate phrase; phrases over 170 UTF-8 bytes are rejected. Selecting a phrase opens the existing composer and never transmits automatically.
 
-`RELAY-debug.apk` passed ZIP integrity validation. It contains `librelay.so` for arm64-v8a, armeabi-v7a, x86, and x86_64. DEX files contain the RELAY application namespace. SHA-256: `2b6837f136fd1e34a24e5702966746d26bc0b6733262a109c4f104beba0aeebc`.
-
-This is an archive/content check, not an install or runtime test. No connected Android device/emulator is available in this environment.
-
-## Build status
-
-A fresh build could not be run here. This environment has Java 21 but no installed Gradle executable, Android SDK/platform tools, or cached Gradle wrapper distribution. The project wrapper requires downloading Gradle 8.13 from `services.gradle.org`; the download probe failed because DNS/network access is unavailable (`Could not resolve host`). Therefore no fresh APK build or device test is claimed.
-
-## GitHub publication status
-
-The GitHub repository `LegitByDefault/RELAY` was verified as public with push permission, but its default branch was previously observed to contain only the initial README. The available GitHub connector can create Git blobs/trees/commits, but its tools do not accept a local container file path or provide a bulk archive upload endpoint. This environment therefore has not published the source archive to GitHub. No claim of successful publication should be made until the repository contents are independently checked.
-
-## Next engineering steps
-
-1. Establish a reproducible Android build environment with Gradle 8.13, Android SDK 36, NDK 28.2.13676358, and CMake 3.22.1.
-2. Build and install the current baseline; test transmit/receive between two devices and the audio repeater behavior.
-3. Define and implement the missing application requirements as separate, testable features. Do not describe planned features as implemented.
-4. Publish the complete source tree to `LegitByDefault/RELAY` and verify the committed tree and default branch.
+## Delivery standard
+Each feature stage requires source-controlled changes, tests or explicit test gaps, a successful GitHub Actions Android build, and a descriptively named APK artifact. Do not claim device testing without an actual hardware test.
