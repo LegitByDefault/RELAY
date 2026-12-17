@@ -1362,7 +1362,10 @@ public class MainActivity extends AppCompatActivity {
 		LocationManager manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
 		Location best = null;
 		try {
+			boolean finePermission = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
 			for (String provider : manager.getProviders(true)) {
+				if (!finePermission && !LocationManager.NETWORK_PROVIDER.equals(provider) && !LocationManager.PASSIVE_PROVIDER.equals(provider))
+					continue;
 				Location candidate = manager.getLastKnownLocation(provider);
 				if (candidate != null && (best == null || candidate.getTime() > best.getTime()))
 					best = candidate;
@@ -1381,15 +1384,17 @@ public class MainActivity extends AppCompatActivity {
 			handler.removeCallbacks(locationTimeout);
 		locationListener = new LocationListener() {
 			@Override public void onLocationChanged(@NonNull Location location) {
-				if (activeComposerEdit == null)
-					return;
-				appendLocationToComposer(location);
 				stopLocationRequest(manager);
+				if (activeComposerEdit != null)
+					appendLocationToComposer(location);
 			}
 		};
 		try {
 			boolean requested = false;
+			boolean finePermission = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
 			for (String provider : manager.getProviders(true)) {
+				if (!finePermission && !LocationManager.NETWORK_PROVIDER.equals(provider) && !LocationManager.PASSIVE_PROVIDER.equals(provider))
+					continue;
 				manager.requestLocationUpdates(provider, 0L, 0.0f, locationListener, Looper.getMainLooper());
 				requested = true;
 			}
