@@ -29,6 +29,10 @@ import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
 import android.media.MediaRecorder;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Looper;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -48,6 +52,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.NumberPicker;
@@ -86,6 +91,10 @@ public class MainActivity extends AppCompatActivity {
 
 	private final int permissionID = 1;
 	private final int notificationPermissionID = 2;
+	private final int locationPermissionID = 3;
+	private EditText activeComposerEdit;
+	private LocationListener locationListener;
+	private Runnable locationTimeout;
 	private final int audioFormat = AudioFormat.ENCODING_PCM_16BIT;
 	private final int sampleSize = 2;
 	private final int spectrumWidth = 360, spectrumHeight = 128;
@@ -394,6 +403,17 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
 		super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+		if (requestCode == locationPermissionID) {
+			boolean granted = false;
+			for (int i = 0; i < permissions.length; ++i)
+				if ((permissions[i].equals(Manifest.permission.ACCESS_FINE_LOCATION) || permissions[i].equals(Manifest.permission.ACCESS_COARSE_LOCATION)) && grantResults[i] == PackageManager.PERMISSION_GRANTED)
+					granted = true;
+			if (granted)
+				getCurrentLocationForComposer();
+			else
+				setStatus(getString(R.string.location_permission_denied), true);
+			return;
+		}
 		if (requestCode == permissionID) {
 			for (int i = 0; i < permissions.length; ++i)
 				if (permissions[i].equals(Manifest.permission.RECORD_AUDIO) && grantResults[i] == PackageManager.PERMISSION_GRANTED)
@@ -1326,9 +1346,97 @@ public class MainActivity extends AppCompatActivity {
 		builder.show();
 	}
 
+
+	private void insertGpsLocation(EditText edit) {
+		if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+				ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+			ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, locationPermissionID);
+			return;
+		}
+		getCurrentLocationForComposer();
+	}
+
+	private void getCurrentLocationForComposer() {
+		if (activeComposerEdit == null)
+			return;
+		LocationManager manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+		Location best = null;
+		try {
+			for (String provider : manager.getProviders(true)) {
+				Location candidate = manager.getLastKnownLocation(provider);
+				if (candidate != null && (best == null || candidate.getTime() > best.getTime()))
+					best = candidate;
+			}
+		} catch (SecurityException e) {
+			setStatus(getString(R.string.location_permission_denied), true);
+			return;
+		}
+		if (best != null && System.currentTimeMillis() - best.getTime() < 120000L) {
+			appendLocationToComposer(best);
+			return;
+		}
+		if (locationListener != null)
+			manager.removeUpdates(locationListener);
+		if (locationTimeout != null)
+			handler.removeCallbacks(locationTimeout);
+		locationListener = new LocationListener() {
+			@Override public void onLocationChanged(@NonNull Location location) {
+				if (activeComposerEdit == null)
+					return;
+				appendLocationToComposer(location);
+				stopLocationRequest(manager);
+			}
+		};
+		try {
+			boolean requested = false;
+			for (String provider : manager.getProviders(true)) {
+				manager.requestLocationUpdates(provider, 0L, 0.0f, locationListener, Looper.getMainLooper());
+				requested = true;
+			}
+			if (!requested) {
+				setStatus(getString(R.string.location_unavailable), true);
+				stopLocationRequest(manager);
+				return;
+			}
+			locationTimeout = () -> {
+				setStatus(getString(R.string.location_unavailable), true);
+				stopLocationRequest(manager);
+			};
+			handler.postDelayed(locationTimeout, 15000L);
+		} catch (SecurityException e) {
+			setStatus(getString(R.string.location_permission_denied), true);
+			stopLocationRequest(manager);
+		}
+	}
+
+	private void stopLocationRequest(LocationManager manager) {
+		if (locationListener != null) {
+			try { manager.removeUpdates(locationListener); } catch (SecurityException ignored) { }
+			locationListener = null;
+		}
+		if (locationTimeout != null) {
+			handler.removeCallbacks(locationTimeout);
+			locationTimeout = null;
+		}
+	}
+
+	private void appendLocationToComposer(Location location) {
+		EditText edit = activeComposerEdit;
+		if (edit == null)
+			return;
+		String coordinates = String.format(Locale.US, "GPS: %.5f, %.5f", location.getLatitude(), location.getLongitude());
+		String current = edit.getText().toString();
+		String updated = current.isEmpty() ? coordinates : current + (current.endsWith("\n") ? "" : "\n") + coordinates;
+		edit.setText(updated);
+		edit.setSelection(edit.getText().length());
+	}
+
 	private void composeMessage(String temp) {
 		View view = getLayoutInflater().inflate(R.layout.compose_message, null);
 		EditText edit = view.findViewById(R.id.message);
+		activeComposerEdit = edit;
+		Button gps = view.findViewById(R.id.insert_gps);
+		gps.setOnClickListener(v -> insertGpsLocation(edit));
 		AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_AlertDialog);
 		builder.setTitle(R.string.compose_message);
 		builder.setView(view);
@@ -1348,6 +1456,7 @@ public class MainActivity extends AppCompatActivity {
 				draftText = text;
 		});
 		AlertDialog dialog = builder.show();
+		dialog.setOnDismissListener(d -> { if (activeComposerEdit == edit) activeComposerEdit = null; });
 		TextView left = view.findViewById(R.id.capacity);
 		Context context = this;
 		edit.addTextChangedListener(new TextWatcher() {

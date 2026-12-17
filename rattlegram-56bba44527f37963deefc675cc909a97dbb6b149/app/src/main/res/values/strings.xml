@@ -74,6 +74,9 @@
 	<string name="call_sign">Call Sign</string>
 	<string name="call_hint">Your call sign here</string>
 	<string name="message_hint">Your message here</string>
+	<string name="insert_gps">Insert GPS Location</string>
+	<string name="location_permission_denied">Location permission denied. Message unchanged.</string>
+	<string name="location_unavailable">Current location unavailable. Message unchanged.</string>
 	<string name="carrier_frequency">Carrier Frequency</string>
 	<string name="audio_init_failed">Audio initialization failed. Try other settings. Force Quit and restart might also help.</string>
 	<string name="audio_setup_failed">Audio setup failed. Try other settings.</string>
