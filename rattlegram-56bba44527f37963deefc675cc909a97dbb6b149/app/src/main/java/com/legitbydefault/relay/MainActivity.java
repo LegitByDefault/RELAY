@@ -66,6 +66,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.Iterator;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 
@@ -1029,6 +1031,10 @@ public class MainActivity extends AppCompatActivity {
 			setNoiseSymbols(22);
 			return true;
 		}
+		if (id == R.id.action_repeater_blocked_callsigns) {
+			editRepeaterFilters();
+			return true;
+		}
 		if (id == R.id.action_set_repeater_no_delay) {
 			setRepeaterDelay(0);
 			return true;
@@ -1520,7 +1526,49 @@ public class MainActivity extends AppCompatActivity {
 		setStatus(getString(R.string.transmitting));
 	}
 
+	private Set<String> getBlockedRepeaterCallsigns() {
+		String saved = getPreferences(Context.MODE_PRIVATE).getString("repeaterBlockedCallsigns", "");
+		Set<String> blocked = new HashSet<>();
+		for (String line : saved.split("\\r?\\n")) {
+			String call = line.trim().toUpperCase(Locale.US);
+			if (!call.isEmpty())
+				blocked.add(call);
+		}
+		return blocked;
+	}
+
+	private void editRepeaterFilters() {
+		EditText edit = new EditText(this);
+		edit.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+		edit.setMinLines(5);
+		edit.setMaxLines(10);
+		edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+		edit.setHint(R.string.repeater_blocked_callsigns_hint);
+		edit.setText(getPreferences(Context.MODE_PRIVATE).getString("repeaterBlockedCallsigns", ""));
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.repeater_blocked_callsigns)
+			.setMessage(R.string.repeater_blocked_callsigns_description)
+			.setView(edit)
+			.setNegativeButton(R.string.cancel, null)
+			.setPositiveButton(R.string.save, (dialog, which) -> {
+				StringBuilder normalized = new StringBuilder();
+				for (String line : edit.getText().toString().split("\\r?\\n")) {
+					String call = line.trim().toUpperCase(Locale.US);
+					if (call.isEmpty()) continue;
+					if (normalized.length() > 0) normalized.append('\\n');
+					normalized.append(call);
+				}
+				getPreferences(Context.MODE_PRIVATE).edit().putString("repeaterBlockedCallsigns", normalized.toString()).apply();
+			})
+			.show();
+	}
+
 	private void repeatMessage() {
+		String sender = new String(stagedCall).trim().toUpperCase(Locale.US);
+		if (getBlockedRepeaterCallsigns().contains(sender)) {
+			setStatus(getString(R.string.repeater_filtered, sender), true);
+			return;
+		}
 		Message message = new Message(stagedCall, payload);
 		Iterator<Message> iterator = repeatedMessages.iterator();
 		while (iterator.hasNext()) {

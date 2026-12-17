@@ -198,6 +198,9 @@
 					</group>
 				</menu>
 			</item>
+			<item
+				android:id="@+id/action_repeater_blocked_callsigns"
+				android:title="@string/repeater_blocked_callsigns" />
 			<item android:title="@string/debounce">
 				<menu>
 					<group android:checkableBehavior="single">

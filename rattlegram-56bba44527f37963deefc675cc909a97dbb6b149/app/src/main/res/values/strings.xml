@@ -52,6 +52,10 @@
 	<string name="two_minutes">Two minutes</string>
 	<string name="fancy_header">Fancy Header</string>
 	<string name="repeater_mode">Parrot Mode</string>
+	<string name="repeater_blocked_callsigns">Blocked Callsigns</string>
+	<string name="repeater_blocked_callsigns_description">Messages from these callsigns will not be retransmitted. Enter one callsign per line.</string>
+	<string name="repeater_blocked_callsigns_hint">CALL1\nCALL2</string>
+	<string name="repeater_filtered">Parrot Mode filtered %1$s</string>
 	<string name="delay">Delay</string>
 	<string name="no_delay">No Delay</string>
 	<string name="debounce">Debounce</string>
