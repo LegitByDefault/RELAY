@@ -232,9 +232,6 @@
 		</menu>
 	</item>
 	<item
-		android:id="@+id/action_quick_messages"
-		android:title="@string/quick_messages" />
-	<item
 		android:id="@+id/action_export_messages"
 		android:title="@string/export_messages" />
 	<item android:title="@string/danger_zone">
