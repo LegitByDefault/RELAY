@@ -5,6 +5,13 @@
 	<string name="delete">Delete</string>
 	<string name="delete_messages">Delete Messages</string>
 	<string name="export_messages">Export Message Log</string>
+	<string name="quick_messages">Quick Messages</string>
+	<string name="quick_messages_empty">No quick messages saved. Select Edit to add some.</string>
+	<string name="edit_quick_messages">Edit Quick Messages</string>
+	<string name="quick_messages_hint">One message per line (maximum 170 UTF-8 bytes each)</string>
+	<string name="quick_message_too_long">A quick message exceeds the 170-byte modem limit.</string>
+	<string name="edit">Edit</string>
+	<string name="save">Save</string>
 	<string name="no_messages_to_export">No messages to export</string>
 	<string name="danger_zone">Danger Zone</string>
 	<string name="sample_rate">Sample Rate</string>
