@@ -53,6 +53,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.NumberPicker;
@@ -107,6 +109,12 @@ public class MainActivity extends AppCompatActivity {
 	private TextView status;
 	private AudioRecord audioRecord;
 	private AudioTrack audioTrack;
+	private AudioTrack cwAudioTrack;
+	private TextView cwCountdown;
+	private boolean modemTxBusy, activityResumed, cwAutoEnabled, cwManualPending;
+	private int cwSpeed = 20, cwTone = 700, cwIntervalMinutes = 10;
+	private long nextCwIdAt;
+	private Runnable cwTimer;
 	private boolean fancyHeader;
 	private boolean repeaterMode;
 	private boolean showSpectrum;
@@ -156,7 +164,12 @@ public class MainActivity extends AppCompatActivity {
 				audioTrack.write(outputBuffer, 0, outputBuffer.length);
 			} else {
 				audioTrack.stop();
-				handler.postDelayed(() -> startListening(), 1000);
+				modemTxBusy = false;
+				handler.postDelayed(() -> {
+					if (!activityResumed) return;
+					if (cwManualPending || (cwAutoEnabled && nextCwIdAt > 0 && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
+					else startListening();
+				}, 1000);
 			}
 		}
 	};
@@ -528,6 +541,14 @@ public class MainActivity extends AppCompatActivity {
 		ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
 		status = binding.status;
 		handler = new Handler(getMainLooper());
+		SharedPreferences cwPrefs = getPreferences(Context.MODE_PRIVATE);
+		cwSpeed = cwPrefs.getInt("cwSpeed", 20);
+		cwTone = cwPrefs.getInt("cwTone", 700);
+		cwIntervalMinutes = cwPrefs.getInt("cwIntervalMinutes", 10);
+		cwAutoEnabled = cwPrefs.getBoolean("cwAutoEnabled", false);
+		nextCwIdAt = cwPrefs.getLong("nextCwIdAt", 0L);
+		cwCountdown = binding.cwCountdown;
+		startCwCountdown();
 		setContentView(binding.getRoot());
 		handleInsets();
 		stagedCFO = new float[1];
@@ -855,6 +876,8 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	public boolean onOptionsItemSelected(MenuItem item) {
 		int id = item.getItemId();
+		if (id == R.id.action_cw_id_settings) { showCwIdSettings(); return true; }
+		if (id == R.id.action_cw_id_now) { cwManualPending = true; if (!modemTxBusy && cwAudioTrack == null) startCwIdNow(); else setStatus(getString(R.string.cw_id_queued), true); return true; }
 		if (id == R.id.action_ping) {
 			transmitMessage("");
 			return true;
@@ -1511,6 +1534,8 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void transmitMessage(String message) {
+		if (cwAudioTrack != null) { setStatus(getString(R.string.cw_id_busy), true); return; }
+		modemTxBusy = true;
 		stopListening();
 		byte[] mesg = Arrays.copyOf(message.getBytes(StandardCharsets.UTF_8), payload.length);
 		if (message.length() == 0)
@@ -1584,6 +1609,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (repeaterDebounce > 0)
 			repeatedMessages.add(message);
+		modemTxBusy = true;
 		stopListening();
 		addMessage(new String(stagedCall).trim(), getString(R.string.repeated), new String(payload).trim());
 		configureEncoder(payload, stagedCall, carrierFrequency, noiseSymbols, fancyHeader);
@@ -1595,6 +1621,130 @@ public class MainActivity extends AppCompatActivity {
 			audioTrack.play();
 			setStatus(getString(R.string.transmitting));
 		}, 1000L * repeaterDelay);
+	}
+
+
+	private static final String[] CW_CODES = {
+		".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
+		"-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
+		"..-", "...-", ".--", "-..-", "-.--", "--..",
+		"-----", ".----", "..---", "...--", "....-", ".....", "-....", "--...", "---..", "----.",
+		"-..-."
+	};
+
+	private String cwCode(char c) {
+		if (c >= 'A' && c <= 'Z') return CW_CODES[c - 'A'];
+		if (c >= '0' && c <= '9') return CW_CODES[26 + c - '0'];
+		if (c == '/') return CW_CODES[36];
+		return "";
+	}
+
+	private short[] makeCwSamples(String text) {
+		int unit = Math.max(1, (int)(1.2 * outputRate / cwSpeed));
+		ArrayList<Short> data = new ArrayList<>();
+		double phase = 0.0;
+		for (int i = 0; i < text.length(); ++i) {
+			char c = Character.toUpperCase(text.charAt(i));
+			if (c == ' ') { for (int n = 0; n < unit * 4; ++n) data.add((short)0); continue; }
+			String code = cwCode(c);
+			for (int j = 0; j < code.length(); ++j) {
+				int length = unit * (code.charAt(j) == '-' ? 3 : 1);
+				for (int n = 0; n < length; ++n) {
+					data.add((short)(Math.sin(phase) * 9000.0));
+					phase += 2.0 * Math.PI * cwTone / outputRate;
+					if (phase >= 2.0 * Math.PI) phase -= 2.0 * Math.PI;
+				}
+				for (int n = 0; n < unit; ++n) data.add((short)0);
+			}
+			for (int n = 0; n < unit * 2; ++n) data.add((short)0);
+		}
+		short[] samples = new short[data.size()];
+		for (int i = 0; i < samples.length; ++i) samples[i] = data.get(i);
+		return samples;
+	}
+
+	private void startCwIdNow() {
+		if (!activityResumed || modemTxBusy || cwAudioTrack != null) { cwManualPending = true; return; }
+		cwManualPending = false;
+		String id = callSign == null ? "" : callSign.trim().toUpperCase(Locale.US);
+		if (id.isEmpty() || id.length() > 10 || !id.matches("[A-Z0-9/]+")) {
+			setStatus(getString(R.string.cw_id_invalid_callsign), true);
+			startListening();
+			return;
+		}
+		stopListening();
+		try {
+			short[] samples = makeCwSamples(id);
+			cwAudioTrack = new AudioTrack(AudioManager.STREAM_MUSIC, outputRate, AudioFormat.CHANNEL_OUT_MONO,
+				AudioFormat.ENCODING_PCM_16BIT, samples.length * 2, AudioTrack.MODE_STATIC);
+			if (cwAudioTrack.getState() != AudioTrack.STATE_INITIALIZED) throw new IllegalStateException("CW AudioTrack init failed");
+			cwAudioTrack.write(samples, 0, samples.length);
+			cwAudioTrack.setNotificationMarkerPosition(samples.length);
+			cwAudioTrack.setPlaybackPositionUpdateListener(new AudioTrack.OnPlaybackPositionUpdateListener() {
+				@Override public void onMarkerReached(AudioTrack track) {
+					handler.post(() -> {
+						if (cwAudioTrack != null) { cwAudioTrack.stop(); cwAudioTrack.release(); cwAudioTrack = null; }
+						if (cwAutoEnabled) {
+							nextCwIdAt = System.currentTimeMillis() + cwIntervalMinutes * 60000L;
+							getPreferences(Context.MODE_PRIVATE).edit().putLong("nextCwIdAt", nextCwIdAt).apply();
+						}
+						setStatus(getString(R.string.cw_id_sent), true);
+						handler.postDelayed(() -> {
+							if (!activityResumed) return;
+							if (cwManualPending || (cwAutoEnabled && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
+							else startListening();
+						}, 500);
+					});
+				}
+				@Override public void onPeriodicNotification(AudioTrack track) { }
+			});
+			cwAudioTrack.play();
+			setStatus(getString(R.string.cw_id_transmitting), true);
+		} catch (Exception e) {
+			if (cwAudioTrack != null) { try { cwAudioTrack.release(); } catch (Exception ignored) { } cwAudioTrack = null; }
+			setStatus(getString(R.string.cw_id_audio_error), true);
+			if (activityResumed) startListening();
+		}
+	}
+
+	private void startCwCountdown() {
+		cwTimer = new Runnable() {
+			@Override public void run() {
+				if (cwCountdown != null) {
+					if (!cwAutoEnabled || nextCwIdAt <= 0) cwCountdown.setText(getString(R.string.cw_id_auto_off));
+					else {
+						long remaining = Math.max(0, (nextCwIdAt - System.currentTimeMillis() + 999) / 1000);
+						cwCountdown.setText(getString(R.string.cw_id_countdown, remaining / 60, remaining % 60));
+						if (remaining == 0 && activityResumed && !modemTxBusy && cwAudioTrack == null) startCwIdNow();
+					}
+				}
+				handler.postDelayed(this, 1000);
+			}
+		};
+		handler.post(cwTimer);
+	}
+
+	private void showCwIdSettings() {
+		LinearLayout panel = new LinearLayout(this);
+		panel.setOrientation(LinearLayout.VERTICAL);
+		int pad = (int)(16 * getResources().getDisplayMetrics().density);
+		panel.setPadding(pad, pad, pad, 0);
+		EditText speed = new EditText(this); speed.setSingleLine(true); speed.setInputType(InputType.TYPE_CLASS_NUMBER); speed.setHint(R.string.cw_id_speed); speed.setText(String.valueOf(cwSpeed));
+		EditText tone = new EditText(this); tone.setSingleLine(true); tone.setInputType(InputType.TYPE_CLASS_NUMBER); tone.setHint(R.string.cw_id_tone); tone.setText(String.valueOf(cwTone));
+		EditText interval = new EditText(this); interval.setSingleLine(true); interval.setInputType(InputType.TYPE_CLASS_NUMBER); interval.setHint(R.string.cw_id_interval); interval.setText(String.valueOf(cwIntervalMinutes));
+		CheckBox automatic = new CheckBox(this); automatic.setText(R.string.cw_id_automatic); automatic.setChecked(cwAutoEnabled);
+		panel.addView(speed); panel.addView(tone); panel.addView(interval); panel.addView(automatic);
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog).setTitle(R.string.cw_id_settings).setView(panel)
+			.setNegativeButton(R.string.cancel, null)
+			.setPositiveButton(R.string.save, (dialog, which) -> {
+				int newSpeed, newTone, newInterval;
+				try { newSpeed = Integer.parseInt(speed.getText().toString()); newTone = Integer.parseInt(tone.getText().toString()); newInterval = Integer.parseInt(interval.getText().toString()); }
+				catch (NumberFormatException e) { setStatus(getString(R.string.cw_id_invalid_settings), true); return; }
+				if (newSpeed < 5 || newSpeed > 40 || newTone < 300 || newTone > 1200 || newInterval < 1 || newInterval > 60) { setStatus(getString(R.string.cw_id_invalid_settings), true); return; }
+				cwSpeed = newSpeed; cwTone = newTone; cwIntervalMinutes = newInterval; cwAutoEnabled = automatic.isChecked();
+				nextCwIdAt = cwAutoEnabled ? System.currentTimeMillis() + cwIntervalMinutes * 60000L : 0L;
+				getPreferences(Context.MODE_PRIVATE).edit().putInt("cwSpeed", cwSpeed).putInt("cwTone", cwTone).putInt("cwIntervalMinutes", cwIntervalMinutes).putBoolean("cwAutoEnabled", cwAutoEnabled).putLong("nextCwIdAt", nextCwIdAt).apply();
+			}).show();
 	}
 
 	private void setInputType(ViewGroup np, int it) {
@@ -1663,12 +1813,14 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onResume() {
-		startListening();
+		activityResumed = true;
+		if (!modemTxBusy && cwAudioTrack == null) startListening();
 		super.onResume();
 	}
 
 	@Override
 	protected void onPause() {
+		activityResumed = false;
 		stopListening();
 		storeSettings();
 		super.onPause();
@@ -1676,6 +1828,8 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		if (cwTimer != null) handler.removeCallbacks(cwTimer);
+		if (cwAudioTrack != null) { try { cwAudioTrack.stop(); } catch (Exception ignored) { } cwAudioTrack.release(); cwAudioTrack = null; }
 		audioTrack.stop();
 		destroyEncoder();
 		destroyDecoder();
