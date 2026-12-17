@@ -540,10 +540,10 @@ public class MainActivity extends AppCompatActivity {
 		} else {
 			initAudioRecord(false);
 		}
+		if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+			permissions.add(Manifest.permission.POST_NOTIFICATIONS);
 		if (!permissions.isEmpty())
 			ActivityCompat.requestPermissions(this, permissions.toArray(new String[0]), permissionID);
-		if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-			ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, notificationPermissionID);
 		createNotificationChannels();
 
 		String message = extractIntent(getIntent());
