@@ -232,6 +232,9 @@
 		</menu>
 	</item>
 	<item
+		android:id="@+id/action_conversations"
+		android:title="@string/conversations" />
+	<item
 		android:id="@+id/action_quick_messages"
 		android:title="@string/quick_messages" />
 	<item

@@ -826,6 +826,10 @@ public class MainActivity extends AppCompatActivity {
 				deleteMessages();
 			return true;
 		}
+		if (id == R.id.action_conversations) {
+			showConversations();
+			return true;
+		}
 		if (id == R.id.action_quick_messages) {
 			showQuickMessages();
 			return true;
@@ -1129,6 +1133,55 @@ public class MainActivity extends AppCompatActivity {
 		showSpectrum = true;
 	}
 
+
+
+	private String callFromLog(String entry) {
+		String[] parts = entry.split(" - ", 3);
+		return parts.length >= 3 ? parts[1].trim() : "";
+	}
+
+	private void showConversations() {
+		java.util.LinkedHashMap<String, ArrayList<String>> threads = new java.util.LinkedHashMap<>();
+		for (int i = 0; i < messages.getCount(); ++i) {
+			String entry = messages.getItem(i);
+			String call = callFromLog(entry);
+			if (call.isEmpty())
+				continue;
+			if (!threads.containsKey(call))
+				threads.put(call, new ArrayList<>());
+			threads.get(call).add(entry);
+		}
+		if (threads.isEmpty()) {
+			new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+				.setTitle(R.string.conversations)
+				.setMessage(R.string.no_conversations)
+				.setPositiveButton(R.string.close, null).show();
+			return;
+		}
+		String[] calls = threads.keySet().toArray(new String[0]);
+		String[] labels = new String[calls.length];
+		for (int i = 0; i < calls.length; ++i)
+			labels[i] = calls[i] + " (" + threads.get(calls[i]).size() + ")";
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.conversations)
+			.setItems(labels, (dialog, which) -> showConversation(calls[which], threads.get(calls[which])))
+			.setNegativeButton(R.string.close, null).show();
+	}
+
+	private void showConversation(String call, ArrayList<String> entries) {
+		ArrayList<String> chronological = new ArrayList<>(entries);
+		java.util.Collections.reverse(chronological);
+		ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, chronological);
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(call)
+			.setAdapter(adapter, (dialog, which) -> {
+				String entry = chronological.get(which);
+				String[] parts = entry.split("\\n", 2);
+				if (parts.length == 2 && (parts[0].contains(getString(R.string.received)) || parts[0].contains(getString(R.string.transmitted))))
+					composeMessage(parts[1]);
+			})
+			.setNegativeButton(R.string.close, null).show();
+	}
 
 	private String[] getQuickMessages() {
 		String saved = getPreferences(Context.MODE_PRIVATE).getString("quickMessages", "");

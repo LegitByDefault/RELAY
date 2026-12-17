@@ -6,6 +6,8 @@
 	<string name="delete_messages">Delete Messages</string>
 	<string name="export_messages">Export Message Log</string>
 	<string name="quick_messages">Quick Messages</string>
+	<string name="conversations">Conversations</string>
+	<string name="no_conversations">No messages are available to group by callsign.</string>
 	<string name="quick_messages_empty">No quick messages saved. Select Edit to add some.</string>
 	<string name="edit_quick_messages">Edit Quick Messages</string>
 	<string name="quick_messages_hint">One message per line (maximum 170 UTF-8 bytes each)</string>
