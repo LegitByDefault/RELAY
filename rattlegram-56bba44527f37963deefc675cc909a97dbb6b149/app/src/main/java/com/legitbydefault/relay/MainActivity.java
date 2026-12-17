@@ -1555,7 +1555,7 @@ public class MainActivity extends AppCompatActivity {
 				for (String line : edit.getText().toString().split("\\r?\\n")) {
 					String call = line.trim().toUpperCase(Locale.US);
 					if (call.isEmpty()) continue;
-					if (normalized.length() > 0) normalized.append('\\n');
+					if (normalized.length() > 0) normalized.append('\n');
 					normalized.append(call);
 				}
 				getPreferences(Context.MODE_PRIVATE).edit().putString("repeaterBlockedCallsigns", normalized.toString()).apply();
