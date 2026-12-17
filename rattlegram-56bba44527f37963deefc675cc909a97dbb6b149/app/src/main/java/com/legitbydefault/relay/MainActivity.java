@@ -112,6 +112,7 @@ public class MainActivity extends AppCompatActivity {
 	private AudioTrack cwAudioTrack;
 	private TextView cwCountdown;
 	private boolean modemTxBusy, activityResumed, cwAutoEnabled, cwManualPending;
+	private volatile boolean decoderBusy;
 	private int cwSpeed = 20, cwTone = 700, cwIntervalMinutes = 10;
 	private long nextCwIdAt;
 	private Runnable cwTimer;
@@ -245,27 +246,33 @@ public class MainActivity extends AppCompatActivity {
 				case STATUS_OKAY:
 					break;
 				case STATUS_FAIL:
+					decoderBusy = false;
 					setStatus(getString(R.string.preamble_fail), true);
 					break;
 				case STATUS_NOPE:
+					decoderBusy = false;
 					stagedDecoder(stagedCFO, stagedMode, stagedCall);
 					fromStatus();
 					addLine(new String(stagedCall).trim(), getString(R.string.preamble_nope, stagedMode[0]));
 					break;
 				case STATUS_PING:
+					decoderBusy = false;
 					stagedDecoder(stagedCFO, stagedMode, stagedCall);
 					fromStatus();
 					addLine(new String(stagedCall).trim(), getString(R.string.preamble_ping));
 					break;
 				case STATUS_HEAP:
+					decoderBusy = false;
 					setStatus(getString(R.string.heap_error));
 					audioRecord.stop();
 					break;
 				case STATUS_SYNC:
+					decoderBusy = true;
 					stagedDecoder(stagedCFO, stagedMode, stagedCall);
 					fromStatus();
 					break;
 				case STATUS_DONE:
+					decoderBusy = false;
 					int result = fetchDecoder(payload);
 					if (result < 0) {
 						addLine(new String(stagedCall).trim(), getString(R.string.decoding_failed));
@@ -1664,7 +1671,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void startCwIdNow() {
-		if (!activityResumed || modemTxBusy || cwAudioTrack != null) { cwManualPending = true; return; }
+		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) { cwManualPending = true; return; }
 		cwManualPending = false;
 		String id = callSign == null ? "" : callSign.trim().toUpperCase(Locale.US);
 		if (id.isEmpty() || id.length() > 10 || !id.matches("[A-Z0-9/]+")) {
@@ -1715,7 +1722,7 @@ public class MainActivity extends AppCompatActivity {
 					else {
 						long remaining = Math.max(0, (nextCwIdAt - System.currentTimeMillis() + 999) / 1000);
 						cwCountdown.setText(getString(R.string.cw_id_countdown, remaining / 60, remaining % 60));
-						if (remaining == 0 && activityResumed && !modemTxBusy && cwAudioTrack == null) startCwIdNow();
+						if (remaining == 0 && activityResumed && !modemTxBusy && !decoderBusy && cwAudioTrack == null) startCwIdNow();
 					}
 				}
 				handler.postDelayed(this, 1000);
