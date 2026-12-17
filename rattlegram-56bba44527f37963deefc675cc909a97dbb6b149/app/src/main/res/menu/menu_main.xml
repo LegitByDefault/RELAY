@@ -224,6 +224,7 @@
 			</item>
 		</menu>
 	</item>
+	<item android:title="@string/cw_id_settings"><menu><item android:id="@+id/action_cw_id_settings" android:title="@string/cw_id_configure" /><item android:id="@+id/action_cw_id_now" android:title="@string/cw_id_send_now" /></menu></item>
 	<item android:title="@string/night_mode">
 		<menu>
 			<item
