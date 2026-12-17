@@ -18,6 +18,13 @@
 		android:layout_height="1dp"
 		android:background="@color/thin"/>
 	<TextView
+		android:id="@+id/cwCountdown"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:gravity="center"
+		android:padding="4dp"
+		android:text="@string/cw_id_auto_off" />
+	<TextView
 		android:id="@+id/status"
 		android:text="@string/app_name"
 		android:gravity="center"
