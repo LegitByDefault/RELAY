@@ -21,9 +21,10 @@ This repository is for RELAY only. Preserve the existing RELAY app identity, aud
 6. The tracked source-extraction workflow is intentionally inert. The ZIP at the repository root is an old bootstrap snapshot, not the source of truth. Do not re-enable automatic extraction; edit tracked project files directly.
 
 ## Build verification
-- Latest verified Android debug build: GitHub Actions run 50090435729.
-- Commit: `a9973fbb2ef4c06c64e45dd50d1d81da368191f4`.
-- Result: successful compile/package.
+- Latest verified Android debug build: GitHub Actions run #26 (`50172707178`).
+- Commit: `06cb074f5f61d0758b13ac6711b9c923211ee97f`.
+- Result: successful compile/package; artifact `RELAY-debug-apk` uploaded.
+- Earlier failures #18 and #21–#23 were historical intermediate commits; #26 is the current passing build.
 - This is build verification only. The additions above have not yet been confirmed by an end-to-end test on the user's Android phone and radio.
 
 ## Parrot Mode status and constraints
@@ -35,8 +36,7 @@ This repository is for RELAY only. Preserve the existing RELAY app identity, aud
 
 ## Remaining implementation order
 1. Complete Parrot Mode review: safe receive/transmit scheduling, expiry semantics, and queue behavior only if compatible with the existing modem flow. No fake hop limit.
-2. CW/Morse station identification: persistent callsign/speed/tone/interval settings, automatic/manual modes, visible countdown, and manual ID. Scheduling must not interrupt active modem TX/RX.
-3. CW decoder with decoded text/callsign display.
+2. CW decoder with decoded text/callsign display. Keep CW detection separate from the COFDM decoder state and share the captured audio samples without interrupting modem RX/TX.
 4. VOX-triggered recording and voice-to-text with audio-session arbitration; must not interrupt modem receive/transmit or corrupt decoding.
 5. Configurable code-phrase reactions, each independently controlled.
 6. Radio-focused screen with Receive/Transmit controls, configurable notifications, and auto-dimming.
