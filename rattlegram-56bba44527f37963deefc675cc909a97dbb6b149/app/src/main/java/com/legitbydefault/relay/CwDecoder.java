@@ -84,7 +84,7 @@ final class CwDecoder {
             gapMs += FRAME_MS;
             if (gapMs >= Math.max(180, ditMs * 2.5)) finishCharacter();
             if (gapMs >= Math.max(420, ditMs * 5.5) && candidate.length() > 0 && candidate.charAt(candidate.length()-1) != ' ') candidate.append(' ');
-            if (gapMs >= 1200 && segmentMarks > 0) finishTransmission();
+            if (gapMs >= 2000 && segmentMarks > 0) finishTransmission();
         }
         if (output.length() > 240) output.delete(0, output.length()-240);
     }
