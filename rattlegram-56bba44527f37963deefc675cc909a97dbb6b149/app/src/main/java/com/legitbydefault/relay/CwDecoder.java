@@ -1,6 +1,8 @@
 package com.legitbydefault.relay;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Conservative narrow-band CW detector, isolated from the COFDM decoder. */
@@ -21,12 +23,14 @@ final class CwDecoder {
     private double trackedHz;
     private int stableToneFrames;
     private final StringBuilder code = new StringBuilder(), output = new StringBuilder(), candidate = new StringBuilder();
+    private final List<Integer> markDurations = new ArrayList<>(), gapsBeforeMarks = new ArrayList<>();
     private int segmentMarks, validCharacters, invalidCharacters, validMarks, invalidMarks;
     private double markToneHz, toneHzSum, toneHzSquareSum;
 
     synchronized void reset() {
         keyDown = false; pendingState = -1; pendingFrames = 0; markMs = 0; gapMs = 0;
         ditMs = 120; trackedHz = 0; stableToneFrames = 0; code.setLength(0); output.setLength(0); candidate.setLength(0);
+        markDurations.clear(); gapsBeforeMarks.clear();
         clearSegmentStats();
     }
     synchronized String getText() { return output.toString(); }
@@ -62,28 +66,21 @@ final class CwDecoder {
         if (pendingState == state) pendingFrames++; else { pendingState = state; pendingFrames = 1; }
         if (pendingFrames >= 1 && state != (keyDown ? 1 : 0)) {
             if (state == 1 && !keyDown) {
-                if (gapMs >= Math.max(180, ditMs * 2.5)) finishCharacter();
-                if (gapMs >= Math.max(420, ditMs * 5.5) && candidate.length() > 0 && candidate.charAt(candidate.length()-1) != ' ') candidate.append(' ');
+                gapsBeforeMarks.add(segmentMarks == 0 ? 0 : gapMs);
                 gapMs = 0; keyDown = true; markMs = FRAME_MS; markToneHz = trackedHz;
             } else if (state == 0 && keyDown) {
                 keyDown = false;
                 segmentMarks++;
                 if (markToneHz > 0) { toneHzSum += markToneHz; toneHzSquareSum += markToneHz * markToneHz; }
-                if (markMs >= 40 && markMs <= 900) {
-                    validMarks++;
-                    if (markMs < ditMs * 2) ditMs = clamp((ditMs * 3 + markMs) / 4, 45, 300);
-                    else ditMs = clamp((ditMs * 7 + markMs / 3) / 8, 45, 300);
-                    code.append(markMs >= ditMs * 2 ? '-' : '.');
-                    if (code.length() > 8) code.setLength(0);
-                } else { invalidMarks++; code.setLength(0); }
+                markDurations.add(markMs);
+                if (markMs >= 40 && markMs <= 900) validMarks++;
+                else invalidMarks++;
                 gapMs = 0;
             }
         }
         if (keyDown) markMs += FRAME_MS;
         else {
             gapMs += FRAME_MS;
-            if (gapMs >= Math.max(180, ditMs * 2.5)) finishCharacter();
-            if (gapMs >= Math.max(420, ditMs * 5.5) && candidate.length() > 0 && candidate.charAt(candidate.length()-1) != ' ') candidate.append(' ');
             if (gapMs >= 2000 && segmentMarks > 0) finishTransmission();
         }
         if (output.length() > 240) output.delete(0, output.length()-240);
@@ -96,6 +93,28 @@ final class CwDecoder {
         code.setLength(0);
     }
     private void finishTransmission() {
+        // Estimate the dit from the shortest usable mark in the complete transmission.
+        // Deferring symbol classification avoids misreading the first dash at an unknown speed.
+        ditMs = 300;
+        for (int duration : markDurations)
+            if (duration >= 40 && duration <= 900) ditMs = Math.min(ditMs, duration);
+        ditMs = clamp(ditMs, 45, 300);
+        code.setLength(0);
+        candidate.setLength(0);
+        for (int i = 0; i < markDurations.size(); i++) {
+            int duration = markDurations.get(i);
+            if (duration >= 40 && duration <= 900) {
+                code.append(duration >= ditMs * 2 ? '-' : '.');
+                if (code.length() > 8) { invalidCharacters++; code.setLength(0); }
+            } else {
+                if (code.length() > 0) invalidCharacters++;
+                code.setLength(0);
+            }
+            int gapAfter = i + 1 < gapsBeforeMarks.size() ? gapsBeforeMarks.get(i + 1) : 0;
+            if (gapAfter >= ditMs * 2.5) finishCharacter();
+            if (gapAfter >= ditMs * 5.5 && candidate.length() > 0 && candidate.charAt(candidate.length()-1) != ' ')
+                candidate.append(' ');
+        }
         finishCharacter();
         double meanHz = segmentMarks > 0 ? toneHzSum / segmentMarks : 0;
         double variance = segmentMarks > 0 ? Math.max(0, toneHzSquareSum / segmentMarks - meanHz * meanHz) : Double.MAX_VALUE;
@@ -117,6 +136,7 @@ final class CwDecoder {
     }
     private void clearSegmentStats() {
         segmentMarks = validCharacters = invalidCharacters = validMarks = invalidMarks = 0;
+        markDurations.clear(); gapsBeforeMarks.clear();
         toneHzSum = toneHzSquareSum = 0;
     }
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
