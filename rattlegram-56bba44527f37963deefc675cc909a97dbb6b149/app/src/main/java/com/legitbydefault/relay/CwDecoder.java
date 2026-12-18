@@ -101,7 +101,12 @@ final class CwDecoder {
         double variance = segmentMarks > 0 ? Math.max(0, toneHzSquareSum / segmentMarks - meanHz * meanHz) : Double.MAX_VALUE;
         double validCharacterRatio = validCharacters + invalidCharacters > 0 ? (double) validCharacters / (validCharacters + invalidCharacters) : 0;
         double validMarkRatio = segmentMarks > 0 ? (double) validMarks / segmentMarks : 0;
-        boolean enoughEvidence = segmentMarks >= 5 && validCharacters >= 2;
+        String candidateText = candidate.toString().trim();
+        boolean fullIdentifier = segmentMarks >= 5 && validCharacters >= 2;
+        boolean shortSiteId = segmentMarks >= 3 && validMarks >= 3
+                && validCharacters == 1 && invalidCharacters == 0
+                && candidateText.length() == 1;
+        boolean enoughEvidence = fullIdentifier || shortSiteId;
         boolean stableCarrier = Math.sqrt(variance) <= 75.0;
         boolean cleanMorse = validCharacterRatio >= 0.60 && validMarkRatio >= 0.65;
         if (enoughEvidence && stableCarrier && cleanMorse && candidate.length() > 0) {
