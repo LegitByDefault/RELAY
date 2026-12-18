@@ -55,13 +55,13 @@ final class CwDecoder {
                 stableToneFrames++;
             } else { trackedHz = bestHz; stableToneFrames = 1; }
         } else { trackedHz = 0; stableToneFrames = 0; }
-        int state = tone ? 1 : 0;
+        int state = tone && stableToneFrames >= 2 ? 1 : 0;
         if (pendingState == state) pendingFrames++; else { pendingState = state; pendingFrames = 1; }
         if (pendingFrames >= 1 && state != (keyDown ? 1 : 0)) {
             if (state == 1 && !keyDown) {
                 if (gapMs >= Math.max(180, ditMs * 2.5)) finishCharacter();
                 if (gapMs >= Math.max(420, ditMs * 5.5) && output.length() > 0 && output.charAt(output.length()-1) != ' ') output.append(' ');
-                gapMs = 0; keyDown = true; markMs = 0;
+                gapMs = 0; keyDown = true; markMs = FRAME_MS;
             } else if (state == 0 && keyDown) {
                 keyDown = false;
                 if (markMs >= 40 && markMs <= 900) {
