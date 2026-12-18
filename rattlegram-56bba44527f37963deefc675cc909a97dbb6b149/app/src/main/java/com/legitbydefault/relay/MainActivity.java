@@ -113,6 +113,7 @@ public class MainActivity extends AppCompatActivity {
 	private TextView cwCountdown;
 	private TextView cwDecoded;
 	private CwDecoder cwDecoder;
+	private String lastCwDecodedText = "";
 	private volatile boolean cwDecoderEnabled;
 	private boolean modemTxBusy, activityResumed, cwAutoEnabled, cwManualPending;
 	private volatile boolean decoderBusy;
@@ -231,7 +232,10 @@ public class MainActivity extends AppCompatActivity {
 			if (cwDecoderEnabled && cwDecoder != null && recordChannel != 4) {
 				cwDecoder.process(recordBuffer, recordCount, recordChannel, recordRate);
 				String decoded = cwDecoder.getText();
-				handler.post(() -> { if (cwDecoded != null) cwDecoded.setText(decoded); });
+				if (!decoded.equals(lastCwDecodedText)) {
+					lastCwDecodedText = decoded;
+					handler.post(() -> { if (cwDecoded != null) cwDecoded.setText(decoded); });
+				}
 			}
 			if (!feedDecoder(recordBuffer, recordCount, recordChannel))
 				return;
@@ -902,10 +906,10 @@ public class MainActivity extends AppCompatActivity {
 			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("cwDecoderEnabled", cwDecoderEnabled).apply();
 			item.setChecked(cwDecoderEnabled);
 			cwDecoded.setVisibility(cwDecoderEnabled ? View.VISIBLE : View.GONE);
-			if (!cwDecoderEnabled) { cwDecoder.reset(); cwDecoded.setText(""); }
+			if (!cwDecoderEnabled) { cwDecoder.reset(); lastCwDecodedText = ""; cwDecoded.setText(""); }
 			return true;
 		}
-		if (id == R.id.action_cw_decoder_clear) { cwDecoder.reset(); cwDecoded.setText(""); return true; }
+		if (id == R.id.action_cw_decoder_clear) { cwDecoder.reset(); lastCwDecodedText = ""; cwDecoded.setText(""); return true; }
 		if (id == R.id.action_cw_id_settings) { showCwIdSettings(); return true; }
 		if (id == R.id.action_cw_id_now) { cwManualPending = true; if (!modemTxBusy && cwAudioTrack == null) startCwIdNow(); else setStatus(getString(R.string.cw_id_queued), true); return true; }
 		if (id == R.id.action_ping) {
