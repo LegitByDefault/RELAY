@@ -111,6 +111,9 @@ public class MainActivity extends AppCompatActivity {
 	private AudioTrack audioTrack;
 	private AudioTrack cwAudioTrack;
 	private TextView cwCountdown;
+	private TextView cwDecoded;
+	private CwDecoder cwDecoder;
+	private boolean cwDecoderEnabled;
 	private boolean modemTxBusy, activityResumed, cwAutoEnabled, cwManualPending;
 	private volatile boolean decoderBusy;
 	private int cwSpeed = 20, cwTone = 700, cwIntervalMinutes = 10;
@@ -225,6 +228,11 @@ public class MainActivity extends AppCompatActivity {
 		@Override
 		public void onPeriodicNotification(AudioRecord audioRecord) {
 			audioRecord.read(recordBuffer, 0, recordBuffer.length);
+			if (cwDecoderEnabled && cwDecoder != null && recordChannel != 4) {
+				cwDecoder.process(recordBuffer, recordCount, recordChannel, recordRate);
+				String decoded = cwDecoder.getText();
+				handler.post(() -> { if (cwDecoded != null) cwDecoded.setText(decoded); });
+			}
 			if (!feedDecoder(recordBuffer, recordCount, recordChannel))
 				return;
 			int status = processDecoder();
@@ -555,6 +563,11 @@ public class MainActivity extends AppCompatActivity {
 		cwAutoEnabled = cwPrefs.getBoolean("cwAutoEnabled", false);
 		nextCwIdAt = cwPrefs.getLong("nextCwIdAt", 0L);
 		cwCountdown = binding.cwCountdown;
+		cwDecoded = binding.cwDecoded;
+		cwDecoder = new CwDecoder();
+		cwDecoderEnabled = cwPrefs.getBoolean("cwDecoderEnabled", false);
+		cwDecoded.setVisibility(cwDecoderEnabled ? View.VISIBLE : View.GONE);
+		cwDecoded.setText(cwDecoder.getText());
 		startCwCountdown();
 		setContentView(binding.getRoot());
 		handleInsets();
@@ -877,12 +890,22 @@ public class MainActivity extends AppCompatActivity {
 		updateFancyHeaderMenu();
 		updateRepeaterModeMenu();
 		updateNotificationMenu();
+		menu.findItem(R.id.action_cw_decoder_toggle).setChecked(cwDecoderEnabled);
 		return true;
 	}
 
 	@Override
 	public boolean onOptionsItemSelected(MenuItem item) {
 		int id = item.getItemId();
+		if (id == R.id.action_cw_decoder_toggle) {
+			cwDecoderEnabled = !cwDecoderEnabled;
+			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("cwDecoderEnabled", cwDecoderEnabled).apply();
+			item.setChecked(cwDecoderEnabled);
+			cwDecoded.setVisibility(cwDecoderEnabled ? View.VISIBLE : View.GONE);
+			if (!cwDecoderEnabled) { cwDecoder.reset(); cwDecoded.setText(""); }
+			return true;
+		}
+		if (id == R.id.action_cw_decoder_clear) { cwDecoder.reset(); cwDecoded.setText(""); return true; }
 		if (id == R.id.action_cw_id_settings) { showCwIdSettings(); return true; }
 		if (id == R.id.action_cw_id_now) { cwManualPending = true; if (!modemTxBusy && cwAudioTrack == null) startCwIdNow(); else setStatus(getString(R.string.cw_id_queued), true); return true; }
 		if (id == R.id.action_ping) {
