@@ -20,11 +20,14 @@ final class CwDecoder {
     private int pendingState = -1, pendingFrames, markMs, gapMs, ditMs = 120;
     private double trackedHz;
     private int stableToneFrames;
-    private final StringBuilder code = new StringBuilder(), output = new StringBuilder();
+    private final StringBuilder code = new StringBuilder(), output = new StringBuilder(), candidate = new StringBuilder();
+    private int segmentMarks, validCharacters, invalidCharacters, validMarks, invalidMarks;
+    private double markToneHz, toneHzSum, toneHzSquareSum;
 
     synchronized void reset() {
         keyDown = false; pendingState = -1; pendingFrames = 0; markMs = 0; gapMs = 0;
-        ditMs = 120; trackedHz = 0; stableToneFrames = 0; code.setLength(0); output.setLength(0);
+        ditMs = 120; trackedHz = 0; stableToneFrames = 0; code.setLength(0); output.setLength(0); candidate.setLength(0);
+        clearSegmentStats();
     }
     synchronized String getText() { return output.toString(); }
 
@@ -60,16 +63,19 @@ final class CwDecoder {
         if (pendingFrames >= 1 && state != (keyDown ? 1 : 0)) {
             if (state == 1 && !keyDown) {
                 if (gapMs >= Math.max(180, ditMs * 2.5)) finishCharacter();
-                if (gapMs >= Math.max(420, ditMs * 5.5) && output.length() > 0 && output.charAt(output.length()-1) != ' ') output.append(' ');
-                gapMs = 0; keyDown = true; markMs = FRAME_MS;
+                if (gapMs >= Math.max(420, ditMs * 5.5) && candidate.length() > 0 && candidate.charAt(candidate.length()-1) != ' ') candidate.append(' ');
+                gapMs = 0; keyDown = true; markMs = FRAME_MS; markToneHz = trackedHz;
             } else if (state == 0 && keyDown) {
                 keyDown = false;
+                segmentMarks++;
+                if (markToneHz > 0) { toneHzSum += markToneHz; toneHzSquareSum += markToneHz * markToneHz; }
                 if (markMs >= 40 && markMs <= 900) {
+                    validMarks++;
                     if (markMs < ditMs * 2) ditMs = clamp((ditMs * 3 + markMs) / 4, 45, 300);
                     else ditMs = clamp((ditMs * 7 + markMs / 3) / 8, 45, 300);
                     code.append(markMs >= ditMs * 2 ? '-' : '.');
                     if (code.length() > 8) code.setLength(0);
-                } else code.setLength(0);
+                } else { invalidMarks++; code.setLength(0); }
                 gapMs = 0;
             }
         }
@@ -84,8 +90,28 @@ final class CwDecoder {
     private void finishCharacter() {
         if (code.length() == 0) return;
         Character c = MORSE.get(code.toString());
-        if (c != null) output.append(c.charValue());
+        if (c != null) { candidate.append(c.charValue()); validCharacters++; }
+        else invalidCharacters++;
         code.setLength(0);
+    }
+    private void finishTransmission() {
+        finishCharacter();
+        double meanHz = segmentMarks > 0 ? toneHzSum / segmentMarks : 0;
+        double variance = segmentMarks > 0 ? Math.max(0, toneHzSquareSum / segmentMarks - meanHz * meanHz) : Double.MAX_VALUE;
+        double validCharacterRatio = validCharacters + invalidCharacters > 0 ? (double) validCharacters / (validCharacters + invalidCharacters) : 0;
+        double validMarkRatio = segmentMarks > 0 ? (double) validMarks / segmentMarks : 0;
+        boolean enoughEvidence = segmentMarks >= 5 && validCharacters >= 2;
+        boolean stableCarrier = Math.sqrt(variance) <= 75.0;
+        boolean cleanMorse = validCharacterRatio >= 0.60 && validMarkRatio >= 0.65;
+        if (enoughEvidence && stableCarrier && cleanMorse && candidate.length() > 0) {
+            String accepted = candidate.toString().trim();
+            if (!accepted.isEmpty()) output.append(accepted).append(' ');
+        }
+        candidate.setLength(0); code.setLength(0); clearSegmentStats();
+    }
+    private void clearSegmentStats() {
+        segmentMarks = validCharacters = invalidCharacters = validMarks = invalidMarks = 0;
+        toneHzSum = toneHzSquareSum = 0;
     }
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
     private static double sample(short[] pcm, int frame, int channelSelect) {
