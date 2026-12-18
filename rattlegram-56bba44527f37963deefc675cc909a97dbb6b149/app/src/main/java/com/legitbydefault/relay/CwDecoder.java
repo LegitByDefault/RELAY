@@ -64,7 +64,9 @@ final class CwDecoder {
         } else { trackedHz = 0; stableToneFrames = 0; }
         int state = tone && stableToneFrames >= 2 ? 1 : 0;
         if (pendingState == state) pendingFrames++; else { pendingState = state; pendingFrames = 1; }
-        if (pendingFrames >= 1 && state != (keyDown ? 1 : 0)) {
+        // A single 20 ms tone dropout is treated as fading/static, not a completed mark.
+        int transitionFrames = state == 0 && keyDown ? 2 : 1;
+        if (pendingFrames >= transitionFrames && state != (keyDown ? 1 : 0)) {
             if (state == 1 && !keyDown) {
                 gapsBeforeMarks.add(segmentMarks == 0 ? 0 : gapMs);
                 gapMs = 0; keyDown = true; markMs = FRAME_MS; markToneHz = trackedHz;
