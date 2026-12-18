@@ -73,7 +73,7 @@ final class CwDecoder {
         int state = (tone && stableToneFrames >= 2) || (keyDown && toneLossFrames == 1) ? 1 : 0;
         if (pendingState == state) pendingFrames++; else { pendingState = state; pendingFrames = 1; }
         // The tone-loss hold above already supplies the one-frame hangover.
-        if (pendingFrames >= transitionFrames && state != (keyDown ? 1 : 0)) {
+        if (pendingFrames >= 1 && state != (keyDown ? 1 : 0)) {
             if (state == 1 && !keyDown) {
                 gapsBeforeMarks.add(segmentMarks == 0 ? 0 : gapMs);
                 gapMs = 0; keyDown = true; markMs = FRAME_MS; markToneHz = trackedHz;
