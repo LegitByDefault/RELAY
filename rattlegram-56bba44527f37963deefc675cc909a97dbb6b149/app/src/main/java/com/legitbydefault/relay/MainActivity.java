@@ -228,9 +228,10 @@ public class MainActivity extends AppCompatActivity {
 
 		@Override
 		public void onPeriodicNotification(AudioRecord audioRecord) {
-			audioRecord.read(recordBuffer, 0, recordBuffer.length);
-			if (cwDecoderEnabled && cwDecoder != null && recordChannel != 4) {
-				cwDecoder.process(recordBuffer, recordCount, recordChannel, recordRate);
+			int samplesRead = audioRecord.read(recordBuffer, 0, recordBuffer.length);
+			if (cwDecoderEnabled && cwDecoder != null && recordChannel != 4 && samplesRead > 0) {
+				int cwFramesRead = recordChannel == 0 ? samplesRead : samplesRead / 2;
+				cwDecoder.process(recordBuffer, cwFramesRead, recordChannel, recordRate);
 				String decoded = cwDecoder.getText();
 				if (!decoded.equals(lastCwDecodedText)) {
 					lastCwDecodedText = decoded;
