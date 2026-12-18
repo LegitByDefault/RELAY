@@ -21,7 +21,7 @@ final class CwDecoder {
     private boolean keyDown;
     private int pendingState = -1, pendingFrames, markMs, gapMs, ditMs = 120;
     private double trackedHz;
-    private int stableToneFrames;
+    private int stableToneFrames, toneLossFrames;
     private final StringBuilder code = new StringBuilder(), output = new StringBuilder(), candidate = new StringBuilder();
     private final List<Integer> markDurations = new ArrayList<>(), gapsBeforeMarks = new ArrayList<>();
     private int segmentMarks, validCharacters, invalidCharacters, validMarks, invalidMarks;
@@ -29,7 +29,7 @@ final class CwDecoder {
 
     synchronized void reset() {
         keyDown = false; pendingState = -1; pendingFrames = 0; markMs = 0; gapMs = 0;
-        ditMs = 120; trackedHz = 0; stableToneFrames = 0; code.setLength(0); output.setLength(0); candidate.setLength(0);
+        ditMs = 120; trackedHz = 0; stableToneFrames = 0; toneLossFrames = 0; code.setLength(0); output.setLength(0); candidate.setLength(0);
         markDurations.clear(); gapsBeforeMarks.clear();
         clearSegmentStats();
     }
@@ -57,15 +57,22 @@ final class CwDecoder {
         double purity = sum > 0 ? 2.0 * bestPower / (frames * sum) : 0;
         boolean tone = rms >= 220 && purity >= 0.72;
         if (tone) {
+            toneLossFrames = 0;
             if (trackedHz == 0 || Math.abs(bestHz - trackedHz) <= 50) {
                 trackedHz = trackedHz == 0 ? bestHz : trackedHz * 0.75 + bestHz * 0.25;
                 stableToneFrames++;
             } else { trackedHz = bestHz; stableToneFrames = 1; }
-        } else { trackedHz = 0; stableToneFrames = 0; }
-        int state = tone && stableToneFrames >= 2 ? 1 : 0;
+        } else if (keyDown && toneLossFrames == 0) {
+            // Hold the carrier state through one 20 ms dropout caused by fading or static.
+            toneLossFrames = 1;
+        } else {
+            toneLossFrames++;
+            trackedHz = 0;
+            stableToneFrames = 0;
+        }
+        int state = (tone && stableToneFrames >= 2) || (keyDown && toneLossFrames == 1) ? 1 : 0;
         if (pendingState == state) pendingFrames++; else { pendingState = state; pendingFrames = 1; }
-        // A single 20 ms tone dropout is treated as fading/static, not a completed mark.
-        int transitionFrames = state == 0 && keyDown ? 2 : 1;
+        // The tone-loss hold above already supplies the one-frame hangover.
         if (pendingFrames >= transitionFrames && state != (keyDown ? 1 : 0)) {
             if (state == 1 && !keyDown) {
                 gapsBeforeMarks.add(segmentMarks == 0 ? 0 : gapMs);
