@@ -76,7 +76,7 @@ final class CwDecoder {
         if (pendingFrames >= 1 && state != (keyDown ? 1 : 0)) {
             if (state == 1 && !keyDown) {
                 gapsBeforeMarks.add(segmentMarks == 0 ? 0 : gapMs);
-                gapMs = 0; keyDown = true; markMs = FRAME_MS; markToneHz = trackedHz;
+                gapMs = 0; keyDown = true; markMs = 0; markToneHz = trackedHz;
             } else if (state == 0 && keyDown) {
                 keyDown = false;
                 segmentMarks++;
