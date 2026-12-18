@@ -22,13 +22,13 @@ final class CwDecoder {
     private int stableToneFrames;
     private final StringBuilder code = new StringBuilder(), output = new StringBuilder();
 
-    void reset() {
+    synchronized void reset() {
         keyDown = false; pendingState = -1; pendingFrames = 0; markMs = 0; gapMs = 0;
         ditMs = 120; trackedHz = 0; stableToneFrames = 0; code.setLength(0); output.setLength(0);
     }
-    String getText() { return output.toString(); }
+    synchronized String getText() { return output.toString(); }
 
-    void process(short[] pcm, int sampleCount, int channelSelect, int sampleRate) {
+    synchronized void process(short[] pcm, int sampleCount, int channelSelect, int sampleRate) {
         int channels = channelSelect == 0 ? 1 : 2;
         int frames = Math.min(sampleCount, pcm.length / channels);
         if (frames < 64 || channelSelect == 4) return;

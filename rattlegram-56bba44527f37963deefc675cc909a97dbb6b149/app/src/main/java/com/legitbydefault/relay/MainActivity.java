@@ -113,7 +113,7 @@ public class MainActivity extends AppCompatActivity {
 	private TextView cwCountdown;
 	private TextView cwDecoded;
 	private CwDecoder cwDecoder;
-	private boolean cwDecoderEnabled;
+	private volatile boolean cwDecoderEnabled;
 	private boolean modemTxBusy, activityResumed, cwAutoEnabled, cwManualPending;
 	private volatile boolean decoderBusy;
 	private int cwSpeed = 20, cwTone = 700, cwIntervalMinutes = 10;
