@@ -94,6 +94,50 @@ final class CwDecoder {
         }
         if (output.length() > 240) output.delete(0, output.length()-240);
     }
+    private int estimateDitMs() {
+        List<Integer> markCandidates = new ArrayList<>();
+        for (int duration : markDurations) {
+            if (duration < 40 || duration > 900) continue;
+            addTimingCandidate(markCandidates, duration);
+            addTimingCandidate(markCandidates, duration / 3);
+        }
+        int estimate = strongestTimingCluster(markCandidates, 120);
+        // gapsBeforeMarks[i] is the quiet interval before mark i. Only gaps
+        // shorter than a character boundary can contribute one-dit evidence.
+        List<Integer> combined = new ArrayList<>(markCandidates);
+        int intraCharacterLimit = (int) Math.ceil(estimate * 2.5);
+        for (int i = 1; i < gapsBeforeMarks.size(); i++) {
+            int correctedGap = gapsBeforeMarks.get(i) - FRAME_MS;
+            if (correctedGap >= 40 && correctedGap < intraCharacterLimit)
+                addTimingCandidate(combined, correctedGap);
+        }
+        return clamp(strongestTimingCluster(combined, estimate), 45, 300);
+    }
+
+    private static void addTimingCandidate(List<Integer> candidates, int value) {
+        if (value >= 45 && value <= 300) candidates.add(value);
+    }
+
+    private static int strongestTimingCluster(List<Integer> values, int fallback) {
+        if (values.isEmpty()) return fallback;
+        int bestCount = 0, bestCenter = fallback;
+        for (int seed : values) {
+            int tolerance = Math.max(12, seed / 5);
+            int count = 0, sum = 0;
+            for (int value : values) {
+                if (Math.abs(value - seed) <= tolerance) {
+                    count++;
+                    sum += value;
+                }
+            }
+            if (count > bestCount) {
+                bestCount = count;
+                bestCenter = Math.round((float) sum / count);
+            }
+        }
+        return bestCount >= 2 ? bestCenter : fallback;
+    }
+
     private void finishCharacter() {
         if (code.length() == 0) return;
         Character c = MORSE.get(code.toString());
@@ -102,12 +146,10 @@ final class CwDecoder {
         code.setLength(0);
     }
     private void finishTransmission() {
-        // Estimate the dit from the shortest usable mark in the complete transmission.
-        // Deferring symbol classification avoids misreading the first dash at an unknown speed.
-        ditMs = 300;
-        for (int duration : markDurations)
-            if (duration >= 40 && duration <= 900) ditMs = Math.min(ditMs, duration);
-        ditMs = clamp(ditMs, 45, 300);
+        // Estimate one dit from both mark lengths and intra-character gaps.
+        // A dash contributes duration/3 as a timing candidate, so an all-dash
+        // identifier (for example O) is not mistaken for an all-dot character.
+        ditMs = estimateDitMs();
         code.setLength(0);
         candidate.setLength(0);
         for (int i = 0; i < markDurations.size(); i++) {
