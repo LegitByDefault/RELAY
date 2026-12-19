@@ -67,24 +67,24 @@ public class CwDecoderTest {
         private final CwDecoder decoder;
         private final Random random = new Random(23);
         private final int noise;
+        private final short[] pending = new short[FRAME];
+        private int used;
         private double phase;
         Signal(CwDecoder decoder, int noise) { this.decoder = decoder; this.noise = noise; }
         void tone(int ms) { emit(ms, true); }
         void silence(int ms) { emit(ms, false); }
         private void emit(int ms, boolean on) {
             int samples = (int)Math.round(RATE * ms / 1000.0);
-            int offset = 0;
-            while (offset < samples) {
-                short[] frame = new short[FRAME];
-                int count = Math.min(FRAME, samples - offset);
-                for (int i = 0; i < count; i++) {
-                    double value = (on ? 7000 * Math.sin(phase) : 0) + noise * random.nextGaussian();
-                    frame[i] = (short)Math.max(-32768, Math.min(32767, Math.round(value)));
-                    phase += 2 * Math.PI * 700 / RATE;
-                }
-                decoder.process(frame, FRAME, 0, RATE);
-                offset += count;
+            for (int i = 0; i < samples; i++) {
+                double value = (on ? 7000 * Math.sin(phase) : 0) + noise * random.nextGaussian();
+                pending[used++] = (short)Math.max(-32768, Math.min(32767, Math.round(value)));
+                phase += 2 * Math.PI * 700 / RATE;
+                if (used == FRAME) flush();
             }
+        }
+        private void flush() {
+            decoder.process(pending.clone(), FRAME, 0, RATE);
+            used = 0;
         }
     }
 }
