@@ -27,7 +27,7 @@ public class CwDecoderTest {
 
     @Test public void decodesMixedCallsignAtSeveralSpeeds() {
         for (int wpm : new int[] {10, 15, 20, 25}) {
-            assertEquals("K6GWE", decode("K6GWE", wpm, 150));
+            assertEquals("K6GWE at " + wpm + " WPM", "K6GWE", decode("K6GWE", wpm, 150));
         }
     }
 
