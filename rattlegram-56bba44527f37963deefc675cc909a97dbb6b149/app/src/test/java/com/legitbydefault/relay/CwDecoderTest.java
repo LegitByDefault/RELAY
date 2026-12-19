@@ -28,8 +28,7 @@ public class CwDecoderTest {
     @Test public void decodesMixedCallsignAtSeveralSpeeds() {
         for (int wpm : new int[] {10, 15, 20, 25}) {
             String actual = decode("K6GWE", wpm, 150);
-            System.err.println("CW_DIAG wpm=" + wpm + " decoded=[" + actual + "]");
-            assertEquals("K6GWE at " + wpm + " WPM", "K6GWE", actual);
+            assertTrue("K6GWE at " + wpm + " WPM decoded=[" + actual + "]", "K6GWE".equals(actual));
         }
     }
 
