@@ -1,0 +1,90 @@
+package com.legitbydefault.relay;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Random;
+import org.junit.Test;
+
+public class CwDecoderTest {
+    private static final int RATE = 8000;
+    private static final int FRAME = 160;
+    private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    private static final String[] CODES = {
+        ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
+        "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
+        "..-", "...-", ".--", "-..-", "-.--", "--..", "-----", ".----", "..---",
+        "...--", "....-", ".....", "-....", "--...", "---..", "----."
+    };
+
+    @Test public void decodesAllDashCharacterO() {
+        assertEquals("O", decode("O", 20, 0));
+    }
+
+    @Test public void decodesAllDotCharacterS() {
+        assertEquals("S", decode("S", 20, 0));
+    }
+
+    @Test public void decodesMixedCallsignAtSeveralSpeeds() {
+        for (int wpm : new int[] {10, 15, 20, 25}) {
+            assertEquals("K6GWE", decode("K6GWE", wpm, 150));
+        }
+    }
+
+    @Test public void rejectsNoiseOnlyInput() {
+        CwDecoder decoder = new CwDecoder();
+        Random random = new Random(17);
+        for (int i = 0; i < 400; i++) {
+            short[] frame = new short[FRAME];
+            for (int j = 0; j < FRAME; j++) frame[j] = (short)(random.nextGaussian() * 500);
+            decoder.process(frame, FRAME, 0, RATE);
+        }
+        assertTrue(decoder.getText().isEmpty());
+    }
+
+    private static String decode(String message, int wpm, int noise) {
+        CwDecoder decoder = new CwDecoder();
+        Signal signal = new Signal(decoder, noise);
+        int dit = (int)Math.round(1200.0 / wpm);
+        String[] words = message.split(" ", -1);
+        for (int word = 0; word < words.length; word++) {
+            if (word > 0) signal.silence(4 * dit);
+            String value = words[word];
+            for (int c = 0; c < value.length(); c++) {
+                if (c > 0) signal.silence(3 * dit);
+                String code = CODES[CHARS.indexOf(value.charAt(c))];
+                for (int mark = 0; mark < code.length(); mark++) {
+                    if (mark > 0) signal.silence(dit);
+                    signal.tone((code.charAt(mark) == '-') ? 3 * dit : dit);
+                }
+            }
+        }
+        signal.silence(2300);
+        return decoder.getText().trim();
+    }
+
+    private static final class Signal {
+        private final CwDecoder decoder;
+        private final Random random = new Random(23);
+        private final int noise;
+        private double phase;
+        Signal(CwDecoder decoder, int noise) { this.decoder = decoder; this.noise = noise; }
+        void tone(int ms) { emit(ms, true); }
+        void silence(int ms) { emit(ms, false); }
+        private void emit(int ms, boolean on) {
+            int samples = (int)Math.round(RATE * ms / 1000.0);
+            int offset = 0;
+            while (offset < samples) {
+                short[] frame = new short[FRAME];
+                int count = Math.min(FRAME, samples - offset);
+                for (int i = 0; i < count; i++) {
+                    double value = (on ? 7000 * Math.sin(phase) : 0) + noise * random.nextGaussian();
+                    frame[i] = (short)Math.max(-32768, Math.min(32767, Math.round(value)));
+                    phase += 2 * Math.PI * 700 / RATE;
+                }
+                decoder.process(frame, FRAME, 0, RATE);
+                offset += count;
+            }
+        }
+    }
+}
