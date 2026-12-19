@@ -130,9 +130,10 @@ final class CwDecoder {
                     sum += value;
                 }
             }
-            if (count > bestCount) {
+            int center = Math.round((float) sum / count);
+            if (count > bestCount || (count == bestCount && center < bestCenter)) {
                 bestCount = count;
-                bestCenter = Math.round((float) sum / count);
+                bestCenter = center;
             }
         }
         return bestCount >= 2 ? bestCenter : fallback;
