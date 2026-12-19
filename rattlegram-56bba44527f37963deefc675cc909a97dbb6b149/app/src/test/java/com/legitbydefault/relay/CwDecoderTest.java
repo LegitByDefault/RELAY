@@ -60,6 +60,7 @@ public class CwDecoderTest {
             }
         }
         signal.silence(2300);
+        signal.finish();
         return decoder.getText().trim();
     }
 
@@ -80,6 +81,12 @@ public class CwDecoderTest {
                 pending[used++] = (short)Math.max(-32768, Math.min(32767, Math.round(value)));
                 phase += 2 * Math.PI * 700 / RATE;
                 if (used == FRAME) flush();
+            }
+        }
+        void finish() {
+            if (used > 0) {
+                while (used < FRAME) pending[used++] = 0;
+                flush();
             }
         }
         private void flush() {
