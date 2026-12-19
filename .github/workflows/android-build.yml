@@ -33,10 +33,15 @@ jobs:
         run: |
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
-      - name: Build debug APK
+      - name: Run CW decoder regression tests
         working-directory: rattlegram-56bba44527f37963deefc675cc909a97dbb6b149
         run: |
           chmod +x gradlew
+          ./gradlew --no-daemon --warning-mode all testDebugUnitTest
+
+      - name: Build debug APK
+        working-directory: rattlegram-56bba44527f37963deefc675cc909a97dbb6b149
+        run: |
           ./gradlew --no-daemon --warning-mode all assembleDebug
 
       - name: Upload debug APK
