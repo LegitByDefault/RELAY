@@ -44,6 +44,13 @@ android {
     buildFeatures {
         viewBinding true
     }
+
+    // Give every variant a RELAY-specific filename instead of app-debug.apk.
+    applicationVariants.all { variant ->
+        variant.outputs.all {
+            outputFileName = "RELAY-${variant.versionName}-${variant.buildType.name}.apk"
+        }
+    }
     namespace 'com.legitbydefault.relay'
 }
 

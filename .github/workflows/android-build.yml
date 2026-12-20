@@ -48,6 +48,6 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: RELAY-debug-apk
-          path: rattlegram-56bba44527f37963deefc675cc909a97dbb6b149/app/build/outputs/apk/debug/*.apk
+          path: rattlegram-56bba44527f37963deefc675cc909a97dbb6b149/app/build/outputs/apk/debug/RELAY-*-debug.apk
           if-no-files-found: error
           retention-days: 14
