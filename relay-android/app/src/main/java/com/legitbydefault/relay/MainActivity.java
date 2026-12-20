@@ -314,7 +314,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 
 		@Override
-		public void onPeriodicNotification(AudioRecord audioRecord) {
+		public synchronized void onPeriodicNotification(AudioRecord audioRecord) {
 			// Ignore a final callback from a recorder that was replaced during
 			// an input-rate, channel, or source change.
 			if (audioRecord != MainActivity.this.audioRecord)
@@ -486,11 +486,17 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void stopListening() {
+ synchronized (recordListener) {
+
 		if (audioRecord != null)
 			audioRecord.stop();
-	}
+	
+ }
+}
 
 	private void initAudioRecord(boolean restart) {
+ synchronized (recordListener) {
+
 		if (audioRecord != null) {
 			boolean rateChanged = audioRecord.getSampleRate() != recordRate;
 			boolean channelChanged = audioRecord.getChannelCount() != (recordChannel == 0 ? 1 : 2);
@@ -534,7 +540,9 @@ public class MainActivity extends AppCompatActivity {
 		} catch (SecurityException e) {
 			setStatus(getString(R.string.audio_permission_denied));
 		}
-	}
+	
+ }
+}
 
 	private void setRecordRate(int newSampleRate) {
 		if (recordRate == newSampleRate)
@@ -2118,6 +2126,8 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+ synchronized (recordListener) {
+
 		if (handler != null) {
 			if (statusTimer != null) handler.removeCallbacks(statusTimer);
 			if (cwTimer != null) handler.removeCallbacks(cwTimer);
@@ -2142,5 +2152,7 @@ public class MainActivity extends AppCompatActivity {
 		destroyEncoder();
 		destroyDecoder();
 		super.onDestroy();
-	}
+	
+ }
+}
 }
