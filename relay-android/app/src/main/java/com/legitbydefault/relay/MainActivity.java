@@ -1786,8 +1786,20 @@ public class MainActivity extends AppCompatActivity {
 		repeaterStart = () -> {
 			repeaterStart = null;
 			if (!activityResumed || isFinishing() || isDestroyed() || audioTrack != preparedTrack) {
-				if (repeaterTransmissionActive)
+				if (repeaterTransmissionActive) {
 					repeaterDuplicateCache.forget(stagedCall, payload);
+					addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
+				}
+				// The delayed packet was prebuffered but never started. Discard
+				// that audio and reset every TX state flag before receive resumes.
+				try {
+					preparedTrack.setNotificationMarkerPosition(0);
+					if (preparedTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)
+						preparedTrack.stop();
+					preparedTrack.flush();
+				} catch (IllegalStateException ignored) { }
+				txDrainPending = false;
+				pendingTxText = null;
 				repeaterTransmissionActive = false;
 				modemTxBusy = false;
 				if (activityResumed && !isFinishing() && !isDestroyed())
