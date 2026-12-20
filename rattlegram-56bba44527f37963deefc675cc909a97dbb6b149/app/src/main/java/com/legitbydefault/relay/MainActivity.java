@@ -68,7 +68,6 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
-import java.util.Iterator;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.List;
@@ -81,18 +80,6 @@ public class MainActivity extends AppCompatActivity {
 		System.loadLibrary("relay");
 	}
 
-	private static class Message {
-		public long time;
-		public byte[] call;
-		public byte[] data;
-
-		public Message(byte[] call, byte[] data) {
-			this.time = SystemClock.elapsedRealtime() / 1000;
-			this.call = Arrays.copyOf(call, 10);
-			this.data = Arrays.copyOf(data, 170);
-		}
-	}
-	private ArrayList<Message> repeatedMessages;
 
 	private final int permissionID = 1;
 	private final int notificationPermissionID = 2;
@@ -129,6 +116,7 @@ public class MainActivity extends AppCompatActivity {
 	private int noiseSymbols;
 	private int repeaterDelay;
 	private int repeaterDebounce;
+	private final RepeaterDuplicateCache repeaterDuplicateCache = new RepeaterDuplicateCache();
 	private int recordRate;
 	private int outputRate;
 	private int recordChannel;
@@ -600,7 +588,6 @@ public class MainActivity extends AppCompatActivity {
 		stagedMode = new int[1];
 		stagedCall = new byte[10];
 		payload = new byte[170];
-		repeatedMessages = new ArrayList<>();
 		binding.messages.setAdapter(messages);
 		binding.messages.setOnItemClickListener((adapterView, view, i, l) -> {
 			String item = messages.getItem(i);
@@ -1662,21 +1649,11 @@ public class MainActivity extends AppCompatActivity {
 			setStatus(getString(R.string.repeater_filtered, sender), true);
 			return;
 		}
-		Message message = new Message(stagedCall, payload);
-		Iterator<Message> iterator = repeatedMessages.iterator();
-		while (iterator.hasNext()) {
-			Message repeated = iterator.next();
-			if (message.time - repeated.time < repeaterDebounce) {
-				if (Arrays.equals(repeated.call, message.call) && Arrays.equals(repeated.data, message.data)) {
-					setStatus(getString(R.string.ignoring), true);
-					return;
-				}
-			} else {
-				iterator.remove();
-			}
+		if (!repeaterDuplicateCache.shouldForward(stagedCall, payload,
+				SystemClock.elapsedRealtime() / 1000, repeaterDebounce)) {
+			setStatus(getString(R.string.ignoring), true);
+			return;
 		}
-		if (repeaterDebounce > 0)
-			repeatedMessages.add(message);
 		modemTxBusy = true;
 		stopListening();
 		addMessage(new String(stagedCall).trim(), getString(R.string.repeated), new String(payload).trim());
