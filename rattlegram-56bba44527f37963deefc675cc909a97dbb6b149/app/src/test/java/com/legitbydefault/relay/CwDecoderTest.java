@@ -25,6 +25,13 @@ public class CwDecoderTest {
         assertEquals("S", decode("S", 20, 0));
     }
 
+    @Test public void decodesAcrossConfiguredToneRange() {
+        for (int toneHz : new int[] {350, 700, 1150}) {
+            String actual = decode("K6GWE", 20, 150, toneHz);
+            assertTrue("tone " + toneHz + " Hz decoded=[" + actual + "]", "K6GWE".equals(actual));
+        }
+    }
+
     @Test public void decodesMixedCallsignAtSeveralSpeeds() {
         for (int wpm : new int[] {10, 15, 20, 25, 30, 35, 40}) {
             String actual = decode("K6GWE", wpm, 150);
@@ -117,8 +124,12 @@ public class CwDecoderTest {
     }
 
     private static String decode(String message, int wpm, int noise) {
+        return decode(message, wpm, noise, 700);
+    }
+
+    private static String decode(String message, int wpm, int noise, int toneHz) {
         CwDecoder decoder = new CwDecoder();
-        Signal signal = new Signal(decoder, noise);
+        Signal signal = new Signal(decoder, noise, toneHz);
         int dit = (int)Math.round(1200.0 / wpm);
         String[] words = message.split(" ", -1);
         for (int word = 0; word < words.length; word++) {
@@ -143,10 +154,11 @@ public class CwDecoderTest {
         private final CwDecoder decoder;
         private final Random random = new Random(23);
         private final int noise;
+        private final int toneHz;
         private final short[] pending = new short[FRAME];
         private int used;
         private double phase;
-        Signal(CwDecoder decoder, int noise) { this.decoder = decoder; this.noise = noise; }
+        Signal(CwDecoder decoder, int noise, int toneHz) { this.decoder = decoder; this.noise = noise; this.toneHz = toneHz; }
         void tone(int ms) { emit(ms, true); }
         void silence(int ms) { emit(ms, false); }
         private void emit(int ms, boolean on) {
@@ -154,7 +166,7 @@ public class CwDecoderTest {
             for (int i = 0; i < samples; i++) {
                 double value = (on ? 7000 * Math.sin(phase) : 0) + noise * random.nextGaussian();
                 pending[used++] = (short)Math.max(-32768, Math.min(32767, Math.round(value)));
-                phase += 2 * Math.PI * 700 / RATE;
+                phase += 2 * Math.PI * toneHz / RATE;
                 if (used == FRAME) flush();
             }
         }

@@ -54,7 +54,7 @@ final class CwDecoder {
         }
         double rms = Math.sqrt(sum / frames), bestPower = 0, bestHz = 0;
         if (rms >= 220) {
-            for (int hz = 450; hz <= 1050; hz += 25) {
+            for (int hz = 300; hz <= 1200; hz += 25) {
                 double coeff = 2.0 * Math.cos(2.0 * Math.PI * hz / sampleRate);
                 double q1 = 0, q2 = 0;
                 for (int i = 0; i < frames; i++) {
