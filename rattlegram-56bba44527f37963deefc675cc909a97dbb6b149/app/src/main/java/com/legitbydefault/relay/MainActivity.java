@@ -1362,7 +1362,19 @@ public class MainActivity extends AppCompatActivity {
 				if (parts.length == 2 && (parts[0].contains(getString(R.string.received)) || parts[0].contains(getString(R.string.transmitted))))
 					composeMessage(parts[1]);
 			})
+			.setPositiveButton(R.string.export_messages, (dialog, which) -> exportConversation(call, chronological))
 			.setNegativeButton(R.string.close, null).show();
+	}
+
+	private void exportConversation(String call, ArrayList<String> chronological) {
+		StringBuilder log = new StringBuilder("RELAY conversation - ").append(call).append("\n\n");
+		for (String entry : chronological)
+			log.append(entry).append("\n\n");
+		Intent share = new Intent(Intent.ACTION_SEND);
+		share.setType("text/plain");
+		share.putExtra(Intent.EXTRA_SUBJECT, "RELAY conversation - " + call);
+		share.putExtra(Intent.EXTRA_TEXT, log.toString());
+		startActivity(Intent.createChooser(share, getString(R.string.export_messages)));
 	}
 
 	private String[] getQuickMessages() {
