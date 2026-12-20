@@ -204,7 +204,12 @@ public class MainActivity extends AppCompatActivity {
 	private void abortModemTransmissionOnMainThread(AudioTrack track) {
 		if (!modemTxBusy || track != audioTrack) return;
 		track.setNotificationMarkerPosition(0);
-		try { if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.stop(); } catch (IllegalStateException ignored) { }
+		try {
+			if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.stop();
+			// A failed prebuffer write can abort before play() starts. Stop alone
+			// does not guarantee queued stream data is discarded on every path.
+			track.flush();
+		} catch (IllegalStateException ignored) { }
 		if (repeaterTransmissionActive) {
 			repeaterDuplicateCache.forget(stagedCall, payload);
 			addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
