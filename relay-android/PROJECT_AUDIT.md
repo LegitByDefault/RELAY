@@ -59,6 +59,8 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - Pending export content is included in saved instance state so an Activity recreation while the document picker is open does not silently produce an empty file.
 - Launcher foreground PNGs in the mipmap resource folders show the supplied red-and-white mark on black. The obsolete green upstream vector asset has been removed from the active source tree.
 - Manual CW ID requests are distinguished from automatic CW IDs: backgrounding re-queues an interrupted manual request, while an interrupted automatic ID remains due according to its persisted schedule.
+- Any active modem transmission is stopped when RELAY leaves the foreground. Interrupted ordinary outgoing text is restored to the composer draft; interrupted Parrot traffic is removed from the duplicate cache so it can be retried. The log records the interruption rather than implying the transmission completed.
+- Pending GPS updates are canceled when the composer closes or the app backgrounds, preventing an old location callback from populating a later composer.
 
 ## Engineering constraints
 - Do not fake delivery receipts. Mark them blocked if a real compatible acknowledgement cannot be proven without the deferred envelope redesign.
