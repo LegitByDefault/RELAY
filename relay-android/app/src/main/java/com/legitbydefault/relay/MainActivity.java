@@ -105,7 +105,7 @@ public class MainActivity extends AppCompatActivity {
 	private CwDecoder cwDecoder;
 	private volatile String lastCwDecodedText = "";
 	private volatile boolean cwDecoderEnabled;
-	private boolean modemTxBusy, activityResumed, cwAutoEnabled, cwManualPending, cwActiveManual;
+	private boolean modemTxBusy, activityResumed, cwAutoEnabled, cwManualPending, cwActiveManual, repeaterTransmissionActive;
 	private volatile boolean decoderBusy;
 	private int cwSpeed = 20, cwTone = 700, cwIntervalMinutes = 10;
 	private long nextCwIdAt;
@@ -164,6 +164,7 @@ public class MainActivity extends AppCompatActivity {
 			} else {
 				audioTrack.stop();
 				modemTxBusy = false;
+				repeaterTransmissionActive = false;
 				handler.postDelayed(() -> {
 					if (!activityResumed) return;
 					if (cwManualPending || (cwAutoEnabled && nextCwIdAt > 0 && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
@@ -1683,6 +1684,7 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		modemTxBusy = true;
+		repeaterTransmissionActive = true;
 		stopListening();
 		addMessage(new String(stagedCall).trim(), getString(R.string.repeated), new String(payload).trim());
 		configureEncoder(payload, stagedCall, carrierFrequency, noiseSymbols, fancyHeader);
@@ -1696,6 +1698,9 @@ public class MainActivity extends AppCompatActivity {
 		repeaterStart = () -> {
 			repeaterStart = null;
 			if (!activityResumed || isFinishing() || isDestroyed() || audioTrack != preparedTrack) {
+				if (repeaterTransmissionActive)
+					repeaterDuplicateCache.forget(stagedCall, payload);
+				repeaterTransmissionActive = false;
 				modemTxBusy = false;
 				if (activityResumed && !isFinishing() && !isDestroyed())
 					startListening();
@@ -1917,9 +1922,17 @@ public class MainActivity extends AppCompatActivity {
 		if (repeaterStart != null) {
 			handler.removeCallbacks(repeaterStart);
 			repeaterStart = null;
-			// The packet was cached when accepted, but its delayed retransmission
-			// never began. Let it be retried if received again after resume.
-			repeaterDuplicateCache.forget(stagedCall, payload);
+		}
+		// Stop any modem transmission when leaving the foreground, not just a
+		// delayed Parrot start. A partially sent repeat must be eligible again.
+		if (modemTxBusy) {
+			if (repeaterTransmissionActive) {
+				repeaterDuplicateCache.forget(stagedCall, payload);
+				addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
+			} else {
+				addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
+			}
+			repeaterTransmissionActive = false;
 			modemTxBusy = false;
 			if (audioTrack != null) {
 				try {
