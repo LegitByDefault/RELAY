@@ -1930,7 +1930,12 @@ public class MainActivity extends AppCompatActivity {
 			cwAudioTrack.setPlaybackPositionUpdateListener(new AudioTrack.OnPlaybackPositionUpdateListener() {
 				@Override public void onMarkerReached(AudioTrack track) {
 					handler.post(() -> {
-						if (cwAudioTrack != null) { cwAudioTrack.stop(); cwAudioTrack.release(); cwAudioTrack = null; }
+						// A marker callback can be queued just before onPause() releases
+						// this track. Never let that stale callback release a newer CW ID.
+						if (cwAudioTrack != track) return;
+						try { track.stop(); } catch (IllegalStateException ignored) { }
+						try { track.release(); } catch (IllegalStateException ignored) { }
+						cwAudioTrack = null;
 						cwActiveManual = false;
 						if (cwAutoEnabled) {
 							nextCwIdAt = System.currentTimeMillis() + cwIntervalMinutes * 60000L;
@@ -1938,7 +1943,7 @@ public class MainActivity extends AppCompatActivity {
 						}
 						setStatus(getString(R.string.cw_id_sent), true);
 						handler.postDelayed(() -> {
-							if (!activityResumed) return;
+							if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return;
 							if (cwManualPending || (cwAutoEnabled && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
 							else startListening();
 						}, 500);
