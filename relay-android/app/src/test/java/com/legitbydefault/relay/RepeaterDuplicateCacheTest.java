@@ -42,11 +42,13 @@ public class RepeaterDuplicateCacheTest {
         assertEquals(0, cache.sizeForTesting());
     }
 
-    @Test public void cancelledPendingRepeatCanBeRetried() {
+    @Test public void cancelledPendingRepeatCanBeRetriedWithoutClearingOtherEntries() {
         RepeaterDuplicateCache cache = new RepeaterDuplicateCache();
         assertTrue(cache.shouldForward(call("K6GWE"), payload("TEST"), 100, 30));
+        assertTrue(cache.shouldForward(call("W1ABC"), payload("OTHER"), 100, 30));
         cache.forget(call("K6GWE"), payload("TEST"));
-        assertEquals(0, cache.sizeForTesting());
+        assertEquals(1, cache.sizeForTesting());
+        assertFalse(cache.shouldForward(call("W1ABC"), payload("OTHER"), 101, 30));
         assertTrue(cache.shouldForward(call("K6GWE"), payload("TEST"), 101, 30));
     }
 
