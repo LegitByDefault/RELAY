@@ -860,7 +860,9 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void setOutputRate(int newSampleRate) {
-		if (audioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)
+		// Do not replace the stream while a modem frame sequence or CW ID is active.
+		// Parrot Mode can be busy while its prepared AudioTrack is still stopped.
+		if (modemTxBusy || cwAudioTrack != null || audioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)
 			return;
 		if (outputRate == newSampleRate)
 			return;
@@ -950,7 +952,8 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void setOutputChannel(int newChannelSelect) {
-		if (audioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)
+		// Keep the AudioTrack instance and channel layout stable for the full TX.
+		if (modemTxBusy || cwAudioTrack != null || audioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)
 			return;
 		if (outputChannel == newChannelSelect)
 			return;
