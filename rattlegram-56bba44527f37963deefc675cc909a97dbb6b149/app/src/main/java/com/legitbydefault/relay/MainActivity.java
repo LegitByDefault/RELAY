@@ -1885,6 +1885,9 @@ public class MainActivity extends AppCompatActivity {
 		if (repeaterStart != null) {
 			handler.removeCallbacks(repeaterStart);
 			repeaterStart = null;
+			// The packet was cached when accepted, but its delayed retransmission
+			// never began. Let it be retried if received again after resume.
+			repeaterDuplicateCache.forget(stagedCall, payload);
 			modemTxBusy = false;
 			if (audioTrack != null) {
 				try {

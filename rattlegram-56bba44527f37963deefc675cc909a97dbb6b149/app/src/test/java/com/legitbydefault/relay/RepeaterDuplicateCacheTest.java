@@ -42,6 +42,14 @@ public class RepeaterDuplicateCacheTest {
         assertEquals(0, cache.sizeForTesting());
     }
 
+    @Test public void cancelledPendingRepeatCanBeRetried() {
+        RepeaterDuplicateCache cache = new RepeaterDuplicateCache();
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("TEST"), 100, 30));
+        cache.forget(call("K6GWE"), payload("TEST"));
+        assertEquals(0, cache.sizeForTesting());
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("TEST"), 101, 30));
+    }
+
     @Test public void cacheRemainsBoundedUnderUniqueTraffic() {
         RepeaterDuplicateCache cache = new RepeaterDuplicateCache();
         for (int i = 0; i < 200; i++) {

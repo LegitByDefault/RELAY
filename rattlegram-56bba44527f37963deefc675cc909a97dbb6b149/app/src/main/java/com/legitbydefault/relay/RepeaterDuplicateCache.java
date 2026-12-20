@@ -56,6 +56,21 @@ final class RepeaterDuplicateCache {
         return true;
     }
 
+    /** Remove a packet that was accepted but never transmitted. */
+    synchronized void forget(byte[] callsign, byte[] payload) {
+        byte[] normalizedCallsign = Arrays.copyOf(callsign, CALLSIGN_BYTES);
+        byte[] normalizedPayload = Arrays.copyOf(payload, PAYLOAD_BYTES);
+        Iterator<Entry> iterator = entries.iterator();
+        while (iterator.hasNext()) {
+            Entry entry = iterator.next();
+            if (Arrays.equals(entry.callsign, normalizedCallsign)
+                    && Arrays.equals(entry.payload, normalizedPayload)) {
+                iterator.remove();
+                return;
+            }
+        }
+    }
+
     synchronized int sizeForTesting() {
         return entries.size();
     }
