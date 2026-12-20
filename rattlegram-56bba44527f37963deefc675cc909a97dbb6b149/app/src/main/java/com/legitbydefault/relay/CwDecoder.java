@@ -165,7 +165,7 @@ final class CwDecoder {
                 code.setLength(0);
             }
             int gapAfter = i + 1 < gapsBeforeMarks.size() ? gapsBeforeMarks.get(i + 1) : 0;
-            if (gapAfter >= ditMs * 2.5) finishCharacter();
+            if (gapAfter >= ditMs * 2.0) finishCharacter();
             if (gapAfter >= ditMs * 5.5 && candidate.length() > 0 && candidate.charAt(candidate.length()-1) != ' ')
                 candidate.append(' ');
         }
