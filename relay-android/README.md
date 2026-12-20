@@ -16,6 +16,7 @@ The debug APK is written to `app/build/outputs/apk/debug/RELAY-1.20-debug.apk`.
 ## Project notes
 
 - The verified feature inventory, test coverage, known limitations, and remaining work are in [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
+- Use [DEVICE_TEST_CHECKLIST.md](DEVICE_TEST_CHECKLIST.md) for the phone/radio validation pass.
 - GitHub Actions runs unit tests before building and uploading the debug APK.
 - CI success does not substitute for testing with the actual Android phone, RA89, and a second compatible modem endpoint.
 - Reliable delivery acknowledgements remain blocked on a compatible message-envelope/protocol design.
