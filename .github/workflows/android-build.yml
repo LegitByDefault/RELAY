@@ -2,7 +2,7 @@ name: Android debug build
 
 on:
   push:
-    branches: [main]
+    branches: [main, work/rattlegram-1.20-port]
     paths:
       - "rattlegram-56bba44527f37963deefc675cc909a97dbb6b149/**"
       - ".github/workflows/android-build.yml"
