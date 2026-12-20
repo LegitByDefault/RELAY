@@ -26,6 +26,7 @@ final class CwDecoder {
     private final List<Integer> markDurations = new ArrayList<>(), gapsBeforeMarks = new ArrayList<>();
     private int segmentMarks, validCharacters, invalidCharacters, validMarks, invalidMarks;
     private double markToneHz, toneHzSum, toneHzSquareSum;
+    private String lastDebug = "";
 
     synchronized void reset() {
         keyDown = false; pendingState = -1; pendingFrames = 0; markMs = 0; gapMs = 0;
@@ -34,6 +35,7 @@ final class CwDecoder {
         clearSegmentStats();
     }
     synchronized String getText() { return output.toString(); }
+    synchronized String getDebug() { return lastDebug; }
 
     synchronized void process(short[] pcm, int sampleCount, int channelSelect, int sampleRate) {
         int channels = channelSelect == 0 ? 1 : 2;
@@ -180,6 +182,10 @@ final class CwDecoder {
         boolean enoughEvidence = fullIdentifier || shortSiteId;
         boolean stableCarrier = Math.sqrt(variance) <= 75.0;
         boolean cleanMorse = validCharacterRatio >= 0.60 && validMarkRatio >= 0.65;
+        lastDebug = "dit=" + ditMs + " marks=" + markDurations + " gaps=" + gapsBeforeMarks
+                + " candidate=" + candidateText + " validChars=" + validCharacters
+                + " invalidChars=" + invalidCharacters + " validMarks=" + validMarks
+                + " invalidMarks=" + invalidMarks + " carrierStd=" + Math.sqrt(variance);
         if (enoughEvidence && stableCarrier && cleanMorse && candidate.length() > 0) {
             String accepted = candidate.toString().trim();
             if (!accepted.isEmpty()) output.append(accepted).append(' ');
