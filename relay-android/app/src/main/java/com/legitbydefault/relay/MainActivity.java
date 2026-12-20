@@ -133,6 +133,7 @@ public class MainActivity extends AppCompatActivity {
 	private Runnable statusTimer;
 	private Runnable repeaterStart;
 	private String prevStatus;
+	private String pendingTxText;
 	private byte[] payload;
 	private ArrayAdapter<String> messages;
 	private float[] stagedCFO;
@@ -165,6 +166,7 @@ public class MainActivity extends AppCompatActivity {
 				audioTrack.stop();
 				modemTxBusy = false;
 				repeaterTransmissionActive = false;
+				pendingTxText = null;
 				handler.postDelayed(() -> {
 					if (!activityResumed) return;
 					if (cwManualPending || (cwAutoEnabled && nextCwIdAt > 0 && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
@@ -1616,6 +1618,7 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		modemTxBusy = true;
+		pendingTxText = message;
 		stopListening();
 		byte[] mesg = Arrays.copyOf(message.getBytes(StandardCharsets.UTF_8), payload.length);
 		if (message.length() == 0)
@@ -1930,8 +1933,11 @@ public class MainActivity extends AppCompatActivity {
 				repeaterDuplicateCache.forget(stagedCall, payload);
 				addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
 			} else {
+				if (pendingTxText != null && !pendingTxText.isEmpty())
+					draftText = pendingTxText;
 				addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
 			}
+			pendingTxText = null;
 			repeaterTransmissionActive = false;
 			modemTxBusy = false;
 			if (audioTrack != null) {
