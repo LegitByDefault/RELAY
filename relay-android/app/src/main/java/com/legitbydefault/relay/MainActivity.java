@@ -168,6 +168,11 @@ public class MainActivity extends AppCompatActivity {
 				audioTrack.write(outputBuffer, 0, outputBuffer.length);
 			} else {
 				audioTrack.stop();
+				// Only record a Parrot repeat as completed after the modem has
+				// finished producing the entire packet. A queued/prepared packet
+				// that is interrupted must not look like a successful repeat.
+				if (repeaterTransmissionActive)
+					addMessage(new String(stagedCall).trim(), getString(R.string.repeated), new String(payload).trim());
 				modemTxBusy = false;
 				repeaterTransmissionActive = false;
 				pendingTxText = null;
@@ -1699,7 +1704,6 @@ public class MainActivity extends AppCompatActivity {
 		modemTxBusy = true;
 		repeaterTransmissionActive = true;
 		stopListening();
-		addMessage(new String(stagedCall).trim(), getString(R.string.repeated), new String(payload).trim());
 		configureEncoder(payload, stagedCall, carrierFrequency, noiseSymbols, fancyHeader);
 		for (int i = 0; i < 5; ++i) {
 			produceEncoder(outputBuffer, outputChannel);
