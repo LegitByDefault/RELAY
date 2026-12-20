@@ -63,6 +63,7 @@ public class CwDecoderTest {
         }
         signal.silence(2300);
         signal.finish();
+        System.out.println("CW_DETAIL wpm=" + wpm + " " + decoder.getDebug());
         return decoder.getText().trim();
     }
 
