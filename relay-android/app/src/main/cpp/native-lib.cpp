@@ -5,18 +5,22 @@ Copyright 2022 Ahmet Inan <inan@aicodix.de>
 */
 
 #include <jni.h>
+#include <mutex>
 #define assert(expr) do {} while (0)
 #include "encoder.hh"
 #include "decoder.hh"
 
 static EncoderInterface *encoder;
 static DecoderInterface *decoder;
+static std::mutex encoderMutex;
+static std::mutex decoderMutex;
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_legitbydefault_relay_MainActivity_createEncoder(
 	JNIEnv *,
 	jobject,
 	jint sampleRate) {
+	std::lock_guard<std::mutex> lock(encoderMutex);
 	if (encoder && encoder->rate() == sampleRate)
 		return true;
 	delete encoder;
@@ -46,6 +50,7 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_legitbydefault_relay_MainActivity_destroyEncoder(
 	JNIEnv *,
 	jobject) {
+	std::lock_guard<std::mutex> lock(encoderMutex);
 	delete encoder;
 	encoder = nullptr;
 }
@@ -56,15 +61,17 @@ Java_com_legitbydefault_relay_MainActivity_produceEncoder(
 	jobject,
 	jshortArray JNI_audioBuffer,
 	jint channelSelect) {
+	std::lock_guard<std::mutex> lock(encoderMutex);
 
 	if (!encoder)
 		return false;
 
 	jshort *audioBuffer = env->GetShortArrayElements(JNI_audioBuffer, nullptr);
 	jboolean okay = false;
-	if (audioBuffer)
+	if (audioBuffer) {
 		okay = encoder->produce(audioBuffer, channelSelect);
-	env->ReleaseShortArrayElements(JNI_audioBuffer, audioBuffer, 0);
+		env->ReleaseShortArrayElements(JNI_audioBuffer, audioBuffer, 0);
+	}
 	return okay;
 }
 
@@ -77,6 +84,7 @@ Java_com_legitbydefault_relay_MainActivity_configureEncoder(
 	jint carrierFrequency,
 	jint noiseSymbols,
 	jboolean fancyHeader) {
+	std::lock_guard<std::mutex> lock(encoderMutex);
 
 	if (!encoder)
 		return;
@@ -106,6 +114,7 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_legitbydefault_relay_MainActivity_destroyDecoder(
 	JNIEnv *,
 	jobject) {
+	std::lock_guard<std::mutex> lock(decoderMutex);
 	delete decoder;
 	decoder = nullptr;
 }
@@ -115,6 +124,7 @@ Java_com_legitbydefault_relay_MainActivity_ultrasonicDecoder(
 	JNIEnv *,
 	jobject,
 	jboolean enabled) {
+	std::lock_guard<std::mutex> lock(decoderMutex);
 	if (decoder)
 		decoder->ultrasonic(enabled);
 }
@@ -124,6 +134,7 @@ Java_com_legitbydefault_relay_MainActivity_createDecoder(
 	JNIEnv *,
 	jobject,
 	jint sampleRate) {
+	std::lock_guard<std::mutex> lock(decoderMutex);
 	if (decoder && decoder->rate() == sampleRate)
 		return true;
 	delete decoder;
@@ -154,12 +165,14 @@ Java_com_legitbydefault_relay_MainActivity_fetchDecoder(
 	JNIEnv *env,
 	jobject,
 	jbyteArray JNI_payload) {
+	std::lock_guard<std::mutex> lock(decoderMutex);
 	jint status = -1;
 	if (decoder) {
 		jbyte *payload = env->GetByteArrayElements(JNI_payload, nullptr);
-		if (payload)
+		if (payload) {
 			status = decoder->fetch(reinterpret_cast<uint8_t *>(payload));
-		env->ReleaseByteArrayElements(JNI_payload, payload, 0);
+			env->ReleaseByteArrayElements(JNI_payload, payload, 0);
+		}
 	}
 	return status;
 }
@@ -171,6 +184,7 @@ Java_com_legitbydefault_relay_MainActivity_stagedDecoder(
 	jfloatArray JNI_carrierFrequencyOffset,
 	jintArray JNI_operationMode,
 	jbyteArray JNI_callSign) {
+	std::lock_guard<std::mutex> lock(decoderMutex);
 
 	if (!decoder)
 		return;
@@ -208,6 +222,7 @@ Java_com_legitbydefault_relay_MainActivity_feedDecoder(
 	jshortArray JNI_audioBuffer,
 	jint sampleCount,
 	jint channelSelect) {
+	std::lock_guard<std::mutex> lock(decoderMutex);
 
 	jboolean status = false;
 
@@ -233,6 +248,7 @@ extern "C" JNIEXPORT jint JNICALL
 Java_com_legitbydefault_relay_MainActivity_processDecoder(
 	JNIEnv *,
 	jobject) {
+	std::lock_guard<std::mutex> lock(decoderMutex);
 
 	if (!decoder)
 		return STATUS_HEAP;
@@ -247,6 +263,7 @@ Java_com_legitbydefault_relay_MainActivity_spectrumDecoder(
 	jintArray JNI_spectrumPixels,
 	jintArray JNI_spectrogramPixels,
 	jint spectrumTint) {
+	std::lock_guard<std::mutex> lock(decoderMutex);
 
 	if (!decoder)
 		return;
