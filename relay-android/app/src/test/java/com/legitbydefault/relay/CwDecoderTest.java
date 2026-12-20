@@ -26,7 +26,7 @@ public class CwDecoderTest {
     }
 
     @Test public void decodesAcrossConfiguredToneRange() {
-        for (int toneHz : new int[] {350, 700, 1150}) {
+        for (int toneHz : new int[] {300, 350, 700, 1150, 1200}) {
             String actual = decode("K6GWE", 20, 150, toneHz);
             assertTrue("tone " + toneHz + " Hz decoded=[" + actual + "]", "K6GWE".equals(actual));
         }
