@@ -30,12 +30,13 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 9. Android output uses AudioTrack.Builder. App ID and RELAY JNI names remain unchanged.
 
 ## Build verification
-- Main branch CW decoder regression/build: run `50580525996`, commit `5d599d2f8e4f8aa14e12f2cf0905898598ee4c22`; successful tests and Android debug APK upload. Artifact ID `17346929886`.
-- Rattlegram 1.20 port: run `50580584414`, commit `4dc8493eb410c7b57a051bb7cbbf6922791789bd`; successful tests and Android debug APK upload. Artifact ID `17347178957`.
-- These are CI compile/package checks and synthetic unit tests only. No end-to-end test on the user's Android phone and radio has been performed.
+- Source-directory rename and RELAY-specific APK filename: run `50583305230`, commit `2155df70b1166b8c99f4fd88b3c4edbfe7bd67a5`; tests, Android debug build, and artifact upload succeeded. Artifact `RELAY-debug-apk`.
+- Subsequent CW lifecycle and export-state fixes are being rebuilt in current CI runs; do not treat older artifacts as containing those later changes.
+- These are CI compile/package checks and synthetic unit tests only. No end-to-end test on the user's Android phone and RA89 has been performed.
 
 ## Parrot Mode status and constraints
-- Implemented: configurable delay, duplicate debounce, and blocked-callsign filtering.
+- Implemented: configurable delay, duplicate debounce, blocked-callsign filtering, bounded duplicate cache, retry after a canceled delayed repeat, and foreground lifecycle cancellation.
+- The current app stops modem transmissions when backgrounded and records an interruption entry. A partially transmitted Parrot packet is removed from the duplicate cache so it can be retried.
 - Not implemented: bounded multi-message queue and expiry policy.
 - Current retransmit path stages one decoded message, stops listening, prepares its audio, and schedules playback after the configured delay. Do not describe this as a queue.
 - The modem uses a legacy fixed-size 170-byte text payload and has no verified hop-count metadata. A local repeat counter cannot enforce a network-wide hop limit. Do not claim hop-limit support without a compatible protocol design and loop testing.
@@ -49,8 +50,15 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 5. Radio-focused screen with Receive/Transmit controls, configurable notifications, and auto-dimming.
 
 ## Explicitly deferred
-- Message envelope/protocol redesign.
+- Message envelope/protocol redesign (still blocks reliable delivery acknowledgements).
 - Audio diagnostics.
+- Envelope/enhanced message metadata and per-message ACK IDs.
+
+## Additional verified RELAY behavior
+- Full message-log export and individual callsign-conversation export use Android's Create Document picker to save UTF-8 `.txt` files.
+- Pending export content is included in saved instance state so an Activity recreation while the document picker is open does not silently produce an empty file.
+- Launcher foreground PNGs in the mipmap resource folders show the supplied red-and-white mark on black. The obsolete green upstream vector asset has been removed from the active source tree.
+- Manual CW ID requests are distinguished from automatic CW IDs: backgrounding re-queues an interrupted manual request, while an interrupted automatic ID remains due according to its persisted schedule.
 
 ## Engineering constraints
 - Do not fake delivery receipts. Mark them blocked if a real compatible acknowledgement cannot be proven without the deferred envelope redesign.

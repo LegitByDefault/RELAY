@@ -1,5 +1,21 @@
 # RELAY
 
-Android audio-text messaging application using a COFDM audio modem implementation originally authored by Ahmet Inan (aicodix GmbH). The current baseline transmits and receives UTF-8 text.
+Standalone Android audio-text messaging application using a COFDM audio modem. Application ID: `com.legitbydefault.relay`. Developer label: `LegitByDefault`.
 
-See [PROJECT_AUDIT.md](PROJECT_AUDIT.md) for the verified feature inventory, build limitations, and remaining work.
+## Build
+
+From this directory:
+
+```sh
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+```
+
+The debug APK is written to `app/build/outputs/apk/debug/RELAY-1.20-debug.apk`.
+
+## Project notes
+
+- The verified feature inventory, test coverage, known limitations, and remaining work are in [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
+- GitHub Actions runs unit tests before building and uploading the debug APK.
+- CI success does not substitute for testing with the actual Android phone, RA89, and a second compatible modem endpoint.
+- Reliable delivery acknowledgements remain blocked on a compatible message-envelope/protocol design.
