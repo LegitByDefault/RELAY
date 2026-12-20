@@ -53,7 +53,7 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 5. Radio-focused screen with Receive/Transmit controls, configurable notifications, and auto-dimming.
 
 ## Explicitly deferred
-- Message envelope/protocol redesign (still blocks reliable delivery acknowledgements).
+- Message envelope/protocol redesign (still blocks reliable delivery acknowledgements). See [PROTOCOL_ACK_DESIGN.md](PROTOCOL_ACK_DESIGN.md) for the source-level investigation and requirements; this is documentation, not an implemented feature.
 - Audio diagnostics.
 - Envelope/enhanced message metadata and per-message ACK IDs.
 
