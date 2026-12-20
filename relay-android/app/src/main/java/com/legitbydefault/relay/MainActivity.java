@@ -158,8 +158,15 @@ public class MainActivity extends AppCompatActivity {
 		public void onMarkerReached(AudioTrack track) {
 			if (txDrainPending && modemTxBusy && track == MainActivity.this.audioTrack) {
 				track.setNotificationMarkerPosition(0);
-				track.stop();
-				finishModemTransmission();
+				// Playback callbacks are not guaranteed to run on the UI thread.
+				// Marshal lifecycle and message-log changes onto the main handler.
+				handler.post(() -> {
+					if (!txDrainPending || !modemTxBusy || track != MainActivity.this.audioTrack)
+						return;
+					try { if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.stop(); }
+					catch (IllegalStateException ignored) { }
+					finishModemTransmission();
+				});
 			}
 		}
 
@@ -189,6 +196,13 @@ public class MainActivity extends AppCompatActivity {
 	};
 
 	private void abortModemTransmission(AudioTrack track) {
+		if (txDrainPending) return;
+		txDrainPending = true;
+		handler.post(() -> abortModemTransmissionOnMainThread(track));
+	}
+
+	private void abortModemTransmissionOnMainThread(AudioTrack track) {
+		if (!modemTxBusy || track != audioTrack) return;
 		track.setNotificationMarkerPosition(0);
 		try { if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.stop(); } catch (IllegalStateException ignored) { }
 		if (repeaterTransmissionActive) {
