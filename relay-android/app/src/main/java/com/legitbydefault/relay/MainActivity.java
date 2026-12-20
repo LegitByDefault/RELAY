@@ -1753,19 +1753,25 @@ public class MainActivity extends AppCompatActivity {
 			.show();
 	}
 
+	private void setAudioCallbackStatus(String message) {
+		// repeatMessage() is entered from AudioRecord's periodic callback.
+		// Keep all TextView and status-timer work on the main thread.
+		handler.post(() -> setStatus(message, true));
+	}
+
 	private void repeatMessage() {
 		if (modemTxBusy || decoderBusy) {
-			setStatus(getString(R.string.radio_busy), true);
+			setAudioCallbackStatus(getString(R.string.radio_busy));
 			return;
 		}
 		String sender = new String(stagedCall).trim().toUpperCase(Locale.US);
 		if (getBlockedRepeaterCallsigns().contains(sender)) {
-			setStatus(getString(R.string.repeater_filtered, sender), true);
+			setAudioCallbackStatus(getString(R.string.repeater_filtered, sender));
 			return;
 		}
 		if (!repeaterDuplicateCache.shouldForward(stagedCall, payload,
 				SystemClock.elapsedRealtime() / 1000, repeaterDebounce)) {
-			setStatus(getString(R.string.ignoring), true);
+			setAudioCallbackStatus(getString(R.string.ignoring));
 			return;
 		}
 		modemTxBusy = true;
