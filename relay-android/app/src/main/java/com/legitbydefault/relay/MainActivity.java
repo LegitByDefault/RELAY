@@ -340,10 +340,19 @@ public class MainActivity extends AppCompatActivity {
 			int status = processDecoder();
 			if (showSpectrum) {
 				spectrumDecoder(spectrumPixels, spectrogramPixels, spectrumTint);
-				spectrumBitmap.setPixels(spectrumPixels, 0, spectrumWidth, 0, 0, spectrumWidth, spectrumHeight);
-				spectrogramBitmap.setPixels(spectrogramPixels, 0, spectrogramWidth, 0, 0, spectrogramWidth, spectrogramHeight);
-				spectrumView.invalidate();
-				spectrogramView.invalidate();
+				// Snapshot native output before handing rendering to the UI thread;
+				// the next audio callback may reuse the shared pixel arrays.
+				int[] spectrumFrame = Arrays.copyOf(spectrumPixels, spectrumPixels.length);
+				int[] spectrogramFrame = Arrays.copyOf(spectrogramPixels, spectrogramPixels.length);
+				handler.post(() -> {
+					if (spectrumBitmap == null || spectrogramBitmap == null
+							|| spectrumView == null || spectrogramView == null)
+						return;
+					spectrumBitmap.setPixels(spectrumFrame, 0, spectrumWidth, 0, 0, spectrumWidth, spectrumHeight);
+					spectrogramBitmap.setPixels(spectrogramFrame, 0, spectrogramWidth, 0, 0, spectrogramWidth, spectrogramHeight);
+					spectrumView.invalidate();
+					spectrogramView.invalidate();
+				});
 			}
 			final int STATUS_OKAY = 0;
 			final int STATUS_FAIL = 1;
@@ -357,44 +366,62 @@ public class MainActivity extends AppCompatActivity {
 					break;
 				case STATUS_FAIL:
 					decoderBusy = false;
-					setStatus(getString(R.string.preamble_fail), true);
+					handler.post(() -> setStatus(getString(R.string.preamble_fail), true));
 					break;
 				case STATUS_NOPE:
 					decoderBusy = false;
 					stagedDecoder(stagedCFO, stagedMode, stagedCall);
-					fromStatus();
-					addLine(new String(stagedCall).trim(), getString(R.string.preamble_nope, stagedMode[0]));
+					final String nopeCall = new String(stagedCall).trim();
+					final int nopeMode = stagedMode[0];
+					handler.post(() -> {
+						fromStatus();
+						addLine(nopeCall, getString(R.string.preamble_nope, nopeMode));
+					});
 					break;
 				case STATUS_PING:
 					decoderBusy = false;
 					stagedDecoder(stagedCFO, stagedMode, stagedCall);
-					fromStatus();
-					addLine(new String(stagedCall).trim(), getString(R.string.preamble_ping));
+					final String pingCall = new String(stagedCall).trim();
+					handler.post(() -> {
+						fromStatus();
+						addLine(pingCall, getString(R.string.preamble_ping));
+					});
 					break;
 				case STATUS_HEAP:
 					decoderBusy = false;
-					setStatus(getString(R.string.heap_error));
-					audioRecord.stop();
+					handler.post(() -> {
+						setStatus(getString(R.string.heap_error));
+						if (audioRecord == MainActivity.this.audioRecord
+								&& audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING)
+							audioRecord.stop();
+					});
 					break;
 				case STATUS_SYNC:
 					decoderBusy = true;
 					stagedDecoder(stagedCFO, stagedMode, stagedCall);
-					fromStatus();
+					final String syncCall = new String(stagedCall).trim();
+					final int syncMode = stagedMode[0];
+					final float syncCfo = stagedCFO[0];
+					handler.post(() -> setStatus(getString(R.string.from_status, syncCall, syncMode, syncCfo), true));
 					break;
 				case STATUS_DONE:
 					decoderBusy = false;
 					int result = fetchDecoder(payload);
 					if (result < 0) {
-						addLine(new String(stagedCall).trim(), getString(R.string.decoding_failed));
+						final String failedCall = new String(stagedCall).trim();
+						handler.post(() -> addLine(failedCall, getString(R.string.decoding_failed)));
 					} else {
-						setStatus(getResources().getQuantityString(R.plurals.bits_flipped, result, result), true);
+						final int correctedBits = result;
+						handler.post(() -> setStatus(getResources().getQuantityString(R.plurals.bits_flipped, correctedBits, correctedBits), true));
 						if (repeaterMode)
 							repeatMessage();
 						else {
-							String sender = new String(stagedCall).trim();
-							String text = new String(payload).trim();
-							addMessage(sender, getString(R.string.received), text);
-							notifyIncomingMessage(sender, text);
+							final String sender = new String(stagedCall).trim();
+							final String receivedText = new String(payload).trim();
+							handler.post(() -> {
+								addMessage(sender, getString(R.string.received), receivedText);
+								notifyIncomingMessage(sender, receivedText);
+							});
 						}
 					}
 					break;
