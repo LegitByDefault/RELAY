@@ -43,6 +43,13 @@ public class CwDecoderTest {
         assertEquals("K6GWE/P", decode("K6GWE/P", 35, 150));
     }
 
+    @Test public void decodesStereoLeftRightAndSummedChannels() {
+        for (int channel : new int[] {1, 2, 3}) {
+            String actual = decodeStereo("K6GWE", 20, channel);
+            assertTrue("stereo channel " + channel + " decoded=[" + actual + "]", "K6GWE".equals(actual));
+        }
+    }
+
     @Test public void rejectsNoiseOnlyInput() {
         CwDecoder decoder = new CwDecoder();
         Random random = new Random(17);
@@ -52,6 +59,61 @@ public class CwDecoderTest {
             decoder.process(frame, FRAME, 0, RATE);
         }
         assertTrue(decoder.getText().isEmpty());
+    }
+
+    private static String decodeStereo(String message, int wpm, int channel) {
+        CwDecoder decoder = new CwDecoder();
+        StereoSignal signal = new StereoSignal(decoder, channel);
+        int dit = (int)Math.round(1200.0 / wpm);
+        for (int c = 0; c < message.length(); c++) {
+            if (c > 0) signal.silence(3 * dit);
+            String code = CODES[CHARS.indexOf(message.charAt(c))];
+            for (int mark = 0; mark < code.length(); mark++) {
+                if (mark > 0) signal.silence(dit);
+                signal.tone(code.charAt(mark) == '-' ? 3 * dit : dit);
+            }
+        }
+        signal.silence(2300);
+        signal.finish();
+        return decoder.getText().trim();
+    }
+
+    private static final class StereoSignal {
+        private final CwDecoder decoder;
+        private final int channel;
+        private final short[] pending = new short[FRAME * 2];
+        private int used;
+        private double targetPhase, interferencePhase;
+        StereoSignal(CwDecoder decoder, int channel) { this.decoder = decoder; this.channel = channel; }
+        void tone(int ms) { emit(ms, true); }
+        void silence(int ms) { emit(ms, false); }
+        private void emit(int ms, boolean on) {
+            int samples = (int)Math.round(RATE * ms / 1000.0);
+            for (int i = 0; i < samples; i++) {
+                double target = on ? 7000 * Math.sin(targetPhase) : 0;
+                // Put a strong unrelated carrier on the unselected channel to
+                // verify that left/right selection does not decode cross-talk.
+                double interference = (channel == 1 || channel == 2)
+                        ? 12000 * Math.sin(interferencePhase) : target;
+                double left = channel == 2 ? interference : target;
+                double right = channel == 1 ? interference : target;
+                pending[used++] = (short)Math.round(left);
+                pending[used++] = (short)Math.round(right);
+                targetPhase += 2 * Math.PI * 700 / RATE;
+                interferencePhase += 2 * Math.PI * 1100 / RATE;
+                if (used == pending.length) flush();
+            }
+        }
+        void finish() {
+            if (used > 0) {
+                while (used < pending.length) pending[used++] = 0;
+                flush();
+            }
+        }
+        private void flush() {
+            decoder.process(pending.clone(), FRAME, channel, RATE);
+            used = 0;
+        }
     }
 
     private static String decode(String message, int wpm, int noise) {
