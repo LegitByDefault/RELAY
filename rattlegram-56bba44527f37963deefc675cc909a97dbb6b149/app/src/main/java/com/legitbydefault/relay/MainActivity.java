@@ -24,6 +24,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
@@ -185,7 +186,8 @@ public class MainActivity extends AppCompatActivity {
 			boolean channelChanged = audioTrack.getChannelCount() != (outputChannel == 0 ? 1 : 2);
 			if (!rateChanged && !channelChanged)
 				return;
-			audioTrack.stop();
+			if (audioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)
+				audioTrack.stop();
 			audioTrack.release();
 		}
 		int channelConfig = AudioFormat.CHANNEL_OUT_MONO;
@@ -198,7 +200,21 @@ public class MainActivity extends AppCompatActivity {
 		int guardLength = symbolLength / 8;
 		int extendedLength = symbolLength + guardLength;
 		int bufferSize = 5 * extendedLength * sampleSize * channelCount;
-		audioTrack = new AudioTrack(AudioManager.STREAM_MUSIC, outputRate, channelConfig, audioFormat, bufferSize, AudioTrack.MODE_STREAM);
+		AudioAttributes audioAttributes = new AudioAttributes.Builder()
+			.setUsage(AudioAttributes.USAGE_MEDIA)
+			.setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+			.build();
+		AudioFormat outputFormat = new AudioFormat.Builder()
+			.setEncoding(audioFormat)
+			.setSampleRate(outputRate)
+			.setChannelMask(channelConfig)
+			.build();
+		audioTrack = new AudioTrack.Builder()
+			.setAudioAttributes(audioAttributes)
+			.setAudioFormat(outputFormat)
+			.setBufferSizeInBytes(bufferSize)
+			.setTransferMode(AudioTrack.MODE_STREAM)
+			.build();
 		outputBuffer = new short[extendedLength * channelCount];
 		audioTrack.setPlaybackPositionUpdateListener(outputListener);
 		audioTrack.setPositionNotificationPeriod(extendedLength);
@@ -215,6 +231,8 @@ public class MainActivity extends AppCompatActivity {
 	private native void stagedDecoder(float[] carrierFrequencyOffset, int[] operationMode, byte[] callSign);
 
 	private native int fetchDecoder(byte[] payload);
+
+	private native void ultrasonicDecoder(boolean enabled);
 
 	private native boolean createDecoder(int sampleRate);
 
@@ -389,6 +407,7 @@ public class MainActivity extends AppCompatActivity {
 			AudioRecord testAudioRecord = new AudioRecord(audioSource, recordRate, channelConfig, audioFormat, bufferSize);
 			if (testAudioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
 				if (createDecoder(recordRate)) {
+					ultrasonicDecoder(ultrasonicEnabled);
 					audioRecord = testAudioRecord;
 					recordCount = recordRate / 50;
 					recordBuffer = new short[recordCount * channelCount];
@@ -1220,8 +1239,8 @@ public class MainActivity extends AppCompatActivity {
 		AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_AlertDialog);
 		builder.setTitle(R.string.enable_ultrasonic)
 			.setMessage(R.string.enable_ultrasonic_prompt)
-			.setPositiveButton(R.string.enable, (dialogInterface, i) -> ultrasonicEnabled = true)
-			.setNegativeButton(R.string.disable, (dialogInterface, i) -> ultrasonicEnabled = false)
+			.setPositiveButton(R.string.enable, (dialogInterface, i) -> ultrasonicDecoder(ultrasonicEnabled = true))
+			.setNegativeButton(R.string.disable, (dialogInterface, i) -> ultrasonicDecoder(ultrasonicEnabled = false))
 			.show();
 	}
 

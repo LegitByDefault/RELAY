@@ -8,10 +8,10 @@ android {
 
     defaultConfig {
         applicationId "com.legitbydefault.relay"
-        minSdk 21
+        minSdk 23
         targetSdk 36
-        versionCode 19
-        versionName "1.18"
+        versionCode 20
+        versionName "1.20"
 
         externalNativeBuild {
             cmake {
