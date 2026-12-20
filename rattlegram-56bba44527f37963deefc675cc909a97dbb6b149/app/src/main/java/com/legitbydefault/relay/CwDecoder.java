@@ -7,7 +7,7 @@ import java.util.Map;
 
 /** Conservative narrow-band CW detector, isolated from the COFDM decoder. */
 final class CwDecoder {
-    private static final int FRAME_MS = 20;
+    private static final int FRAME_MS = 10;
     private static final Map<String, Character> MORSE = new HashMap<>();
     static {
         String codes = ".-|-...|-.-.|-..|.|..-.|--.|....|..|.---|-.-|.-..|--|-.|---|.--.|--.-|.-.|...|-|..-|...-|.--|-..-|-.--|--..|-----|.----|..---|...--|....-|.....|-....|--...|---..|----.";
@@ -40,16 +40,25 @@ final class CwDecoder {
     synchronized void process(short[] pcm, int sampleCount, int channelSelect, int sampleRate) {
         int channels = channelSelect == 0 ? 1 : 2;
         int frames = Math.min(sampleCount, pcm.length / channels);
-        if (frames < 64 || channelSelect == 4) return;
+        if (channelSelect == 4) return;
+        int frameSamples = Math.max(64, sampleRate / 100);
+        for (int offset = 0; offset + frameSamples <= frames; offset += frameSamples)
+            processFrame(pcm, offset, frameSamples, channelSelect, sampleRate);
+    }
+
+    private void processFrame(short[] pcm, int offset, int frames, int channelSelect, int sampleRate) {
         double sum = 0;
-        for (int i = 0; i < frames; i++) { double v = sample(pcm, i, channelSelect); sum += v * v; }
+        for (int i = 0; i < frames; i++) {
+            double v = sample(pcm, offset + i, channelSelect);
+            sum += v * v;
+        }
         double rms = Math.sqrt(sum / frames), bestPower = 0, bestHz = 0;
         if (rms >= 220) {
             for (int hz = 450; hz <= 1050; hz += 25) {
                 double coeff = 2.0 * Math.cos(2.0 * Math.PI * hz / sampleRate);
                 double q1 = 0, q2 = 0;
                 for (int i = 0; i < frames; i++) {
-                    double q0 = coeff * q1 - q2 + sample(pcm, i, channelSelect);
+                    double q0 = coeff * q1 - q2 + sample(pcm, offset + i, channelSelect);
                     q2 = q1; q1 = q0;
                 }
                 double power = q1*q1 + q2*q2 - coeff*q1*q2;
@@ -65,7 +74,7 @@ final class CwDecoder {
                 stableToneFrames++;
             } else { trackedHz = bestHz; stableToneFrames = 1; }
         } else if (keyDown && toneLossFrames == 0) {
-            // Hold the carrier state through one 20 ms dropout caused by fading or static.
+            // Hold the carrier state through one 10 ms dropout caused by fading or static.
             toneLossFrames = 1;
         } else {
             toneLossFrames++;
@@ -74,11 +83,13 @@ final class CwDecoder {
         }
         int state = (tone && stableToneFrames >= 2) || (keyDown && toneLossFrames == 1) ? 1 : 0;
         if (pendingState == state) pendingFrames++; else { pendingState = state; pendingFrames = 1; }
-        // The tone-loss hold above already supplies the one-frame hangover.
         if (pendingFrames >= 1 && state != (keyDown ? 1 : 0)) {
             if (state == 1 && !keyDown) {
                 gapsBeforeMarks.add(segmentMarks == 0 ? 0 : gapMs);
-                gapMs = 0; keyDown = true; markMs = 0; markToneHz = trackedHz;
+                gapMs = 0; keyDown = true;
+                // Backdate by the first confirming frame so short dits are not lost to debounce.
+                markMs = Math.max(0, (stableToneFrames - 1) * FRAME_MS);
+                markToneHz = trackedHz;
             } else if (state == 0 && keyDown) {
                 keyDown = false;
                 segmentMarks++;
@@ -96,6 +107,7 @@ final class CwDecoder {
         }
         if (output.length() > 240) output.delete(0, output.length()-240);
     }
+
     private int estimateDitMs() {
         List<Integer> markCandidates = new ArrayList<>();
         for (int duration : markDurations) {
@@ -165,7 +177,7 @@ final class CwDecoder {
                 code.setLength(0);
             }
             int gapAfter = i + 1 < gapsBeforeMarks.size() ? gapsBeforeMarks.get(i + 1) : 0;
-            if (gapAfter >= ditMs * 2.0) finishCharacter();
+            if (gapAfter >= ditMs * 1.7) finishCharacter();
             if (gapAfter >= ditMs * 5.5 && candidate.length() > 0 && candidate.charAt(candidate.length()-1) != ' ')
                 candidate.append(' ');
         }
