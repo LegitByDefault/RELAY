@@ -160,6 +160,10 @@ public class MainActivity extends AppCompatActivity {
 
 		@Override
 		public void onPeriodicNotification(AudioTrack audioTrack) {
+			// A final queued callback can arrive as the Activity is pausing.
+			// Never advance the encoder or write audio after TX was canceled.
+			if (!modemTxBusy || audioTrack != MainActivity.this.audioTrack)
+				return;
 			if (produceEncoder(outputBuffer, outputChannel)) {
 				audioTrack.write(outputBuffer, 0, outputBuffer.length);
 			} else {
