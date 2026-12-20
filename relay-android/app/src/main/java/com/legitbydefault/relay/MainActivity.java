@@ -482,6 +482,7 @@ public class MainActivity extends AppCompatActivity {
 		state.putInt("repeaterDebounce", repeaterDebounce);
 		state.putString("callSign", callSign);
 		state.putString("draftText", draftText);
+		state.putString("pendingExportText", pendingExportText);
 		state.putBoolean("fancyHeader", fancyHeader);
 		state.putBoolean("repeaterMode", repeaterMode);
 		for (int i = 0; i < messages.getCount(); ++i)
@@ -559,6 +560,7 @@ public class MainActivity extends AppCompatActivity {
 			repeaterDebounce = state.getInt("repeaterDebounce", defaultRepeaterDebounce);
 			callSign = state.getString("callSign", defaultCallSign);
 			draftText = state.getString("draftText", defaultDraftText);
+			pendingExportText = state.getString("pendingExportText");
 			fancyHeader = state.getBoolean("fancyHeader", defaultFancyHeader);
 			repeaterMode = state.getBoolean("repeaterMode", defaultRepeaterMode);
 			for (int i = 0; i < 100; ++i) {
