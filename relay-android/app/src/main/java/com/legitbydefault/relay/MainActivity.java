@@ -1563,7 +1563,13 @@ public class MainActivity extends AppCompatActivity {
 				draftText = text;
 		});
 		AlertDialog dialog = builder.show();
-		dialog.setOnDismissListener(d -> { if (activeComposerEdit == edit) activeComposerEdit = null; });
+		dialog.setOnDismissListener(d -> {
+			if (activeComposerEdit == edit) {
+				activeComposerEdit = null;
+				LocationManager manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+				stopLocationRequest(manager);
+			}
+		});
 		TextView left = view.findViewById(R.id.capacity);
 		Context context = this;
 		edit.addTextChangedListener(new TextWatcher() {
@@ -1920,6 +1926,12 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onPause() {
 		activityResumed = false;
+		// Location is only needed while the composer is active; don't retain an
+		// outstanding request when the app is backgrounded.
+		if (locationListener != null) {
+			LocationManager manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+			stopLocationRequest(manager);
+		}
 		// A delayed parrot transmission must never begin after the app leaves
 		// the foreground. Discard its prepared audio and resume listening later.
 		if (repeaterStart != null) {
