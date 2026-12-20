@@ -1901,7 +1901,7 @@ public class MainActivity extends AppCompatActivity {
 		// Preserve a manual request for the next resume. An automatic ID remains
 		// due because its next-run time is advanced only after a completed ID.
 		if (cwAudioTrack != null) {
-			if (!cwAutoEnabled) cwManualPending = true;
+			cwManualPending = true;
 			try {
 				cwAudioTrack.setPlaybackPositionUpdateListener(null);
 				if (cwAudioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)
