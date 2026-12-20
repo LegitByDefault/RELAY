@@ -59,4 +59,29 @@ public class RepeaterDuplicateCacheTest {
         }
         assertEquals(128, cache.sizeForTesting());
     }
+    @Test public void fixedWidthProtocolFieldsCompareEqualWhenTrailingZerosAreOmitted() {
+        RepeaterDuplicateCache cache = new RepeaterDuplicateCache();
+        byte[] paddedCall = new byte[10];
+        byte[] paddedPayload = new byte[170];
+        System.arraycopy(call("K6GWE"), 0, paddedCall, 0, 5);
+        System.arraycopy(payload("TEST"), 0, paddedPayload, 0, 4);
+        assertTrue(cache.shouldForward(paddedCall, paddedPayload, 100, 30));
+        assertFalse(cache.shouldForward(call("K6GWE"), payload("TEST"), 101, 30));
+    }
+
+    @Test public void clockRollbackExpiresOldEntryInsteadOfSuppressingIndefinitely() {
+        RepeaterDuplicateCache cache = new RepeaterDuplicateCache();
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("TEST"), 100, 30));
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("TEST"), 90, 30));
+    }
+
+    @Test public void forgetOnlyRemovesMatchingFixedWidthPacket() {
+        RepeaterDuplicateCache cache = new RepeaterDuplicateCache();
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("ONE"), 100, 30));
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("TWO"), 100, 30));
+        cache.forget(call("K6GWE"), payload("ONE"));
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("ONE"), 101, 30));
+        assertFalse(cache.shouldForward(call("K6GWE"), payload("TWO"), 101, 30));
+    }
+
 }
