@@ -106,6 +106,7 @@ public class MainActivity extends AppCompatActivity {
 	private volatile String lastCwDecodedText = "";
 	private volatile boolean cwDecoderEnabled;
 	private boolean modemTxBusy, txDrainPending, activityResumed, cwAutoEnabled, cwManualPending, cwActiveManual, repeaterTransmissionActive;
+	private long txFramesWritten;
 	private volatile boolean decoderBusy;
 	private int cwSpeed = 20, cwTone = 700, cwIntervalMinutes = 10;
 	private long nextCwIdAt;
@@ -154,8 +155,12 @@ public class MainActivity extends AppCompatActivity {
 
 	private final AudioTrack.OnPlaybackPositionUpdateListener outputListener = new AudioTrack.OnPlaybackPositionUpdateListener() {
 		@Override
-		public void onMarkerReached(AudioTrack ignore) {
-
+		public void onMarkerReached(AudioTrack track) {
+			if (txDrainPending && modemTxBusy && track == MainActivity.this.audioTrack) {
+				track.setNotificationMarkerPosition(0);
+				track.stop();
+				finishModemTransmission();
+			}
 		}
 
 		@Override
@@ -164,30 +169,41 @@ public class MainActivity extends AppCompatActivity {
 			// Never advance the encoder or write audio after TX was canceled.
 			if (!modemTxBusy || audioTrack != MainActivity.this.audioTrack)
 				return;
-			if (txDrainPending) {
-				// The encoder is exhausted, but AudioTrack may still have the
-				// final packet samples queued. This callback follows a full
-				// silent period, so the transmitted packet has drained.
-				audioTrack.stop();
-				finishModemTransmission();
+			if (txDrainPending)
 				return;
-			}
 			if (produceEncoder(outputBuffer, outputChannel)) {
-				audioTrack.write(outputBuffer, 0, outputBuffer.length);
-			} else {
-				// Give AudioTrack one complete period to play its final queued
-				// packet samples before declaring the transmission complete.
-				Arrays.fill(outputBuffer, (short) 0);
 				int written = audioTrack.write(outputBuffer, 0, outputBuffer.length);
-				if (written == outputBuffer.length) {
-					txDrainPending = true;
-				} else {
-					audioTrack.stop();
-					finishModemTransmission();
-				}
+				if (written == outputBuffer.length)
+					txFramesWritten += written / (outputChannel == 0 ? 1 : 2);
+				else
+					abortModemTransmission(audioTrack);
+			} else {
+				// Wait for the playback head to reach the absolute end of all
+				// queued frames. A periodic callback is too early when several
+				// output periods are buffered ahead of the speaker.
+				txDrainPending = true;
+				if (audioTrack.setNotificationMarkerPosition((int) txFramesWritten) != AudioTrack.SUCCESS)
+					abortModemTransmission(audioTrack);
 			}
 		}
 	};
+
+	private void abortModemTransmission(AudioTrack track) {
+		track.setNotificationMarkerPosition(0);
+		try { if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.stop(); } catch (IllegalStateException ignored) { }
+		if (repeaterTransmissionActive) {
+			repeaterDuplicateCache.forget(stagedCall, payload);
+			addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
+		} else {
+			if (pendingTxText != null && !pendingTxText.isEmpty()) draftText = pendingTxText;
+			addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
+		}
+		txDrainPending = false;
+		modemTxBusy = false;
+		repeaterTransmissionActive = false;
+		pendingTxText = null;
+		if (activityResumed) startListening();
+	}
 
 	private void finishModemTransmission() {
 		txDrainPending = false;
@@ -1659,13 +1675,16 @@ public class MainActivity extends AppCompatActivity {
 		}
 		modemTxBusy = true;
 		txDrainPending = false;
+		txFramesWritten = Integer.toUnsignedLong(audioTrack.getPlaybackHeadPosition());
 		pendingTxText = message;
 		stopListening();
 		byte[] mesg = Arrays.copyOf(message.getBytes(StandardCharsets.UTF_8), payload.length);
 		configureEncoder(mesg, callTerm(), carrierFrequency, noiseSymbols, fancyHeader);
 		for (int i = 0; i < 5; ++i) {
 			produceEncoder(outputBuffer, outputChannel);
-			audioTrack.write(outputBuffer, 0, outputBuffer.length);
+			int written = audioTrack.write(outputBuffer, 0, outputBuffer.length);
+			if (written != outputBuffer.length) { abortModemTransmission(audioTrack); return; }
+			txFramesWritten += written / (outputChannel == 0 ? 1 : 2);
 		}
 		audioTrack.play();
 		setStatus(getString(R.string.transmitting));
@@ -1725,12 +1744,15 @@ public class MainActivity extends AppCompatActivity {
 		}
 		modemTxBusy = true;
 		txDrainPending = false;
+		txFramesWritten = Integer.toUnsignedLong(audioTrack.getPlaybackHeadPosition());
 		repeaterTransmissionActive = true;
 		stopListening();
 		configureEncoder(payload, stagedCall, carrierFrequency, noiseSymbols, fancyHeader);
 		for (int i = 0; i < 5; ++i) {
 			produceEncoder(outputBuffer, outputChannel);
-			audioTrack.write(outputBuffer, 0, outputBuffer.length);
+			int written = audioTrack.write(outputBuffer, 0, outputBuffer.length);
+			if (written != outputBuffer.length) { abortModemTransmission(audioTrack); return; }
+			txFramesWritten += written / (outputChannel == 0 ? 1 : 2);
 		}
 		AudioTrack preparedTrack = audioTrack;
 		if (repeaterStart != null)
