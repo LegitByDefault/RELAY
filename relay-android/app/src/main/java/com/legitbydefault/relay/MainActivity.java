@@ -544,27 +544,33 @@ public class MainActivity extends AppCompatActivity {
 }
 
 	private void setRecordRate(int newSampleRate) {
-		if (recordRate == newSampleRate)
-			return;
-		recordRate = newSampleRate;
-		updateRecordRateMenu();
-		initAudioRecord(true);
+		synchronized (recordListener) {
+			if (recordRate == newSampleRate)
+				return;
+			recordRate = newSampleRate;
+			updateRecordRateMenu();
+			initAudioRecord(true);
+		}
 	}
 
 	private void setRecordChannel(int newChannelSelect) {
-		if (recordChannel == newChannelSelect)
-			return;
-		recordChannel = newChannelSelect;
-		updateRecordChannelMenu();
-		initAudioRecord(true);
+		synchronized (recordListener) {
+			if (recordChannel == newChannelSelect)
+				return;
+			recordChannel = newChannelSelect;
+			updateRecordChannelMenu();
+			initAudioRecord(true);
+		}
 	}
 
 	private void setAudioSource(int newAudioSource) {
-		if (audioSource == newAudioSource)
-			return;
-		audioSource = newAudioSource;
-		updateAudioSourceMenu();
-		initAudioRecord(true);
+		synchronized (recordListener) {
+			if (audioSource == newAudioSource)
+				return;
+			audioSource = newAudioSource;
+			updateAudioSourceMenu();
+			initAudioRecord(true);
+		}
 	}
 
 	@Override
