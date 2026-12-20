@@ -9,7 +9,7 @@ import org.junit.Test;
 public class CwDecoderTest {
     private static final int RATE = 8000;
     private static final int FRAME = 160;
-    private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
     private static final String[] CODES = {
         ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
         "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
@@ -33,6 +33,16 @@ public class CwDecoderTest {
         }
     }
 
+    @Test public void decodesWordSpacing() {
+        assertEquals("CQ CQ", decode("CQ CQ", 20, 150));
+        assertEquals("CQ CQ", decode("CQ CQ", 35, 150));
+    }
+
+    @Test public void decodesPortableCallsign() {
+        assertEquals("K6GWE/P", decode("K6GWE/P", 20, 150));
+        assertEquals("K6GWE/P", decode("K6GWE/P", 35, 150));
+    }
+
     @Test public void rejectsNoiseOnlyInput() {
         CwDecoder decoder = new CwDecoder();
         Random random = new Random(17);
@@ -50,7 +60,7 @@ public class CwDecoderTest {
         int dit = (int)Math.round(1200.0 / wpm);
         String[] words = message.split(" ", -1);
         for (int word = 0; word < words.length; word++) {
-            if (word > 0) signal.silence(4 * dit);
+            if (word > 0) signal.silence(7 * dit);
             String value = words[word];
             for (int c = 0; c < value.length(); c++) {
                 if (c > 0) signal.silence(3 * dit);
