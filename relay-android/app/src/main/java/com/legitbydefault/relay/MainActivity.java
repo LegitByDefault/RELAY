@@ -105,7 +105,7 @@ public class MainActivity extends AppCompatActivity {
 	private CwDecoder cwDecoder;
 	private volatile String lastCwDecodedText = "";
 	private volatile boolean cwDecoderEnabled;
-	private boolean modemTxBusy, activityResumed, cwAutoEnabled, cwManualPending, cwActiveManual, repeaterTransmissionActive;
+	private boolean modemTxBusy, txDrainPending, activityResumed, cwAutoEnabled, cwManualPending, cwActiveManual, repeaterTransmissionActive;
 	private volatile boolean decoderBusy;
 	private int cwSpeed = 20, cwTone = 700, cwIntervalMinutes = 10;
 	private long nextCwIdAt;
@@ -164,31 +164,51 @@ public class MainActivity extends AppCompatActivity {
 			// Never advance the encoder or write audio after TX was canceled.
 			if (!modemTxBusy || audioTrack != MainActivity.this.audioTrack)
 				return;
+			if (txDrainPending) {
+				// The encoder is exhausted, but AudioTrack may still have the
+				// final packet samples queued. This callback follows a full
+				// silent period, so the transmitted packet has drained.
+				audioTrack.stop();
+				finishModemTransmission();
+				return;
+			}
 			if (produceEncoder(outputBuffer, outputChannel)) {
 				audioTrack.write(outputBuffer, 0, outputBuffer.length);
 			} else {
-				audioTrack.stop();
-				// Log transmissions only after the modem has produced the
-				// complete packet. Prepared or interrupted packets are not sent.
-				if (repeaterTransmissionActive) {
-					addMessage(new String(stagedCall).trim(), getString(R.string.repeated), new String(payload).trim());
-				} else if (pendingTxText != null) {
-					if (pendingTxText.isEmpty())
-						addLine(callSign.trim(), getString(R.string.sent_ping));
-					else
-						addMessage(callSign.trim(), getString(R.string.transmitted), pendingTxText);
+				// Give AudioTrack one complete period to play its final queued
+				// packet samples before declaring the transmission complete.
+				Arrays.fill(outputBuffer, (short) 0);
+				int written = audioTrack.write(outputBuffer, 0, outputBuffer.length);
+				if (written == outputBuffer.length) {
+					txDrainPending = true;
+				} else {
+					audioTrack.stop();
+					finishModemTransmission();
 				}
-				modemTxBusy = false;
-				repeaterTransmissionActive = false;
-				pendingTxText = null;
-				handler.postDelayed(() -> {
-					if (!activityResumed) return;
-					if (cwManualPending || (cwAutoEnabled && nextCwIdAt > 0 && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
-					else startListening();
-				}, 1000);
 			}
 		}
 	};
+
+	private void finishModemTransmission() {
+		txDrainPending = false;
+		// Log only after the final queued audio period has played.
+		if (repeaterTransmissionActive) {
+			addMessage(new String(stagedCall).trim(), getString(R.string.repeated), new String(payload).trim());
+		} else if (pendingTxText != null) {
+			if (pendingTxText.isEmpty())
+				addLine(callSign.trim(), getString(R.string.sent_ping));
+			else
+				addMessage(callSign.trim(), getString(R.string.transmitted), pendingTxText);
+		}
+		modemTxBusy = false;
+		repeaterTransmissionActive = false;
+		pendingTxText = null;
+		handler.postDelayed(() -> {
+			if (!activityResumed) return;
+			if (cwManualPending || (cwAutoEnabled && nextCwIdAt > 0 && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
+			else startListening();
+		}, 1000);
+	}
 
 	private void initAudioTrack() {
 		if (audioTrack != null) {
@@ -1638,6 +1658,7 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		modemTxBusy = true;
+		txDrainPending = false;
 		pendingTxText = message;
 		stopListening();
 		byte[] mesg = Arrays.copyOf(message.getBytes(StandardCharsets.UTF_8), payload.length);
@@ -1703,6 +1724,7 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		modemTxBusy = true;
+		txDrainPending = false;
 		repeaterTransmissionActive = true;
 		stopListening();
 		configureEncoder(payload, stagedCall, carrierFrequency, noiseSymbols, fancyHeader);
@@ -1959,6 +1981,7 @@ public class MainActivity extends AppCompatActivity {
 				addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
 			}
 			pendingTxText = null;
+			txDrainPending = false;
 			repeaterTransmissionActive = false;
 			modemTxBusy = false;
 			if (audioTrack != null) {
