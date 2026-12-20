@@ -117,7 +117,7 @@ final class CwDecoder {
     }
 
     private static void addTimingCandidate(List<Integer> candidates, int value) {
-        if (value >= 45 && value <= 300) candidates.add(value);
+        if (value >= 30 && value <= 300) candidates.add(value);
     }
 
     private static int strongestTimingCluster(List<Integer> values, int fallback) {
