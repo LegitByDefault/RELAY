@@ -105,7 +105,7 @@ public class MainActivity extends AppCompatActivity {
 	private CwDecoder cwDecoder;
 	private volatile String lastCwDecodedText = "";
 	private volatile boolean cwDecoderEnabled;
-	private boolean modemTxBusy, activityResumed, cwAutoEnabled, cwManualPending;
+	private boolean modemTxBusy, activityResumed, cwAutoEnabled, cwManualPending, cwActiveManual;
 	private volatile boolean decoderBusy;
 	private int cwSpeed = 20, cwTone = 700, cwIntervalMinutes = 10;
 	private long nextCwIdAt;
@@ -1747,9 +1747,11 @@ public class MainActivity extends AppCompatActivity {
 
 	private void startCwIdNow() {
 		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) { cwManualPending = true; return; }
+		cwActiveManual = cwManualPending;
 		cwManualPending = false;
 		String id = callSign == null ? "" : callSign.trim().toUpperCase(Locale.US);
 		if (id.isEmpty() || id.length() > 10 || !id.matches("[A-Z0-9/]+")) {
+			cwActiveManual = false;
 			setStatus(getString(R.string.cw_id_invalid_callsign), true);
 			startListening();
 			return;
@@ -1766,6 +1768,7 @@ public class MainActivity extends AppCompatActivity {
 				@Override public void onMarkerReached(AudioTrack track) {
 					handler.post(() -> {
 						if (cwAudioTrack != null) { cwAudioTrack.stop(); cwAudioTrack.release(); cwAudioTrack = null; }
+						cwActiveManual = false;
 						if (cwAutoEnabled) {
 							nextCwIdAt = System.currentTimeMillis() + cwIntervalMinutes * 60000L;
 							getPreferences(Context.MODE_PRIVATE).edit().putLong("nextCwIdAt", nextCwIdAt).apply();
@@ -1784,6 +1787,7 @@ public class MainActivity extends AppCompatActivity {
 			setStatus(getString(R.string.cw_id_transmitting), true);
 		} catch (Exception e) {
 			if (cwAudioTrack != null) { try { cwAudioTrack.release(); } catch (Exception ignored) { } cwAudioTrack = null; }
+			cwActiveManual = false;
 			setStatus(getString(R.string.cw_id_audio_error), true);
 			if (activityResumed) startListening();
 		}
@@ -1927,7 +1931,10 @@ public class MainActivity extends AppCompatActivity {
 		// Preserve a manual request for the next resume. An automatic ID remains
 		// due because its next-run time is advanced only after a completed ID.
 		if (cwAudioTrack != null) {
-			cwManualPending = true;
+			// Only re-queue an interrupted manual request. An automatic ID is
+			// already represented by its still-due nextCwIdAt timestamp.
+			cwManualPending = cwManualPending || cwActiveManual;
+			cwActiveManual = false;
 			try {
 				cwAudioTrack.setPlaybackPositionUpdateListener(null);
 				if (cwAudioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)
