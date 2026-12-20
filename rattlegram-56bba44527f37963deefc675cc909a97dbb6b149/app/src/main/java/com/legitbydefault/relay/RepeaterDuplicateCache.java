@@ -7,6 +7,8 @@ import java.util.Iterator;
 /** Bounded, monotonic-time duplicate suppression for Parrot Mode. */
 final class RepeaterDuplicateCache {
     private static final int MAX_ENTRIES = 128;
+    private static final int CALLSIGN_BYTES = 10;
+    private static final int PAYLOAD_BYTES = 170;
 
     private static final class Entry {
         final long receivedAtSeconds;
@@ -14,8 +16,8 @@ final class RepeaterDuplicateCache {
         final byte[] payload;
 
         Entry(byte[] callsign, byte[] payload, long receivedAtSeconds) {
-            this.callsign = Arrays.copyOf(callsign, 10);
-            this.payload = Arrays.copyOf(payload, 170);
+            this.callsign = callsign;
+            this.payload = payload;
             this.receivedAtSeconds = receivedAtSeconds;
         }
     }
@@ -29,19 +31,25 @@ final class RepeaterDuplicateCache {
             return true;
         }
 
+        // Normalize both sides to the radio protocol's fixed-width fields.
+        // Comparing a 10/170-byte cached value directly with a shorter Java
+        // array incorrectly treats omitted trailing zero bytes as a difference.
+        byte[] normalizedCallsign = Arrays.copyOf(callsign, CALLSIGN_BYTES);
+        byte[] normalizedPayload = Arrays.copyOf(payload, PAYLOAD_BYTES);
+
         Iterator<Entry> iterator = entries.iterator();
         while (iterator.hasNext()) {
             Entry entry = iterator.next();
             long age = nowSeconds - entry.receivedAtSeconds;
             if (age < 0 || age >= debounceSeconds) {
                 iterator.remove();
-            } else if (Arrays.equals(entry.callsign, callsign)
-                    && Arrays.equals(entry.payload, payload)) {
+            } else if (Arrays.equals(entry.callsign, normalizedCallsign)
+                    && Arrays.equals(entry.payload, normalizedPayload)) {
                 return false;
             }
         }
 
-        entries.add(new Entry(callsign, payload, nowSeconds));
+        entries.add(new Entry(normalizedCallsign, normalizedPayload, nowSeconds));
         while (entries.size() > MAX_ENTRIES) {
             entries.remove(0);
         }
