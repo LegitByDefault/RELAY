@@ -189,8 +189,12 @@ public class MainActivity extends AppCompatActivity {
 				// queued frames. A periodic callback is too early when several
 				// output periods are buffered ahead of the speaker.
 				txDrainPending = true;
-				if (audioTrack.setNotificationMarkerPosition((int) txFramesWritten) != AudioTrack.SUCCESS)
+				if (audioTrack.setNotificationMarkerPosition((int) txFramesWritten) != AudioTrack.SUCCESS) {
+					// abortModemTransmission() uses this flag to suppress duplicate
+					// abort requests, so clear the drain state before entering it.
+					txDrainPending = false;
 					abortModemTransmission(audioTrack);
+				}
 			}
 		}
 	};
