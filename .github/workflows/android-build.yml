@@ -4,12 +4,22 @@ on:
   push:
     branches: [main]
     paths:
-      - "relay-android/**"
+      - "relay-android/app/**"
+      - "relay-android/build.gradle"
+      - "relay-android/settings.gradle"
+      - "relay-android/gradle/**"
+      - "relay-android/gradle.properties"
+      - "relay-android/gradlew"
+      - "relay-android/gradlew.bat"
       - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: relay-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
