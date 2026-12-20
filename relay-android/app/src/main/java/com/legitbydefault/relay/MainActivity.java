@@ -1913,7 +1913,7 @@ public class MainActivity extends AppCompatActivity {
 		cwActiveManual = cwManualPending;
 		cwManualPending = false;
 		String id = callSign == null ? "" : callSign.trim().toUpperCase(Locale.US);
-		if (id.isEmpty() || id.length() > 10 || !id.matches("[A-Z0-9/]+")) {
+		if (id.isEmpty() || id.length() > 9 || !id.matches("[A-Z0-9/]+")) {
 			cwActiveManual = false;
 			setStatus(getString(R.string.cw_id_invalid_callsign), true);
 			startListening();
