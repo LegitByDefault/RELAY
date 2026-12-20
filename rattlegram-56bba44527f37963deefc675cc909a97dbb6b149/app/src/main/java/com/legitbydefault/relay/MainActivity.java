@@ -1894,6 +1894,19 @@ public class MainActivity extends AppCompatActivity {
 				} catch (IllegalStateException ignored) { }
 			}
 		}
+		// A CW ID is a transmission too: stop it when leaving the foreground.
+		// Preserve a manual request for the next resume. An automatic ID remains
+		// due because its next-run time is advanced only after a completed ID.
+		if (cwAudioTrack != null) {
+			if (!cwAutoEnabled) cwManualPending = true;
+			try {
+				cwAudioTrack.setPlaybackPositionUpdateListener(null);
+				if (cwAudioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)
+					cwAudioTrack.stop();
+			} catch (IllegalStateException ignored) { }
+			try { cwAudioTrack.release(); } catch (IllegalStateException ignored) { }
+			cwAudioTrack = null;
+		}
 		stopListening();
 		storeSettings();
 		super.onPause();
