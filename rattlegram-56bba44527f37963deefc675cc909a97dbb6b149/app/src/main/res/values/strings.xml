@@ -40,6 +40,8 @@
 	<string name="edit">Edit</string>
 	<string name="save">Save</string>
 	<string name="no_messages_to_export">No messages to export</string>
+	<string name="export_saved">TXT file saved</string>
+	<string name="export_failed">Unable to save TXT file</string>
 	<string name="danger_zone">Danger Zone</string>
 	<string name="sample_rate">Sample Rate</string>
 	<string name="rate_8000">8 kHz</string>

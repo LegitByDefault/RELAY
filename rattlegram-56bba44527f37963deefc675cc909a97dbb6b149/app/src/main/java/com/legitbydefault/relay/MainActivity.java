@@ -10,6 +10,8 @@ import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -138,6 +140,8 @@ public class MainActivity extends AppCompatActivity {
 	private byte[] stagedCall;
 	private String callSign;
 	private String draftText;
+	private ActivityResultLauncher<String> exportDocumentLauncher;
+	private String pendingExportText;
 
 	private native boolean createEncoder(int sampleRate);
 
@@ -569,6 +573,18 @@ public class MainActivity extends AppCompatActivity {
 		ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
 		status = binding.status;
 		handler = new Handler(getMainLooper());
+		exportDocumentLauncher = registerForActivityResult(new ActivityResultContracts.CreateDocument("text/plain"), uri -> {
+			if (uri == null) { pendingExportText = null; return; }
+			try (java.io.OutputStream output = getContentResolver().openOutputStream(uri)) {
+				if (output == null) throw new java.io.IOException("Unable to open destination");
+				output.write((pendingExportText == null ? "" : pendingExportText).getBytes(StandardCharsets.UTF_8));
+				setStatus(getString(R.string.export_saved), true);
+			} catch (java.io.IOException e) {
+				setStatus(getString(R.string.export_failed), true);
+			} finally {
+				pendingExportText = null;
+			}
+		});
 		SharedPreferences cwPrefs = getPreferences(Context.MODE_PRIVATE);
 		cwSpeed = cwPrefs.getInt("cwSpeed", 20);
 		cwTone = cwPrefs.getInt("cwTone", 700);
@@ -1188,11 +1204,12 @@ public class MainActivity extends AppCompatActivity {
 		StringBuilder log = new StringBuilder("RELAY message log\n");
 		for (int i = messages.getCount() - 1; i >= 0; --i)
 			log.append(messages.getItem(i)).append("\n\n");
-		Intent share = new Intent(Intent.ACTION_SEND);
-		share.setType("text/plain");
-		share.putExtra(Intent.EXTRA_SUBJECT, "RELAY message log");
-		share.putExtra(Intent.EXTRA_TEXT, log.toString());
-		startActivity(Intent.createChooser(share, getString(R.string.export_messages)));
+		saveTextDocument("RELAY-message-log.txt", log.toString());
+	}
+
+	private void saveTextDocument(String filename, String content) {
+		pendingExportText = content;
+		exportDocumentLauncher.launch(filename);
 	}
 
 	private void deleteMessages() {
@@ -1370,11 +1387,8 @@ public class MainActivity extends AppCompatActivity {
 		StringBuilder log = new StringBuilder("RELAY conversation - ").append(call).append("\n\n");
 		for (String entry : chronological)
 			log.append(entry).append("\n\n");
-		Intent share = new Intent(Intent.ACTION_SEND);
-		share.setType("text/plain");
-		share.putExtra(Intent.EXTRA_SUBJECT, "RELAY conversation - " + call);
-		share.putExtra(Intent.EXTRA_TEXT, log.toString());
-		startActivity(Intent.createChooser(share, getString(R.string.export_messages)));
+		String safeCall = call.replaceAll("[^A-Za-z0-9_-]", "_");
+		saveTextDocument("RELAY-" + safeCall + ".txt", log.toString());
 	}
 
 	private String[] getQuickMessages() {
