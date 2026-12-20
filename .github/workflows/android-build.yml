@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "rattlegram-56bba44527f37963deefc675cc909a97dbb6b149/**"
+      - "relay-android/**"
       - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
@@ -34,13 +34,13 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Run CW decoder regression tests
-        working-directory: rattlegram-56bba44527f37963deefc675cc909a97dbb6b149
+        working-directory: relay-android
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --warning-mode all testDebugUnitTest
 
       - name: Build debug APK
-        working-directory: rattlegram-56bba44527f37963deefc675cc909a97dbb6b149
+        working-directory: relay-android
         run: |
           ./gradlew --no-daemon --warning-mode all assembleDebug
 
@@ -48,6 +48,6 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: RELAY-debug-apk
-          path: rattlegram-56bba44527f37963deefc675cc909a97dbb6b149/app/build/outputs/apk/debug/RELAY-*-debug.apk
+          path: relay-android/app/build/outputs/apk/debug/RELAY-*-debug.apk
           if-no-files-found: error
           retention-days: 14
