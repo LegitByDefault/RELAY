@@ -30,10 +30,11 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 9. Android output uses AudioTrack.Builder. App ID and RELAY JNI names remain unchanged.
 
 ## Build verification
-- Latest source commit: `cb4a1bb246e9e28d8ea3b7ce05ac2181f315b003`.
-- GitHub Actions run `50594143754` succeeded on 2026-12-20. All workflow steps passed: setup, checkout, Java/Android SDK setup, dependency/build component installation, CW decoder regression tests, debug APK build, and artifact upload.
-- Artifact: `RELAY-debug-apk`, 6,286,416 bytes, SHA-256 `788eb3652fad1236f57458f11c03d64bc4a0a03e6110b5e15da925e9e9f71bae`. The APK is a debug build, not release-signed.
-- The latest production change adds a final silent AudioTrack period after encoder exhaustion; the next playback-period callback stops playback and only then records the transmission as completed and schedules receive/CW operation.
+- Latest source commit: `d68d16a45cb1c940888da36aa084441491cdfc52`.
+- GitHub Actions run `50595124552` succeeded on 2026-12-20. All workflow steps passed: setup, checkout, Java/Android SDK setup, dependency/build component installation, CW decoder regression tests, debug APK build, and artifact upload.
+- Artifact: `RELAY-debug-apk`, 6,287,835 bytes, SHA-256 `3670d049d95de570aa56dd8600b86ac07f4565e621657f1abd80337da2e82991`. The APK is a debug build, not release-signed.
+- Modem TX completion now uses an AudioTrack playback-position marker at the end of all successfully queued frames. The marker callback is marshalled to the main-thread handler before lifecycle and message-log changes. Incomplete writes take the interruption path rather than being logged as successful.
+- The marker target is expressed in AudioTrack's wrapping frame-position units. Android documents that the playback head resets on stop/flush and that marker position zero disables the marker; both facts are relevant to future changes to this logic.
 - CI and synthetic unit tests are not end-to-end hardware verification. No test on the user's Android phone and RA89 has been performed.
 
 ## Parrot Mode status and constraints
@@ -41,7 +42,7 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - The current app stops modem transmissions when backgrounded and records an interruption entry. A partially transmitted Parrot packet is removed from the duplicate cache so it can be retried.
 - Not implemented: bounded multi-message queue and expiry policy.
 - Current retransmit path stages one decoded message, stops listening, prepares its audio, and schedules playback after the configured delay. Do not describe this as a queue.
-- Completed modem TX now waits through one additional silent output period before logging success and resuming receive. The new drain path has passed CI compilation, but still needs audio-loopback and radio testing on hardware.
+- Completed modem TX now waits for the playback head to reach a marker placed after the final queued frame before logging success and resuming receive. The marker callback is marshalled to the main handler. This path has passed CI compilation and unit tests, but still needs audio-loopback and radio testing on hardware.
 - The modem uses a legacy fixed-size 170-byte text payload and has no verified hop-count metadata. A local repeat counter cannot enforce a network-wide hop limit. Do not claim hop-limit support without a compatible protocol design and loop testing.
 - Any queue/expiry change must preserve receive/transmit arbitration and be tested for loops, duplicate handling, and recovery to listening.
 
