@@ -1690,7 +1690,7 @@ public class MainActivity extends AppCompatActivity {
 			handler.removeCallbacks(repeaterStart);
 		repeaterStart = () -> {
 			repeaterStart = null;
-			if (isFinishing() || isDestroyed() || audioTrack != preparedTrack) {
+			if (!activityResumed || isFinishing() || isDestroyed() || audioTrack != preparedTrack) {
 				modemTxBusy = false;
 				if (activityResumed && !isFinishing() && !isDestroyed())
 					startListening();
@@ -1903,6 +1903,20 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onPause() {
 		activityResumed = false;
+		// A delayed parrot transmission must never begin after the app leaves
+		// the foreground. Discard its prepared audio and resume listening later.
+		if (repeaterStart != null) {
+			handler.removeCallbacks(repeaterStart);
+			repeaterStart = null;
+			modemTxBusy = false;
+			if (audioTrack != null) {
+				try {
+					if (audioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)
+						audioTrack.stop();
+					audioTrack.flush();
+				} catch (IllegalStateException ignored) { }
+			}
+		}
 		stopListening();
 		storeSettings();
 		super.onPause();
