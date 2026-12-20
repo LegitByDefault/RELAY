@@ -315,17 +315,27 @@ public class MainActivity extends AppCompatActivity {
 
 		@Override
 		public void onPeriodicNotification(AudioRecord audioRecord) {
+			// Ignore a final callback from a recorder that was replaced during
+			// an input-rate, channel, or source change.
+			if (audioRecord != MainActivity.this.audioRecord)
+				return;
 			int samplesRead = audioRecord.read(recordBuffer, 0, recordBuffer.length);
-			if (cwDecoderEnabled && cwDecoder != null && recordChannel != 4 && samplesRead > 0) {
-				int cwFramesRead = recordChannel == 0 ? samplesRead : samplesRead / 2;
-				cwDecoder.process(recordBuffer, cwFramesRead, recordChannel, recordRate);
+			if (samplesRead <= 0)
+				return;
+			// AudioRecord reports shorts, while the modem decoder consumes
+			// frames. Stereo therefore contributes two shorts per frame.
+			int framesRead = recordChannel == 0 ? samplesRead : samplesRead / 2;
+			if (framesRead <= 0)
+				return;
+			if (cwDecoderEnabled && cwDecoder != null && recordChannel != 4) {
+				cwDecoder.process(recordBuffer, framesRead, recordChannel, recordRate);
 				String decoded = cwDecoder.getText();
 				if (!decoded.equals(lastCwDecodedText)) {
 					lastCwDecodedText = decoded;
 					handler.post(() -> { if (cwDecoded != null) cwDecoded.setText(decoded); });
 				}
 			}
-			if (!feedDecoder(recordBuffer, recordCount, recordChannel))
+			if (!feedDecoder(recordBuffer, framesRead, recordChannel))
 				return;
 			int status = processDecoder();
 			if (showSpectrum) {
