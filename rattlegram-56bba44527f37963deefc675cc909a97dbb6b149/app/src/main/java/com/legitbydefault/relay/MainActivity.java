@@ -141,6 +141,7 @@ public class MainActivity extends AppCompatActivity {
 	private Menu menu;
 	private Handler handler;
 	private Runnable statusTimer;
+	private Runnable repeaterStart;
 	private String prevStatus;
 	private byte[] payload;
 	private ArrayAdapter<String> messages;
@@ -1588,7 +1589,16 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void transmitMessage(String message) {
-		if (cwAudioTrack != null) { setStatus(getString(R.string.cw_id_busy), true); return; }
+		if (cwAudioTrack != null) {
+			if (!message.isEmpty()) draftText = message;
+			setStatus(getString(R.string.cw_id_busy), true);
+			return;
+		}
+		if (modemTxBusy || decoderBusy) {
+			if (!message.isEmpty()) draftText = message;
+			setStatus(getString(R.string.radio_busy), true);
+			return;
+		}
 		modemTxBusy = true;
 		stopListening();
 		byte[] mesg = Arrays.copyOf(message.getBytes(StandardCharsets.UTF_8), payload.length);
@@ -1643,6 +1653,10 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void repeatMessage() {
+		if (modemTxBusy || decoderBusy) {
+			setStatus(getString(R.string.radio_busy), true);
+			return;
+		}
 		String sender = new String(stagedCall).trim().toUpperCase(Locale.US);
 		if (getBlockedRepeaterCallsigns().contains(sender)) {
 			setStatus(getString(R.string.repeater_filtered, sender), true);
@@ -1671,10 +1685,21 @@ public class MainActivity extends AppCompatActivity {
 			produceEncoder(outputBuffer, outputChannel);
 			audioTrack.write(outputBuffer, 0, outputBuffer.length);
 		}
-		handler.postDelayed(() -> {
-			audioTrack.play();
+		AudioTrack preparedTrack = audioTrack;
+		if (repeaterStart != null)
+			handler.removeCallbacks(repeaterStart);
+		repeaterStart = () -> {
+			repeaterStart = null;
+			if (isFinishing() || isDestroyed() || audioTrack != preparedTrack) {
+				modemTxBusy = false;
+				if (activityResumed && !isFinishing() && !isDestroyed())
+					startListening();
+				return;
+			}
+			preparedTrack.play();
 			setStatus(getString(R.string.transmitting));
-		}, 1000L * repeaterDelay);
+		};
+		handler.postDelayed(repeaterStart, 1000L * repeaterDelay);
 	}
 
 
@@ -1885,9 +1910,27 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
-		if (cwTimer != null) handler.removeCallbacks(cwTimer);
-		if (cwAudioTrack != null) { try { cwAudioTrack.stop(); } catch (Exception ignored) { } cwAudioTrack.release(); cwAudioTrack = null; }
-		audioTrack.stop();
+		if (handler != null) {
+			if (statusTimer != null) handler.removeCallbacks(statusTimer);
+			if (cwTimer != null) handler.removeCallbacks(cwTimer);
+			if (repeaterStart != null) handler.removeCallbacks(repeaterStart);
+		}
+		repeaterStart = null;
+		if (cwAudioTrack != null) {
+			try { if (cwAudioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) cwAudioTrack.stop(); } catch (Exception ignored) { }
+			cwAudioTrack.release();
+			cwAudioTrack = null;
+		}
+		if (audioRecord != null) {
+			try { if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) audioRecord.stop(); } catch (Exception ignored) { }
+			audioRecord.release();
+			audioRecord = null;
+		}
+		if (audioTrack != null) {
+			try { if (audioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) audioTrack.stop(); } catch (Exception ignored) { }
+			audioTrack.release();
+			audioTrack = null;
+		}
 		destroyEncoder();
 		destroyDecoder();
 		super.onDestroy();

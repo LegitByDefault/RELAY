@@ -108,6 +108,7 @@
 	<string name="audio_recording_error">Recording audio failed. Check if access is blocked. Restart device if necessary to gain back access.</string>
 	<string name="listening">Listening</string>
 	<string name="transmitting">Transmitting</string>
+	<string name="radio_busy">Radio is busy receiving or transmitting. Message kept as draft.</string>
 	<string name="ignoring">Ignoring</string>
 	<string name="spectrum_analyzer">Spectrum Analyzer</string>
 	<string name="spectrum_description">Spectrum of audio signal</string>
