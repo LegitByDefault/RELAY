@@ -30,10 +30,10 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 9. Android output uses AudioTrack.Builder. App ID and RELAY JNI names remain unchanged.
 
 ## Build verification
-- Latest source commit: `d68d16a45cb1c940888da36aa084441491cdfc52`.
-- GitHub Actions run `50595124552` succeeded on 2026-12-20. All workflow steps passed: setup, checkout, Java/Android SDK setup, dependency/build component installation, CW decoder regression tests, debug APK build, and artifact upload.
-- Artifact: `RELAY-debug-apk`, 6,287,835 bytes, SHA-256 `3670d049d95de570aa56dd8600b86ac07f4565e621657f1abd80337da2e82991`. The APK is a debug build, not release-signed.
-- Modem TX completion now uses an AudioTrack playback-position marker at the end of all successfully queued frames. The marker callback is marshalled to the main-thread handler before lifecycle and message-log changes. Incomplete writes take the interruption path rather than being logged as successful.
+- Latest source commit: `1ad78823bf466ed1ed2ebc27ca1a53ef6bc845f9`.
+- GitHub Actions run `50595492140` succeeded on 2026-12-20. All workflow steps passed: setup, checkout, Java/Android SDK setup, dependency/build component installation, CW decoder regression tests, debug APK build, and artifact upload.
+- Artifact: `RELAY-debug-apk`, 6,287,820 bytes, SHA-256 `97bd08266959228cf61e576f6932d0c0ba2a3dd744ddff7a7dbd770ff645204c`. The APK is a debug build, not release-signed.
+- Modem TX completion now uses an AudioTrack playback-position marker at the end of all successfully queued frames. The marker callback is marshalled to the main-thread handler before lifecycle and message-log changes. Incomplete writes take the interruption path rather than being logged as successful. Abort cleanup stops and flushes the AudioTrack so queued audio from an interrupted/prebuffer-failed transmission is discarded.
 - The marker target is expressed in AudioTrack's wrapping frame-position units. Android documents that the playback head resets on stop/flush and that marker position zero disables the marker; both facts are relevant to future changes to this logic.
 - CI and synthetic unit tests are not end-to-end hardware verification. No test on the user's Android phone and RA89 has been performed.
 
