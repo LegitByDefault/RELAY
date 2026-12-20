@@ -24,14 +24,14 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 3. Incoming-message notifications with independently configurable sound and vibration. Android 13+ notification permission is requested through the existing permission flow.
 4. GPS action requests location permission only when invoked and inserts editable coordinates into the composer. It does not transmit automatically.
 5. Parrot Mode blocked-callsign filter. Callsigns are normalized to uppercase and filtered before retransmission.
-6. CW decoder and decoded-text display. CW processing is isolated from the COFDM decoder state and consumes captured audio samples independently. Internal processing resolution is 10 ms. Regression coverage includes noise rejection, O/S, K6GWE from 10–40 WPM, CQ CQ at 20 and 35 WPM, and K6GWE/P at 20 and 35 WPM.
+6. CW decoder and decoded-text display. CW processing is isolated from the COFDM decoder state and consumes captured audio samples independently. Internal processing resolution is 10 ms. Regression coverage includes noise rejection, O/S, K6GWE from 10–40 WPM, CQ CQ at 20 and 35 WPM, K6GWE/P at 20 and 35 WPM, stereo left/right/summed channels, and configured tone endpoints from 300–1200 Hz.
 7. Configurable repeater CW ID with automatic ID scheduling, manual ID trigger, visible countdown, and persisted settings.
 8. Android 1.20 native modem port: frequency-domain synchronization, improved fading-channel demodulation, updated soft-decision/polar decoding and SIMD implementations, plus the ultrasonic decoder-range control connected through RELAY's JNI bridge.
 9. Android output uses AudioTrack.Builder. App ID and RELAY JNI names remain unchanged.
 
 ## Build verification
-- Source-directory rename and RELAY-specific APK filename: run `50583305230`, commit `2155df70b1166b8c99f4fd88b3c4edbfe7bd67a5`; tests, Android debug build, and artifact upload succeeded. Artifact `RELAY-debug-apk`.
-- Subsequent CW lifecycle and export-state fixes are being rebuilt in current CI runs; do not treat older artifacts as containing those later changes.
+- Current production source through the CW tone-endpoint tests: run `50584292550`, commit `dc4caf9d0d2a119353bda355750b219b0c932e99`; all 14 unit tests, Android debug build, and artifact upload succeeded. Artifact `RELAY-debug-apk`.
+- A later test-only change strengthens the duplicate-cache cancellation test to prove it preserves unrelated entries; its CI run is pending. No production source changes are omitted from the successful `dc4caf9` APK.
 - These are CI compile/package checks and synthetic unit tests only. No end-to-end test on the user's Android phone and RA89 has been performed.
 
 ## Parrot Mode status and constraints
