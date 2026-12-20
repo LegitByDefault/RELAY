@@ -30,15 +30,18 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 9. Android output uses AudioTrack.Builder. App ID and RELAY JNI names remain unchanged.
 
 ## Build verification
-- Current production source through the CW tone-endpoint tests: run `50584292550`, commit `dc4caf9d0d2a119353bda355750b219b0c932e99`; all 14 unit tests, Android debug build, and artifact upload succeeded. Artifact `RELAY-debug-apk`.
-- A later test-only change strengthens the duplicate-cache cancellation test to prove it preserves unrelated entries; its CI run is pending. No production source changes are omitted from the successful `dc4caf9` APK.
-- These are CI compile/package checks and synthetic unit tests only. No end-to-end test on the user's Android phone and RA89 has been performed.
+- Latest source commit: `cb4a1bb246e9e28d8ea3b7ce05ac2181f315b003`.
+- GitHub Actions run `50594143754` succeeded on 2026-12-20. All workflow steps passed: setup, checkout, Java/Android SDK setup, dependency/build component installation, CW decoder regression tests, debug APK build, and artifact upload.
+- Artifact: `RELAY-debug-apk`, 6,286,416 bytes, SHA-256 `788eb3652fad1236f57458f11c03d64bc4a0a03e6110b5e15da925e9e9f71bae`. The APK is a debug build, not release-signed.
+- The latest production change adds a final silent AudioTrack period after encoder exhaustion; the next playback-period callback stops playback and only then records the transmission as completed and schedules receive/CW operation.
+- CI and synthetic unit tests are not end-to-end hardware verification. No test on the user's Android phone and RA89 has been performed.
 
 ## Parrot Mode status and constraints
 - Implemented: configurable delay, duplicate debounce, blocked-callsign filtering, bounded duplicate cache, retry after a canceled delayed repeat, and foreground lifecycle cancellation.
 - The current app stops modem transmissions when backgrounded and records an interruption entry. A partially transmitted Parrot packet is removed from the duplicate cache so it can be retried.
 - Not implemented: bounded multi-message queue and expiry policy.
 - Current retransmit path stages one decoded message, stops listening, prepares its audio, and schedules playback after the configured delay. Do not describe this as a queue.
+- Completed modem TX now waits through one additional silent output period before logging success and resuming receive. The new drain path has passed CI compilation, but still needs audio-loopback and radio testing on hardware.
 - The modem uses a legacy fixed-size 170-byte text payload and has no verified hop-count metadata. A local repeat counter cannot enforce a network-wide hop limit. Do not claim hop-limit support without a compatible protocol design and loop testing.
 - Any queue/expiry change must preserve receive/transmit arbitration and be tested for loops, duplicate handling, and recovery to listening.
 
