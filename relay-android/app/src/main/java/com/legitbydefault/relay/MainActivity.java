@@ -168,11 +168,16 @@ public class MainActivity extends AppCompatActivity {
 				audioTrack.write(outputBuffer, 0, outputBuffer.length);
 			} else {
 				audioTrack.stop();
-				// Only record a Parrot repeat as completed after the modem has
-				// finished producing the entire packet. A queued/prepared packet
-				// that is interrupted must not look like a successful repeat.
-				if (repeaterTransmissionActive)
+				// Log transmissions only after the modem has produced the
+				// complete packet. Prepared or interrupted packets are not sent.
+				if (repeaterTransmissionActive) {
 					addMessage(new String(stagedCall).trim(), getString(R.string.repeated), new String(payload).trim());
+				} else if (pendingTxText != null) {
+					if (pendingTxText.isEmpty())
+						addLine(callSign.trim(), getString(R.string.sent_ping));
+					else
+						addMessage(callSign.trim(), getString(R.string.transmitted), pendingTxText);
+				}
 				modemTxBusy = false;
 				repeaterTransmissionActive = false;
 				pendingTxText = null;
@@ -1636,10 +1641,6 @@ public class MainActivity extends AppCompatActivity {
 		pendingTxText = message;
 		stopListening();
 		byte[] mesg = Arrays.copyOf(message.getBytes(StandardCharsets.UTF_8), payload.length);
-		if (message.length() == 0)
-			addLine(callSign.trim(), getString(R.string.sent_ping));
-		else
-			addMessage(callSign.trim(), getString(R.string.transmitted), new String(mesg).trim());
 		configureEncoder(mesg, callTerm(), carrierFrequency, noiseSymbols, fancyHeader);
 		for (int i = 0; i < 5; ++i) {
 			produceEncoder(outputBuffer, outputChannel);
