@@ -158,9 +158,9 @@ The data recorded from the microphone is only used to feed the COFDMTV decoder a
 RELAY uses a very small temporary buffer in volatile memory and constantly overwrites that buffer with new data from the microphone.
 The resulting text message from the COFDMTV decoder is the only data that gets stored in persistent storage on your device.</string>
 	<string name="about">About RELAY</string>
-	<string name="about_text">RELAY %1$s\nDeveloper: LegitByDefault\nOriginal Rattlegram code copyright 2022 aicodix GmbH
+	<string name="about_text">RELAY %1$s\nDeveloper: LegitByDefault\nOriginal modem implementation copyright 2022 Ahmet Inan, aicodix GmbH
 \n\nPlease read DISCLAIMER at the bottom of this page.
-\n\nRELAY transmits short text messages as COFDMTV encoded audio. The modem implementation is derived from the open-source Rattlegram project:
+\n\nRELAY transmits short text messages as COFDMTV encoded audio. Its modem foundation includes open-source components originally authored by Ahmet Inan:
 \n\nOFDM modem implementation and specification:\nhttps://github.com/aicodix/modem\nBSD Zero Clause License
 \n\nPolar list and ordered statistics decoding:\nhttps://github.com/aicodix/code\nBSD Zero Clause License
 \n\nDigital signal processing:\nhttps://github.com/aicodix/dsp\nBSD Zero Clause License
