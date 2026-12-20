@@ -30,9 +30,9 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 9. Android output uses AudioTrack.Builder. App ID and RELAY JNI names remain unchanged.
 
 ## Build verification
-- Latest source commit: `5504d4c96f7db1d3bc118622d395475d430e3719`.
-- GitHub Actions run `50623049575` (run #104) succeeded on 2026-12-20. All workflow steps passed: setup, checkout, Java/Android SDK setup, dependency/build component installation, CW decoder regression tests, debug APK build, and artifact upload.
-- Artifact: `RELAY-debug-apk`, 6,287,919 bytes, SHA-256 `ccfcbdfc82fca3079cbf7b6e5af46d09ebe6a86052c424d91d44f63e29501ee3`. Artifact ID `17365041680`; expires 2027-01-03. The APK is a debug build, not release-signed.
+- Latest source commit: `4d1575f9a97beba376095e69ad8658bf773d260e`.
+- GitHub Actions run `50623727133` (run #105) succeeded on 2026-12-20. All workflow steps passed: setup, checkout, Java/Android SDK setup, dependency/build component installation, CW decoder regression tests, debug APK build, and artifact upload.
+- Artifact: `RELAY-debug-apk`, 6,287,935 bytes, SHA-256 `992116025213a89cb3c31a0d5e2d62a5468c0cc869d15c588c897552fb440398`. Artifact ID `17365550345`; expires 2027-01-03. The APK is a debug build, not release-signed.
 - Modem TX completion now uses an AudioTrack playback-position marker at the end of all successfully queued frames. The marker callback is marshalled to the main-thread handler before lifecycle and message-log changes. Incomplete writes take the interruption path rather than being logged as successful. Abort cleanup stops and flushes the AudioTrack so queued audio from an interrupted/prebuffer-failed transmission is discarded.
 - The marker target is expressed in AudioTrack's wrapping frame-position units. Android documents that the playback head resets on stop/flush and that marker position zero disables the marker; both facts are relevant to future changes to this logic.
 - If `setNotificationMarkerPosition()` rejects the marker, RELAY clears the drain-pending guard before entering the abort path. This avoids the abort guard suppressing its own cleanup and leaving `modemTxBusy` stuck true.
