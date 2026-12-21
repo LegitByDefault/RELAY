@@ -114,9 +114,17 @@ final class SpeechAudioQueue {
         notifyAll();
     }
 
+    /** Stops accepting input but lets the consumer process queued audio. */
+    synchronized void finish() {
+        closed = true;
+        notifyAll();
+    }
+
+    /** Aborts immediately and discards queued audio. */
     synchronized void close() {
         closed = true;
         blocks.clear();
+        discontinuity = false;
         notifyAll();
     }
 
