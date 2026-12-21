@@ -235,6 +235,7 @@ Spoken callsign recognition is optional. When enabled, RELAY processes the same 
 	<string name="audio_route_builtin_input">Phone Microphone</string>
 	<string name="audio_route_builtin_output">Phone Speaker</string>
 	<string name="audio_route_unavailable">Selected audio device is not connected; Android system routing is being used.</string>
+	<string name="audio_output_route_unavailable">Selected audio output is unavailable. Transmissions are held until it reconnects or you select System Default.</string>
 	<string name="audio_route_changed">Audio device routing updated.</string>
 	<string name="audio_route_busy">Change output device after the current transmission finishes.</string>
 	<string name="ptt_control">Radio Push-To-Talk Control</string>
