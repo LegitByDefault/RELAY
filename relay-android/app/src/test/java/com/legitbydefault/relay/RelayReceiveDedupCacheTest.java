@@ -39,9 +39,9 @@ public class RelayReceiveDedupCacheTest {
     }
 
     @Test public void restoreDropsExpiredAndMalformedEntries() {
-        String saved = "W1AW," + ID + ",89999000\\n"
-                + "K1ABC," + ID + ",1000\\n"
-                + "BAD CALL," + ID + ",89999000\\n"
+        String saved = "W1AW," + ID + ",89999000\n"
+                + "K1ABC," + ID + ",1000\n"
+                + "BAD CALL," + ID + ",89999000\n"
                 + "W1AW,INVALID,89999000";
         RelayReceiveDedupCache restored = RelayReceiveDedupCache.restore(saved, 90000000L);
         assertEquals(1, restored.size());
