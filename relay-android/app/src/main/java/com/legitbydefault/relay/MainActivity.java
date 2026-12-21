@@ -2529,12 +2529,7 @@ public class MainActivity extends AppCompatActivity {
 	private boolean hasReachedPlaybackMarker(AudioTrack track) {
 		if (txMarkerReached) return true;
 		if (!txDrainPending || track == null) return false;
-		// Compare in wrapping unsigned 32-bit playback-head units. A single
-		// transmission is far shorter than half the counter range.
-		long current = (track.getPlaybackHeadPosition() & 0xFFFFFFFFL);
-		long target = (((int) txFramesWritten) & 0xFFFFFFFFL);
-		long elapsed = (current - target) & 0xFFFFFFFFL;
-		return elapsed < 0x80000000L;
+		return AudioFrameMarker.hasReached(track.getPlaybackHeadPosition(), (int) txFramesWritten);
 	}
 
 	@Override
