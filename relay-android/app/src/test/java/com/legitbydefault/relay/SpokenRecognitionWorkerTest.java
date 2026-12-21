@@ -23,6 +23,7 @@ public class SpokenRecognitionWorkerTest {
             return !finals.isEmpty();
         }
         @Override public String getFinalTranscript() { return finals.removeFirst(); }
+        @Override public String finish() { return null; }
         @Override public void reset() { resetCount++; }
         @Override public void close() { closed = true; }
     }
