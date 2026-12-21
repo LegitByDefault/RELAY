@@ -25,6 +25,14 @@ public class RelayControlPacketQueueTest {
         assertTrue(queue.isEmpty());
     }
 
+    @Test public void peekDoesNotRemoveAnUnconfirmedControlFrame() {
+        RelayControlPacketQueue queue = new RelayControlPacketQueue();
+        queue.offerLast(ack(ID1));
+        assertEquals(ID1, RelayPacketCodec.decode(queue.peekFirst()).messageId);
+        assertEquals(1, queue.size());
+        assertEquals(ID1, RelayPacketCodec.decode(queue.pollFirst()).messageId);
+    }
+
     @Test public void retryCanBeRestoredAtFrontWithoutDuplicate() {
         RelayControlPacketQueue queue = new RelayControlPacketQueue();
         assertTrue(queue.offerLast(ack(ID1)));
