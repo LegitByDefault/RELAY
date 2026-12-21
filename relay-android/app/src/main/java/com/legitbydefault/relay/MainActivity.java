@@ -1073,7 +1073,7 @@ public class MainActivity extends AppCompatActivity {
 			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("cwDecoderEnabled", cwDecoderEnabled).apply();
 			item.setChecked(cwDecoderEnabled);
 			cwDecoded.setVisibility(cwDecoderEnabled ? View.VISIBLE : View.GONE);
-			if (!cwDecoderEnabled) { cwDecoder.reset(); lastCwDecodedText = ""; cwDecoded.setText(""); }
+			if (!cwDecoderEnabled) { cwDecoder.reset(); lastCwDecodedText = ""; lastCwContactScanText = ""; cwDecoded.setText(""); }
 			return true;
 		}
 		if (id == R.id.action_cw_decoder_clear) { cwDecoder.reset(); lastCwDecodedText = ""; lastCwContactScanText = ""; cwDecoded.setText(""); return true; }
