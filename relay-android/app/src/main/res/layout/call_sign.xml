@@ -2,7 +2,9 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
 	android:layout_width="match_parent"
 	android:layout_height="match_parent"
-	android:gravity="center">
+	android:gravity="center"
+	android:orientation="vertical"
+	android:padding="16dp">
 
 	<EditText
 		android:id="@+id/call"
@@ -20,4 +22,15 @@
 		android:layout_width="wrap_content"
 		android:layout_height="wrap_content"
 		android:text="@string/base37_characters"/>
+
+	<CheckBox
+		android:id="@+id/call_open_mode"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@string/callsign_open_mode" />
+	<TextView
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:padding="8dp"
+		android:text="@string/callsign_policy_note" />
 </LinearLayout>

@@ -106,6 +106,10 @@
 	<string name="compose_message">Compose Message</string>
 	<string name="call_sign">Call Sign</string>
 	<string name="call_hint">Your call sign here</string>
+	<string name="callsign_open_mode">Open mode (allow non-standard formats)</string>
+	<string name="callsign_policy_note">Off: require a recognized common US Amateur or GMRS callsign format. On: allow custom alphanumeric identifiers. Both modes retain the modem limit of 9 characters and its A–Z / 0–9 character set. Format checking does not verify an FCC license or authorize transmission.</string>
+	<string name="callsign_policy_invalid_fcc">That identifier does not match a supported common US Amateur or GMRS format. Enable Open mode to use a custom identifier.</string>
+	<string name="callsign_policy_invalid_open">Use 1–9 letters or digits (A–Z, 0–9). The modem cannot encode other characters.</string>
 	<string name="message_hint">Your message here</string>
 	<string name="insert_gps">Insert GPS Location</string>
 	<string name="location_permission_denied">Location permission denied. Message unchanged.</string>

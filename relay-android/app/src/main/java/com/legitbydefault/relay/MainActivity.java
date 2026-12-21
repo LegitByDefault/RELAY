@@ -143,6 +143,7 @@ public class MainActivity extends AppCompatActivity {
 	private int[] stagedMode;
 	private byte[] stagedCall;
 	private String callSign;
+	private boolean callSignOpenMode;
 	private String cwCallSign;
 	private String draftText;
 	private ActivityResultLauncher<String> exportDocumentLauncher;
@@ -673,6 +674,7 @@ public class MainActivity extends AppCompatActivity {
 			repeaterDelay = pref.getInt("repeaterDelay", defaultRepeaterDelay);
 			repeaterDebounce = pref.getInt("repeaterDebounce", defaultRepeaterDebounce);
 			callSign = pref.getString("callSign", defaultCallSign);
+			callSignOpenMode = pref.getBoolean("callSignOpenMode", false);
 			draftText = pref.getString("draftText", defaultDraftText);
 			fancyHeader = pref.getBoolean("fancyHeader", defaultFancyHeader);
 			repeaterMode = pref.getBoolean("repeaterMode", defaultRepeaterMode);
@@ -693,6 +695,7 @@ public class MainActivity extends AppCompatActivity {
 			repeaterDelay = state.getInt("repeaterDelay", defaultRepeaterDelay);
 			repeaterDebounce = state.getInt("repeaterDebounce", defaultRepeaterDebounce);
 			callSign = state.getString("callSign", defaultCallSign);
+			callSignOpenMode = state.getBoolean("callSignOpenMode", false);
 			draftText = state.getString("draftText", defaultDraftText);
 			pendingExportText = state.getString("pendingExportText");
 			fancyHeader = state.getBoolean("fancyHeader", defaultFancyHeader);
@@ -2160,12 +2163,28 @@ public class MainActivity extends AppCompatActivity {
 	private void editCallSign() {
 		View view = getLayoutInflater().inflate(R.layout.call_sign, null);
 		EditText edit = view.findViewById(R.id.call);
+		CheckBox openMode = view.findViewById(R.id.call_open_mode);
 		edit.setText(callSign);
+		openMode.setChecked(callSignOpenMode);
 		AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_AlertDialog);
 		builder.setTitle(R.string.call_sign);
 		builder.setView(view);
 		builder.setNegativeButton(R.string.cancel, null);
-		builder.setPositiveButton(R.string.okay, (dialogInterface, i) -> callSign = edit.getText().toString());
+		builder.setPositiveButton(R.string.okay, (dialogInterface, i) -> {
+			String candidate = edit.getText().toString().trim().toUpperCase(Locale.US);
+			boolean allowOpen = openMode.isChecked();
+			String error = CallsignPolicy.validationError(candidate, allowOpen);
+			if (error != null) {
+				setStatus(error, true);
+				return;
+			}
+			callSign = candidate;
+			callSignOpenMode = allowOpen;
+			getPreferences(Context.MODE_PRIVATE).edit()
+				.putString("callSign", callSign)
+				.putBoolean("callSignOpenMode", callSignOpenMode)
+				.apply();
+		});
 		builder.show();
 	}
 
