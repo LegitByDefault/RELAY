@@ -1227,7 +1227,16 @@ public class MainActivity extends AppCompatActivity {
 		if (id == R.id.action_cw_contacts_show) { showCwContacts(); return true; }
 		if (id == R.id.action_callsign_lookup) { showCallsignLookup(); return true; }
 		if (id == R.id.action_cw_id_settings) { showCwIdSettings(); return true; }
-		if (id == R.id.action_cw_id_now) { cwManualPending = true; if (!modemTxBusy && cwAudioTrack == null) startCwIdNow(); else setStatus(getString(R.string.cw_id_queued), true); return true; }
+		if (id == R.id.action_cw_id_now) {
+			cwManualPending = true;
+			if (!modemTxBusy && !decoderBusy && cwAudioTrack == null
+					&& pendingControlPackets.isEmpty() && pendingRetries.isEmpty()) {
+				startCwIdNow();
+			} else {
+				setStatus(getString(R.string.cw_id_queued), true);
+			}
+			return true;
+		}
 		if (id == R.id.action_ping) {
 			transmitMessage("");
 			return true;
