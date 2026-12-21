@@ -54,10 +54,40 @@ public class SpeechAudioQueueTest {
     @Test
     public void closeRejectsNewAudioAndWakesWaitingConsumer() throws Exception {
         SpeechAudioQueue queue = new SpeechAudioQueue(1);
+        final byte[][] result = new byte[1][];
+        final Throwable[] failure = new Throwable[1];
+        final java.util.concurrent.CountDownLatch enteredTake =
+                new java.util.concurrent.CountDownLatch(1);
+        Thread consumer = new Thread(() -> {
+            enteredTake.countDown();
+            try {
+                result[0] = queue.take();
+            } catch (Throwable error) {
+                failure[0] = error;
+            }
+        }, "speech-queue-close-test");
+
+        consumer.start();
+        assertTrue("consumer did not start", enteredTake.await(1,
+                java.util.concurrent.TimeUnit.SECONDS));
+
+        long deadline = System.nanoTime()
+                + java.util.concurrent.TimeUnit.SECONDS.toNanos(1);
+        while (consumer.getState() != Thread.State.WAITING
+                && System.nanoTime() < deadline) {
+            Thread.yield();
+        }
+        assertEquals("consumer should be blocked inside take()",
+                Thread.State.WAITING, consumer.getState());
+
         queue.close();
+        consumer.join(1000);
+
+        assertFalse("close() must wake the blocked consumer", consumer.isAlive());
+        assertNull(failure[0]);
+        assertNull(result[0]);
         assertTrue(queue.isClosed());
         assertFalse(queue.offer(new byte[] {1}));
-        assertNull(queue.take());
     }
 
     @Test
