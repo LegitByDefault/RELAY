@@ -253,6 +253,7 @@ Spoken callsign recognition is optional. When enabled, RELAY processes the same 
 	<string name="ptt_usb_multiple_matches">More than one matching USB serial device is connected. Select the intended interface.</string>
 	<string name="ptt_usb_connect_failed">Could not connect USB PTT interface: %1$s</string>
 	<string name="ptt_usb_line_error">Could not control the USB PTT line. Transmission was stopped.</string>
+	<string name="ptt_audio_start_failed">Audio playback could not start; PTT was released and transmission stopped.</string>
 	<string name="ptt_change_after_transmit">Change PTT settings after the current transmission finishes.</string>
 	<string name="ptt_disabled">App-controlled PTT disabled. Manual PTT or interface VOX may be used.</string>
 </resources>
