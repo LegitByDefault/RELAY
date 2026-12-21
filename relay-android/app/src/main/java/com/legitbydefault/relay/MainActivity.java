@@ -922,9 +922,10 @@ public class MainActivity extends AppCompatActivity {
 			applyAudioDeviceRoutes(true);
 		}
 		if (abortModem) {
+			final boolean shouldFinishModem = finishModem;
 			handler.post(() -> {
 				if (!modemTxBusy || audioTrack == null) return;
-				if (finishModem) finishModemTransmission();
+				if (shouldFinishModem) finishModemTransmission();
 				else abortModemTransmissionOnMainThread(audioTrack);
 			});
 		}
