@@ -968,7 +968,7 @@ public class MainActivity extends AppCompatActivity {
 		createNotificationChannels();
 		if (spokenCallsignEnabled && recordChannel != 4
 				&& ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-			startSpokenCallsignRuntime(false);
+			startSpokenCallsignRuntime();
 		}
 
 		String message = extractIntent(getIntent());
