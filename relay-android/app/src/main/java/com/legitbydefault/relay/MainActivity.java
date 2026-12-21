@@ -113,6 +113,7 @@ public class MainActivity extends AppCompatActivity {
 	private volatile boolean spokenCallsignEnabled;
 	private volatile boolean spokenCallsignStarting;
 	private final ExecutorService speechExecutor = Executors.newSingleThreadExecutor();
+	private final ExecutorService callsignLookupExecutor = Executors.newSingleThreadExecutor();
 	private RelayDeliveryTracker deliveryTracker;
 	private RelayReceiveDedupCache receiveDedupCache = new RelayReceiveDedupCache();
 	private RelayControlPacketQueue pendingControlPackets = new RelayControlPacketQueue();
@@ -1593,14 +1594,12 @@ public class MainActivity extends AppCompatActivity {
 					callsignInput.setError(getString(R.string.callsign_lookup_required));
 					return;
 				}
-				Intent lookup = new Intent(Intent.ACTION_VIEW,
-					Uri.parse("https://opencallbook.com/search?q=" + Uri.encode(callsign)));
-				try {
-					startActivity(lookup);
-					dialog.dismiss();
-				} catch (android.content.ActivityNotFoundException e) {
-					callsignInput.setError(getString(R.string.callsign_lookup_no_browser));
+				if (!callsign.matches("[A-Z0-9]{3,10}")) {
+					callsignInput.setError(getString(R.string.callsign_lookup_invalid));
+					return;
 				}
+				dialog.dismiss();
+				lookupCallsign(callsign);
 			});
 			dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> {
 				try {
@@ -1613,6 +1612,65 @@ public class MainActivity extends AppCompatActivity {
 			});
 		});
 		dialog.show();
+	}
+
+	private void lookupCallsign(String callsign) {
+		ProgressDialog progress = new ProgressDialog(this);
+		progress.setMessage(getString(R.string.callsign_lookup_loading));
+		progress.setCancelable(false);
+		progress.show();
+		callsignLookupExecutor.execute(() -> {
+			OpenCallbookLookup.Result result = null;
+			String error = null;
+			try {
+				result = OpenCallbookLookup.lookup(callsign);
+			} catch (Exception e) {
+				error = e.getMessage();
+				if (error == null || error.trim().isEmpty()) {
+					error = getString(R.string.callsign_lookup_unavailable);
+				}
+			}
+			final OpenCallbookLookup.Result lookupResult = result;
+			final String lookupError = error;
+			handler.post(() -> {
+				if (isFinishing() || isDestroyed()) return;
+				if (progress.isShowing()) progress.dismiss();
+				if (lookupResult == null) {
+					new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+						.setTitle(R.string.callsign_lookup)
+						.setMessage(lookupError)
+						.setPositiveButton(R.string.callsign_lookup_ok, null)
+						.show();
+					return;
+				}
+				StringBuilder details = new StringBuilder();
+				details.append(getString(R.string.callsign_lookup_name)).append(": ")
+					.append(lookupResult.licenseeName.isEmpty()
+							? getString(R.string.callsign_lookup_unknown) : lookupResult.licenseeName);
+				details.append("\n").append(getString(R.string.callsign_lookup_status)).append(": ")
+					.append(lookupResult.status.isEmpty()
+							? getString(R.string.callsign_lookup_unknown) : lookupResult.status);
+				details.append("\n").append(getString(R.string.callsign_lookup_service)).append(": ")
+					.append(lookupResult.service.isEmpty()
+							? getString(R.string.callsign_lookup_unknown) : lookupResult.service);
+				details.append("\n").append(getString(R.string.callsign_lookup_expiration)).append(": ")
+					.append(lookupResult.expirationDate.isEmpty()
+							? getString(R.string.callsign_lookup_unknown) : lookupResult.expirationDate);
+				details.append("\n\n").append(getString(R.string.callsign_lookup_not_verified));
+				new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+					.setTitle(getString(R.string.callsign_lookup_result_title) + " — " + lookupResult.callsign)
+					.setMessage(details.toString())
+					.setPositiveButton(R.string.callsign_lookup_fcc_verify, (d, which) -> {
+						try {
+							startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(lookupResult.fccUrl)));
+						} catch (android.content.ActivityNotFoundException e) {
+							setStatus(getString(R.string.callsign_lookup_no_browser), true);
+						}
+					})
+					.setNegativeButton(R.string.callsign_lookup_close, null)
+					.show();
+			});
+		});
 	}
 
 	private void exportMessages() {
@@ -2896,6 +2954,7 @@ public class MainActivity extends AppCompatActivity {
 		spokenRuntime = null;
 		if (speechAtDestroy != null) speechAtDestroy.stop();
 		speechExecutor.shutdownNow();
+		callsignLookupExecutor.shutdownNow();
 		if (repeaterHandoff != null) {
 			handler.removeCallbacks(repeaterHandoff);
 			repeaterHandoff = null;
