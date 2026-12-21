@@ -122,7 +122,7 @@ public class MainActivity extends AppCompatActivity {
 	private String lastCwContactScanText = "";
 	private boolean cwAutoRetainContacts;
 	private volatile boolean cwDecoderEnabled;
-	private volatile boolean modemTxBusy, txDrainPending, activityResumed, repeaterMode, showSpectrum, repeaterTransmissionActive;
+	private volatile boolean modemTxBusy, txDrainPending, txMarkerReached, activityResumed, repeaterMode, showSpectrum, repeaterTransmissionActive;
 	private boolean cwAutoEnabled, cwManualPending, cwActiveManual;
 	private long txFramesWritten;
 	private volatile boolean decoderBusy;
@@ -176,6 +176,7 @@ public class MainActivity extends AppCompatActivity {
 		public void onMarkerReached(AudioTrack track) {
 			if (txDrainPending && modemTxBusy && track == MainActivity.this.audioTrack) {
 				track.setNotificationMarkerPosition(0);
+				txMarkerReached = true;
 				// Playback callbacks are not guaranteed to run on the UI thread.
 				// Marshal lifecycle and message-log changes onto the main handler.
 				handler.post(() -> {
@@ -246,6 +247,7 @@ public class MainActivity extends AppCompatActivity {
 			addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
 		}
 		txDrainPending = false;
+		txMarkerReached = false;
 		modemTxBusy = false;
 		repeaterTransmissionActive = false;
 		pendingTxText = null;
@@ -263,6 +265,7 @@ public class MainActivity extends AppCompatActivity {
 
 	private void finishModemTransmission() {
 		txDrainPending = false;
+		txMarkerReached = false;
 		// Log only after the final queued audio period has played.
 		if (repeaterTransmissionActive) {
 			addMessage(new String(stagedCall).trim(), getString(R.string.repeated), new String(payload).trim());
@@ -2032,6 +2035,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		modemTxBusy = true;
 		txDrainPending = false;
+		txMarkerReached = false;
 		txFramesWritten = Integer.toUnsignedLong(audioTrack.getPlaybackHeadPosition());
 		pendingTxText = control ? null : message;
 		pendingTxPacket = (control || requestAck || retryMessageId != null) ? Arrays.copyOf(modemPayload, payload.length) : null;
@@ -2522,6 +2526,14 @@ public class MainActivity extends AppCompatActivity {
 		super.onResume();
 	}
 
+	private boolean hasReachedPlaybackMarker(AudioTrack track) {
+		if (txMarkerReached) return true;
+		if (!txDrainPending || track == null) return false;
+		// Compare in wrapping 32-bit playback-head units. A transmission is
+		// far shorter than half the counter range, so signed subtraction is safe.
+		return track.getPlaybackHeadPosition() - (int) txFramesWritten >= 0;
+	}
+
 	@Override
 	protected void onPause() {
 		activityResumed = false;
@@ -2542,6 +2554,15 @@ public class MainActivity extends AppCompatActivity {
 		if (repeaterStart != null) {
 			handler.removeCallbacks(repeaterStart);
 			repeaterStart = null;
+		}
+		// The marker callback may already be queued behind this lifecycle event.
+		// Inspect the playback head so a fully played packet is not mislabeled
+		// as interrupted merely because its callback has not run yet.
+		if (modemTxBusy && hasReachedPlaybackMarker(audioTrack)) {
+			try {
+				if (audioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) audioTrack.stop();
+			} catch (IllegalStateException ignored) { }
+			finishModemTransmission();
 		}
 		// Stop any modem transmission when leaving the foreground, not just a
 		// delayed Parrot start. A partially sent repeat must be eligible again.
