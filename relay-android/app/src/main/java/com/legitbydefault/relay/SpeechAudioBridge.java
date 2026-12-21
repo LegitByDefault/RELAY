@@ -34,6 +34,11 @@ final class SpeechAudioBridge {
         this.resampler = new Pcm16MonoResampler(inputRate, outputRate);
     }
 
+    /** Clears partial resampler state before audio from a different source/segment. */
+    void reset() {
+        resampler.reset();
+    }
+
     /**
      * @param interleavedInput mono samples or interleaved L/R stereo samples
      * @param sampleCount number of shorts, not frames

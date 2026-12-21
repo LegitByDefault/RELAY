@@ -62,6 +62,12 @@ final class Pcm16MonoResampler {
         return Arrays.copyOf(output, outputCount);
     }
 
+    /** Discards partial-sample state at a discontinuous input boundary. */
+    void reset() {
+        outputWidthRemaining = inputSamplesPerOutput;
+        weightedSum = 0.0;
+    }
+
     int getInputRate() { return inputRate; }
     int getOutputRate() { return outputRate; }
 }

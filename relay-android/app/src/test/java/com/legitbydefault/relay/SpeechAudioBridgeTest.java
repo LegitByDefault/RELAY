@@ -51,6 +51,17 @@ public class SpeechAudioBridgeTest {
         for (short sample : output) assertEquals(6000, sample);
     }
 
+    @Test public void resetDoesNotBlendSamplesAcrossInputRoutes() {
+        SpeechAudioBridge reused = new SpeechAudioBridge(44100, 1, 16000);
+        assertEquals(0, reused.process(new short[] {30000}, 1).length);
+        reused.reset();
+
+        short[] nextInput = new short[] {1000, 2000, 3000, 4000, 5000, 6000};
+        SpeechAudioBridge fresh = new SpeechAudioBridge(44100, 1, 16000);
+        assertArrayEquals(decode(fresh.process(nextInput, nextInput.length)),
+                decode(reused.process(nextInput, nextInput.length)));
+    }
+
     @Test public void rejectsIncompleteStereoFrame() {
         SpeechAudioBridge bridge = new SpeechAudioBridge(48000, 2, 16000);
         try {

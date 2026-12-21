@@ -33,6 +33,17 @@ public class Pcm16MonoResamplerTest {
         assertEquals(1600, chunked.length);
     }
 
+    @Test public void resetDiscardsPartialSampleFromPreviousAudioSegment() {
+        Pcm16MonoResampler reused = new Pcm16MonoResampler(44100, 16000);
+        reused.process(new short[] {30000}, 1);
+        reused.reset();
+
+        short[] nextSegment = new short[] {1000, 2000, 3000, 4000, 5000, 6000};
+        Pcm16MonoResampler fresh = new Pcm16MonoResampler(44100, 16000);
+        assertArrayEquals(fresh.process(nextSegment, nextSegment.length),
+                reused.process(nextSegment, nextSegment.length));
+    }
+
     @Test public void downsamplingAveragesInputSamplesAndDoesNotClip() {
         Pcm16MonoResampler converter = new Pcm16MonoResampler(48000, 16000);
         short[] output = converter.process(new short[] {30000, 30000, -30000}, 3);
