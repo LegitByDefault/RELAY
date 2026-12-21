@@ -32,7 +32,9 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 11. Durable receiver ACK queue, with full-frame playback confirmation before dequeue and retry after interruption/restart.
 12. CW callsign recognition and optional automatic retention of recognized contacts, with retained contact history persisted locally.
 13. Configurable FCC-format callsign policy versus open alphanumeric identifier mode. This is format checking, not a live FCC database assignment check.
-14. Callsign lookup entry points to external lookup resources. Lookup availability and registry status are not asserted offline.
+14. In-app OpenCallbook callsign lookup. Displays the matched callsign, licensee name, service, status, expiration, and official FCC record link when available. Lookup is on-demand; the app does not present a format match as proof of FCC assignment or license validity. The lookup provider may retain queries and its FCC-derived dataset may lag current records.
+15. Independent persistent audio input/output routing: Android system default, 3.5 mm headset, USB audio interface, or phone built-in input/output. Routes the shared modem/CW/spoken-callsign receive stream and modem/CW transmit audio; detects audio-device attach/detach and reapplies preferences. Physical adapter behavior remains unverified.
+16. USB serial PTT for common FTDI, CP210x, CH34x, and CDC adapters. User selects RTS or DTR and active-high/active-low logic; Android USB permission is requested; selected VID/PID is remembered; hardware flow control is disabled; a 120 ms key-up lead is used; PTT is released at playback completion, abort, pause, disconnect, and destruction. Transmission is blocked if the selected serial PTT device/line is unavailable. Default is no app-controlled PTT, allowing manual PTT or interface VOX.
 
 ## Build verification
 - Latest CI-verified app source commit: `dcef2ac1a952f7afea82e43c370b4702e1d68edf`.
@@ -50,6 +52,7 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - The marker target uses wrapping unsigned 32-bit playback-frame arithmetic with minSdk-compatible Java. `AudioFrameMarkerTest` covers exact/after/before comparisons and counter wraparound. On Activity pause, RELAY checks both the callback flag and playback-head position so completed audio is not mislabeled interrupted while its callback is still queued.
 - If `setNotificationMarkerPosition()` rejects the marker, RELAY clears the drain-pending guard before entering the abort path. This prevents the abort guard from suppressing cleanup and leaving `modemTxBusy` stuck true.
 - The native encoder maps RELAY v1 frames to operation modes 17–19 from the explicit envelope body length; the native decoder accepts those modes with the matching polar-code capacities. The Android CI build compiles the native library, but it does not perform an audio loopback test.
+- USB audio routing and serial PTT are source-implemented and CI-verified, but physical 3.5 mm/USB adapters, PTT polarity, timing, radio cabling, and actual RF keying remain untested.
 - CI and synthetic unit tests are not end-to-end hardware verification. No test on the user's Android phone and RA89 has been performed.
 
 ## Parrot Mode status and constraints
@@ -62,13 +65,14 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 
 ## Remaining implementation order
 1. Parrot Mode source review is complete for the current implementation, including the decoder-to-transmitter arbitration handoff. Keep its single-message half-duplex behavior explicit; do not add a queue that cannot actually receive while transmitting. A compatible hop counter requires a protocol change and loop testing.
-2. Continue source-level lifecycle, scheduler, and persistence review for direct messages, ACKs, CW, and modem TX; current review has covered the principal arbitration, retry, ACK-queue, and Activity pause/resume paths, but further edge-case review remains.
+2. Continue source-level lifecycle, scheduler, and persistence review for direct messages, ACKs, CW, modem TX, and USB PTT; the principal arbitration, retry, ACK-queue, Activity pause/resume, and PTT release paths have been reviewed, but further edge-case review remains.
 3. Complete the full code-level regression/build pass before asking for phone/radio testing.
-4. After code-level completion, perform the user's two-radio over-the-air verification of the RELAY v1 direct-message → ACK → delivered sequence. This is still unverified.
+4. After code-level completion, perform the user's two-radio over-the-air verification of the RELAY v1 direct-message → ACK → delivered sequence, plus external audio routing and USB PTT validation. These remain unverified on hardware.
 5. Release signing and comprehensive user documentation remain final delivery work after device testing. UI cleanup follows the user's device-test findings.
 
 ## Explicitly deferred or unconfirmed scope
 - VOX-triggered recording and voice-to-text/transcription.
+- Device-specific CAT commands, CM108 GPIO PTT, dedicated stereo PTT-tone injection, and proprietary RoIP/network control. These require specific hardware/protocol documentation and validation; there is no universal RoIP control protocol implemented here.
 - Configurable reactions to recognized code phrases.
 - A dedicated black-screen radio interface with Receive/Transmit controls and auto-dimming.
 - Audio diagnostics.
