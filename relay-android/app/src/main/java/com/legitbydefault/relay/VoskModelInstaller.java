@@ -156,6 +156,11 @@ final class VoskModelInstaller {
                         || name.indexOf('\\') >= 0) {
                     throw new IOException("Model archive contains an unsafe path");
                 }
+                for (String segment : name.split("/")) {
+                    if (segment.isEmpty() || segment.equals(".") || segment.equals("..")) {
+                        throw new IOException("Model archive contains a path traversal segment");
+                    }
+                }
                 File output = new File(stagingDirectory, name);
                 String canonical = output.getCanonicalPath();
                 if (!canonical.startsWith(destinationRoot)) {
