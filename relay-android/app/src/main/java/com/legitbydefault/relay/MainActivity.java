@@ -2574,6 +2574,7 @@ public class MainActivity extends AppCompatActivity {
 					.setBufferSizeInBytes(samples.length * 2)
 					.setTransferMode(AudioTrack.MODE_STATIC)
 					.build();
+			cwAudioTrack.setPreferredDevice(findAudioDevice(false, outputAudioRoute));
 			if (cwAudioTrack.getState() != AudioTrack.STATE_INITIALIZED) throw new IllegalStateException("CW AudioTrack init failed");
 			int written = cwAudioTrack.write(samples, 0, samples.length);
 			if (written != samples.length)
