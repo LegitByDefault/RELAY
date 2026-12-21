@@ -39,6 +39,14 @@ public class CwContactBookTest {
         assertEquals(123999, restored.getLastHeard("RGUE582"));
     }
 
+    @Test public void detectsNewTextAfterDecoderBufferTrimsOldPrefix() {
+        assertEquals(" K6GWE ", CwContactBook.newlyAppendedText("KL4RCS RGUE582 ", "RGUE582 K6GWE "));
+    }
+
+    @Test public void detectsOrdinaryAppendWithoutRescanning() {
+        assertEquals(" K6GWE ", CwContactBook.newlyAppendedText("KL4RCS ", "KL4RCS K6GWE "));
+    }
+
     @Test public void discardsMalformedStoredRows() {
         CwContactBook book = new CwContactBook("K6GWE|1000\nBAD|oops\n|2000\nRGUE582|3000");
         assertEquals(2, book.size());
