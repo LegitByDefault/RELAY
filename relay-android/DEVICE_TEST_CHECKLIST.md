@@ -14,6 +14,27 @@ Use this after installing a debug APK built from the commit being tested. Record
 - [ ] Notification permission is requested on Android 13+.
 - [ ] Location permission is requested only after tapping Insert GPS Location.
 
+## External audio interface and PTT
+- [ ] System-default input/output route works with the built-in phone microphone and speaker.
+- [ ] 3.5 mm headset microphone input is selected and carries modem/CW/spoken-callsign receive audio.
+- [ ] 3.5 mm headset/headphone output is selected and carries modem/CW transmit audio.
+- [ ] USB audio interface input and output are selected independently and both work.
+- [ ] Removing a selected audio device falls back to Android routing; reconnecting it reapplies the selected route.
+- [ ] Changing input route marks a spoken-recognition discontinuity without opening a second recorder.
+- [ ] With PTT set to Off, RELAY does not toggle USB serial lines; manual PTT and interface-controlled VOX can be used.
+- [ ] USB serial device discovery lists the intended adapter and Android permission can be granted.
+- [ ] USB Serial RTS PTT keys the radio before modem and CW audio; the configured 120 ms key-up lead is sufficient.
+- [ ] USB Serial DTR PTT works on an adapter/radio cable wired for DTR control.
+- [ ] Active-high and active-low polarity settings are tested only with a safe dummy load or otherwise controlled setup.
+- [ ] PTT releases after a completed modem transmission and CW ID.
+- [ ] PTT releases after interrupted/aborted transmission and when RELAY backgrounds or closes.
+- [ ] Disconnecting the USB serial PTT adapter during modem/CW transmission aborts the transmission and releases control as safely as the hardware permits.
+- [ ] Selecting USB serial PTT with no compatible/connected device blocks transmit rather than sending unkeyed audio.
+- [ ] Reconnecting the selected adapter restores the configured PTT route; duplicate matching devices require explicit selection.
+- [ ] Test with an audio-only VOX interface while app-controlled PTT remains Off.
+
+**Not covered by generic USB serial PTT:** vendor-specific CAT, CM108 GPIO PTT, dedicated stereo PTT-tone injection, and proprietary RoIP/network control. Test these only when a supported device-specific implementation exists.
+
 ## COFDM text modem
 - [ ] Ping transmits and is recognized by a second compatible endpoint.
 - [ ] Short, medium, and 170-byte messages decode correctly.
@@ -76,4 +97,5 @@ Use this after installing a debug APK built from the commit being tested. Record
 - [ ] Returning to the foreground restores Listening when no transmission is active.
 
 ## Known protocol limitation
-- [ ] Do not mark delivery acknowledgements as passed: reliable ACKs are not implemented. The current modem format has no verified per-message ID or destination-address semantics.
+- [ ] Verify RELAY v1 direct-message delivery and ACK interoperability between two compatible stations. ACK/retry logic is implemented in source, but must not be considered hardware-verified until the two-radio test passes.
+- [ ] RELAY v1 is not cryptographically authenticated and has no network-wide hop-count/loop-prevention field.
