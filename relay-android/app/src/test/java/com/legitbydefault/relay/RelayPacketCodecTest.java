@@ -57,6 +57,14 @@ public class RelayPacketCodecTest {
         assertFalse(RelayPacketCodec.hasMagicPrefix("HELLO".getBytes(StandardCharsets.US_ASCII)));
     }
 
+    @Test public void rejectsNonzeroDataAfterZeroPaddingBegins() {
+        byte[] bytes = RelayPacketCodec.encodeData("K6GWE", ID, false, "TEST");
+        int packetLength = countNonZero(bytes);
+        assertTrue(packetLength < bytes.length);
+        bytes[packetLength + 3] = 'X';
+        assertNull(RelayPacketCodec.decode(bytes));
+    }
+
     @Test public void rejectsLegacyTextAndCorruptCrc() {
         assertNull(RelayPacketCodec.decode("HELLO".getBytes(StandardCharsets.US_ASCII)));
         byte[] bytes = RelayPacketCodec.encodeData("K6GWE", ID, true, "TEST");

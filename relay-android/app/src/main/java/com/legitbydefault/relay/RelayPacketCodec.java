@@ -79,6 +79,10 @@ final class RelayPacketCodec {
         int packetLength = 0;
         while (packetLength < modemPayload.length && modemPayload[packetLength] != 0) packetLength++;
         if (packetLength < HEADER_BYTES + CRC_BYTES || !hasMagic(modemPayload)) return null;
+        // The modem payload is zero-padded; reject hidden bytes after the frame terminator.
+        for (int i = packetLength; i < modemPayload.length; i++) {
+            if (modemPayload[i] != 0) return null;
+        }
         char type = (char) modemPayload[4];
         char flags = (char) modemPayload[5];
         if ((type != 'D' && type != 'A') || (flags != '0' && flags != '1')) return null;

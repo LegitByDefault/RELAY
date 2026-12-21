@@ -24,7 +24,7 @@ Legacy decoders currently reject unknown nonzero modes. Updated RELAY decoders m
 
 ## RELAY v1 envelope
 
-The Java codec implements this fixed-width envelope:
+The Java codec implements this fixed-width envelope. Decoding also requires all bytes after the CRC to remain zero, matching the modem's zero-padding convention and preventing hidden trailing data:
 
 | Field | Bytes | Meaning |
 |---|---:|---|
