@@ -2580,8 +2580,10 @@ public class MainActivity extends AppCompatActivity {
 		if (repeaterHandoff != null) {
 			handler.removeCallbacks(repeaterHandoff);
 			repeaterHandoff = null;
-			decoderBusy = false;
 		}
+		// A backgrounded decoder cannot finish its frame. Release any partial
+		// decode reservation so onResume can restart receive normally.
+		decoderBusy = false;
 		if (deliveryRetryTimer != null) handler.removeCallbacks(deliveryRetryTimer);
 		if (cwTimer != null) handler.removeCallbacks(cwTimer);
 		// Location is only needed while the composer is active; don't retain an
