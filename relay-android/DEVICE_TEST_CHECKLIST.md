@@ -50,6 +50,23 @@ Use this after installing a debug APK built from the commit being tested. Record
 - [ ] Noise-only audio does not produce a false callsign.
 - [ ] Clear and disable controls reset/hide decoded text as expected.
 
+## Spoken callsign recognition
+- [ ] Enable spoken callsign recognition; the bundled offline model loads without a network connection.
+- [ ] Confirm speech recognition uses the existing shared AudioRecord stream and does not open a second microphone.
+- [ ] Recognize a compact GMRS callsign such as SYKE452.
+- [ ] Recognize NATO spelling: “Sierra Yankee Kilo Echo Four Five Two.”
+- [ ] Recognize ASR grouped suffix forms: “SYKE 452” and “SYKE-452.”
+- [ ] Recognize individually spoken characters/digits: “S Y K E 4 5 2.”
+- [ ] Recognize a US amateur callsign such as KL4RCS, including NATO spelling.
+- [ ] Confirm one final utterance is insufficient; two independent final utterances within 30 seconds are required.
+- [ ] Confirm repeated callbacks for the same utterance ID cannot count as two observations.
+- [ ] Confirm a pending candidate expires after the confirmation window or an audio discontinuity.
+- [ ] Confirm ordinary phrases such as “please call 452” do not create CALL452 as a candidate.
+- [ ] Noise and ordinary conversation do not add false contacts.
+- [ ] Confirm format recognition does not display or imply FCC license verification.
+- [ ] Test model load, CPU/memory use, and stable operation during an extended receive session.
+- [ ] Pause/resume and input-route changes do not reuse stale buffered audio or confirm across a discontinuity.
+
 ## CW identification
 - [ ] Configure callsign, speed, tone, interval, and automatic mode.
 - [ ] Manual Send ID Now transmits the configured callsign.
