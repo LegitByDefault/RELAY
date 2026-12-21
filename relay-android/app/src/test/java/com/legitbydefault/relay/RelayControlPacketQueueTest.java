@@ -8,7 +8,11 @@ public class RelayControlPacketQueueTest {
     private static final String ID2 = "BCDEFGHIJKLMNOPQRSTU";
 
     private static byte[] ack(String id) {
-        return RelayPacketCodec.encodeAcknowledgement("K6GWE", id);
+        return ackTo("K6GWE", id);
+    }
+
+    private static byte[] ackTo(String destination, String id) {
+        return RelayPacketCodec.encodeAcknowledgement(destination, id);
     }
 
     @Test public void preservesFifoOrderAndReturnsDefensiveCopies() {
@@ -40,6 +44,14 @@ public class RelayControlPacketQueueTest {
         assertTrue(queue.offerFirst(ack(ID2)));
         assertEquals(ID2, RelayPacketCodec.decode(queue.pollFirst()).messageId);
         assertEquals(ID1, RelayPacketCodec.decode(queue.pollFirst()).messageId);
+    }
+
+    @Test public void sameMessageIdForDifferentPeersRemainsDistinct() {
+        RelayControlPacketQueue queue = new RelayControlPacketQueue();
+        assertTrue(queue.offerLast(ackTo("K6GWE", ID1)));
+        assertTrue(queue.offerLast(ackTo("W1ABC", ID1)));
+        assertEquals("K6GWE", RelayPacketCodec.decode(queue.pollFirst()).destination);
+        assertEquals("W1ABC", RelayPacketCodec.decode(queue.pollFirst()).destination);
     }
 
     @Test public void rejectsNonAckMalformedAndTruncatedFrames() {
