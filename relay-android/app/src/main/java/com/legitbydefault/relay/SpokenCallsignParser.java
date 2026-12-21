@@ -1,0 +1,97 @@
+package com.legitbydefault.relay;
+
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Extracts callsign-shaped candidates from speech-recognition transcripts.
+ *
+ * This is deliberately a candidate extractor, not an identity verifier. A
+ * caller must corroborate candidates and perform a registry lookup before
+ * treating a spoken identifier as confirmed.
+ */
+final class SpokenCallsignParser {
+    private static final Pattern TOKENS = Pattern.compile("[A-Z0-9]+");
+    private static final Map<String, String> SPOKEN_CHARACTERS = new HashMap<>();
+
+    static {
+        addLetters("ALFA", "A"); addLetters("ALPHA", "A");
+        addLetters("BRAVO", "B"); addLetters("CHARLIE", "C");
+        addLetters("DELTA", "D"); addLetters("ECHO", "E");
+        addLetters("FOXTROT", "F"); addLetters("GOLF", "G");
+        addLetters("HOTEL", "H"); addLetters("INDIA", "I");
+        addLetters("JULIET", "J"); addLetters("JULIETT", "J");
+        addLetters("KILO", "K"); addLetters("LIMA", "L");
+        addLetters("MIKE", "M"); addLetters("NOVEMBER", "N");
+        addLetters("OSCAR", "O"); addLetters("PAPA", "P");
+        addLetters("QUEBEC", "Q"); addLetters("ROMEO", "R");
+        addLetters("SIERRA", "S"); addLetters("TANGO", "T");
+        addLetters("UNIFORM", "U"); addLetters("VICTOR", "V");
+        addLetters("WHISKEY", "W"); addLetters("WHISKY", "W");
+        addLetters("XRAY", "X"); addLetters("X-RAY", "X");
+        addLetters("YANKEE", "Y"); addLetters("ZULU", "Z");
+        String[] digits = {"ZERO", "ONE", "TWO", "THREE", "FOUR",
+                "FIVE", "SIX", "SEVEN", "EIGHT", "NINE"};
+        for (int i = 0; i < digits.length; i++) SPOKEN_CHARACTERS.put(digits[i], String.valueOf(i));
+        SPOKEN_CHARACTERS.put("OH", "0");
+        SPOKEN_CHARACTERS.put("TREE", "3");
+        SPOKEN_CHARACTERS.put("FOWER", "4");
+        SPOKEN_CHARACTERS.put("NINER", "9");
+    }
+
+    private SpokenCallsignParser() { }
+
+    private static void addLetters(String word, String letter) {
+        SPOKEN_CHARACTERS.put(word, letter);
+    }
+
+    /**
+     * Returns unique, normalized US amateur/GMRS callsign candidates in
+     * transcript order. It accepts compact tokens (e.g. SYKE452), spaced
+     * characters (S Y K E 4 5 2), and NATO-style spoken spelling.
+     */
+    static Set<String> extractCandidates(String transcript, CallsignRecognizer.Mode mode) {
+        LinkedHashSet<String> found = new LinkedHashSet<>();
+        if (transcript == null || transcript.trim().isEmpty()) return found;
+
+        String upper = transcript.toUpperCase(Locale.US);
+        Matcher matcher = TOKENS.matcher(upper);
+        java.util.ArrayList<String> tokens = new java.util.ArrayList<>();
+        while (matcher.find()) tokens.add(matcher.group());
+
+        // First accept compact callsigns that appear as individual transcript tokens.
+        for (String token : tokens) addIfRecognized(found, token, mode);
+
+        // Then decode runs of phonetic words, individual letters and digits.
+        // Unknown ordinary words break a run rather than being guessed as letters.
+        StringBuilder run = new StringBuilder();
+        for (String token : tokens) {
+            String decoded = SPOKEN_CHARACTERS.get(token);
+            if (decoded == null && token.matches("[A-Z0-9]")) decoded = token;
+            if (decoded == null) {
+                addIfRecognized(found, run.toString(), mode);
+                run.setLength(0);
+                continue;
+            }
+            if (run.length() + decoded.length() > 9) {
+                addIfRecognized(found, run.toString(), mode);
+                run.setLength(0);
+            }
+            run.append(decoded);
+        }
+        addIfRecognized(found, run.toString(), mode);
+        return found;
+    }
+
+    private static void addIfRecognized(Set<String> found, String candidate,
+            CallsignRecognizer.Mode mode) {
+        if (candidate == null || candidate.isEmpty()) return;
+        CallsignRecognizer.Result result = CallsignRecognizer.recognize(candidate, mode);
+        if (result.isRecognized()) found.add(result.normalized);
+    }
+}
