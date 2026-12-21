@@ -37,11 +37,10 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 16. USB serial PTT for common FTDI, CP210x, CH34x, and CDC adapters. User selects RTS or DTR and active-high/active-low logic; Android USB permission is requested; selected VID/PID is remembered; hardware flow control is disabled; a 120 ms key-up lead is used; PTT is released at playback completion, abort, pause, disconnect, and destruction. Transmission is blocked if the selected serial PTT device/line is unavailable. Default is no app-controlled PTT, allowing manual PTT or interface VOX.
 
 ## Build verification
-- Latest CI-verified app source commit: `2bca61e8b1cdf0e72deff3fe3902a48ff909eb1e` (merged to main as `72006879442fe4482d4bf30cd7a4d0730ecc6bfb`).
-- GitHub Actions PR run `50925404917` succeeded on 2026-12-21. The full JVM regression suite, Android debug APK build, Vosk model checksum verification, and artifact upload all passed.
-- Artifact: `RELAY-debug-apk`, 61,618,543 bytes, artifact ID `17490783822`, expires 2027-01-04. SHA-256: `39a85e16f7a71fb56242b8083ad61967609fd41920094979fc4172fd1550bd13`. It is a debug build, not release-signed.
-- Run: https://github.com/LegitByDefault/RELAY/actions/runs/50925404917
-- The post-merge main-branch run `50925995925` is a duplicate verification of the merge commit; it was still running when this audit entry was updated.
+- Latest CI-verified app source commit on main: `72006879442fe4482d4bf30cd7a4d0730ecc6bfb`.
+- GitHub Actions main-branch run `50925995925` succeeded on 2026-12-21. The full JVM regression suite, Android debug APK build, Vosk model checksum verification, and artifact upload all passed.
+- Artifact: `RELAY-debug-apk`, 61,618,545 bytes, artifact ID `17491666510`, expires 2027-01-04. SHA-256: `4d06674cfd1e9db232f36b59979239670fb1c1b18983995502f0cf01ac3f77a6`. It is a debug build, not release-signed.
+- Run: https://github.com/LegitByDefault/RELAY/actions/runs/50925995925
 - Parrot completion retains the decoder reservation until the main-thread repeat handoff, preventing ACK, retry, or manual TX from winning the transmitter between decode completion and repeat scheduling.
 - Activity pause now cancels a queued Parrot handoff as well as a later delayed repeat. It drains the AudioRecord callback before checking decoder state, clears the decoder reservation, and recreates native decoder state when a partial frame was interrupted. Receive startup also verifies that the native decoder exists and reapplies the ultrasonic setting before recording resumes.
 - Changing input sample rate, channel, or audio source now also discards an incomplete modem decode before replacing the AudioRecord instance. A completed Parrot decode with a queued handoff is preserved rather than accidentally canceled.
