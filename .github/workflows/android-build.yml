@@ -18,7 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: relay-android-${{ github.ref }}
+  # Versioned group isolates new runs from a stale runner in the previous group.
+  group: relay-android-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
