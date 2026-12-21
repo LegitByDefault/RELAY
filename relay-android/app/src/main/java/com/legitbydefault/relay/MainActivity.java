@@ -724,7 +724,7 @@ public class MainActivity extends AppCompatActivity {
 			updateRecordChannelMenu();
 			initAudioRecord(true);
 			if (spokenCallsignEnabled && newChannelSelect != 4 && spokenRuntime == null)
-				startSpokenCallsignRuntime(false);
+				startSpokenCallsignRuntime();
 		}
 	}
 
@@ -2466,12 +2466,9 @@ public class MainActivity extends AppCompatActivity {
 		}
 		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
 			.setTitle(R.string.spoken_callsign_title)
-			.setMessage(VoskModelInstaller.isInstalled(getFilesDir())
-					? R.string.spoken_callsign_enable_description
-					: R.string.spoken_callsign_download_description)
+			.setMessage(R.string.spoken_callsign_enable_description)
 			.setNegativeButton(R.string.cancel, null)
-			.setPositiveButton(VoskModelInstaller.isInstalled(getFilesDir())
-					? R.string.enable : R.string.spoken_callsign_download_enable,
+			.setPositiveButton(R.string.enable,
 				(dialog, which) -> setSpokenCallsignEnabled(true))
 			.show();
 	}
@@ -2504,10 +2501,10 @@ public class MainActivity extends AppCompatActivity {
 				setStatus(getString(R.string.audio_permission_denied), true);
 				return;
 		}
-		startSpokenCallsignRuntime(true);
+		startSpokenCallsignRuntime();
 	}
 
-	private void startSpokenCallsignRuntime(boolean allowDownload) {
+	private void startSpokenCallsignRuntime() {
 		if (!spokenCallsignEnabled || spokenRuntime != null || spokenCallsignStarting) return;
 		if (speechExecutor.isShutdown()) return;
 		spokenCallsignStarting = true;
@@ -2522,19 +2519,10 @@ public class MainActivity extends AppCompatActivity {
 				java.io.File modelDirectory;
 				if (VoskModelInstaller.isInstalled(getFilesDir())) {
 					modelDirectory = VoskModelInstaller.installedModelDirectory(getFilesDir());
-				} else if (allowDownload) {
-					modelDirectory = VoskModelInstaller.downloadAndInstall(getFilesDir(), (downloaded, total) ->
-						handler.post(() -> {
-							if (!progress.isShowing()) return;
-							String amount = String.format(Locale.US, "%.1f MB", downloaded / 1048576.0);
-						String message = total > 0
-								? getString(R.string.spoken_callsign_downloading, amount,
-									String.format(Locale.US, "%.1f MB", total / 1048576.0))
-								: getString(R.string.spoken_callsign_downloading_unknown, amount);
-							progress.setMessage(message);
-						}));
 				} else {
-					throw new java.io.IOException(getString(R.string.spoken_callsign_model_missing));
+					try (java.io.InputStream bundledModel = getAssets().open(VoskModelInstaller.ASSET_NAME)) {
+						modelDirectory = VoskModelInstaller.installBundled(bundledModel, getFilesDir());
+					}
 				}
 				SpokenCallsignRuntime created = new SpokenCallsignRuntime(modelDirectory,
 						new SpokenCallsignRuntime.Listener() {
