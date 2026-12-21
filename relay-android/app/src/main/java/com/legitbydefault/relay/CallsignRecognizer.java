@@ -70,11 +70,23 @@ final class CallsignRecognizer {
                     portable.equals("QRP"))) return unknown(value, normalized);
         }
         Matcher ham = HAM.matcher(base);
-        if ((mode == Mode.HAM || mode == Mode.UNKNOWN) && ham.matches()) {
+        if ((mode == Mode.HAM || mode == Mode.UNKNOWN) && ham.matches()
+                && isUsAmateurPrefix(ham.group(1))) {
             return new Result(value, normalized, Service.HAM,
                     ham.group(1), ham.group(2), ham.group(3), portable);
         }
         return unknown(value, normalized);
+    }
+
+    /** FCC amateur prefix blocks: K/N/W; AA–AL; KA–KZ; NA–NZ; WA–WZ. */
+    private static boolean isUsAmateurPrefix(String prefix) {
+        if (prefix.length() == 1)
+            return prefix.equals("K") || prefix.equals("N") || prefix.equals("W");
+        if (prefix.length() != 2) return false;
+        char first = prefix.charAt(0);
+        char second = prefix.charAt(1);
+        return (first == 'A' && second >= 'A' && second <= 'L')
+                || first == 'K' || first == 'N' || first == 'W';
     }
 
     private static Result unknown(String original, String normalized) {

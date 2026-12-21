@@ -43,6 +43,15 @@ public class CallsignRecognizerTest {
                 CallsignRecognizer.recognize("KL4RCS", CallsignRecognizer.Mode.UNKNOWN).service);
     }
 
+    @Test public void rejectsPrefixesOutsideUsAmateurAllocations() {
+        for (String value : new String[] {"ZZ1ABC", "AJ1ABC", "B1ABC", "Q7XYZ"}) {
+            assertFalse(value, CallsignRecognizer.recognize(value, CallsignRecognizer.Mode.UNKNOWN).isRecognized());
+        }
+        for (String value : new String[] {"AA1ABC", "AL7RCS", "KL4RCS", "KH6ABC", "W7XYZ"}) {
+            assertTrue(value, CallsignRecognizer.recognize(value, CallsignRecognizer.Mode.HAM).isRecognized());
+        }
+    }
+
     @Test public void rejectsMalformedOrUnsupportedStrings() {
         for (String value : new String[] {"", "KLRCS", "KL44RCS", "RGUE58", "RGUE582X", "K6GWE/XYZ"}) {
             assertFalse(value, CallsignRecognizer.recognize(value, CallsignRecognizer.Mode.UNKNOWN).isRecognized());
