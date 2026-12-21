@@ -33,7 +33,7 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - Latest fully successful source commit before the current ACK-queue work: `03d6e32b2d00fde58bd1ed6aea63e5f754e974f1`.
 - GitHub Actions run `50773588626` succeeded on 2026-12-21. All workflow steps passed, including the full JVM regression suite, debug APK assembly, and artifact upload.
 - Artifact: `RELAY-debug-apk`, 6,461,385 bytes, artifact ID `17426480490`. The APK is a debug build, not release-signed.
-- Current source head `4d657414d6d3ca32fd46f42feab403903fd5a17c` includes the durable ACK queue, CW countdown lifecycle handling, and the Android vibration permission. Its GitHub Actions run `50775924845` has passed the full unit-test step; APK assembly and artifact upload are still in progress. Do not treat this head as fully build-verified until the run completes.
+- Current source head `d1e28106774de3c33cc1c6d3cad11090e42818fe` additionally prioritizes ACK/retry traffic over scheduled CW IDs and reports queued manual IDs. Its GitHub Actions run `50776471334` is in progress. Do not treat this head as build-verified until the run completes.
 - Modem TX completion now uses an AudioTrack playback-position marker at the end of all successfully queued frames. The marker callback is marshalled to the main-thread handler before lifecycle and message-log changes. Incomplete writes take the interruption path rather than being logged as successful. Abort cleanup stops and flushes the AudioTrack so queued audio from an interrupted/prebuffer-failed transmission is discarded.
 - The marker target is expressed in AudioTrack's wrapping frame-position units. Android documents that the playback head resets on stop/flush and that marker position zero disables the marker; both facts are relevant to future changes to this logic.
 - If `setNotificationMarkerPosition()` rejects the marker, RELAY clears the drain-pending guard before entering the abort path. This avoids the abort guard suppressing its own cleanup and leaving `modemTxBusy` stuck true.
@@ -45,7 +45,6 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - The retransmit path is deliberately single-message and half-duplex: it stages one decoded frame, stops listening, prepares its audio, and schedules playback after the configured delay. It is not a multi-message receive queue; the receiver is stopped during transmit, so a queue cannot accumulate RF messages during that interval.
 - No verified network hop-count field exists in the legacy 170-byte text format. Do not claim hop-limit support. No per-message expiry is implemented; duplicate debounce is a local time window only.
 - Completed modem TX now waits for the playback head to reach a marker placed after the final queued frame before logging success and resuming receive. The marker callback is marshalled to the main handler. This path has passed CI compilation and unit tests, but still needs audio-loopback and radio testing on hardware.
-- The modem uses a legacy fixed-size 170-byte text payload and has no verified hop-count metadata. A local repeat counter cannot enforce a network-wide hop limit. Do not claim hop-limit support without a compatible protocol design and loop testing.
 - Any queue/expiry change must preserve receive/transmit arbitration and be tested for loops, duplicate handling, and recovery to listening.
 
 ## Remaining implementation order
@@ -72,7 +71,7 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - Pending GPS updates are canceled when the composer closes or the app backgrounds, preventing an old location callback from populating a later composer.
 
 ## Engineering constraints
-- Do not fake delivery receipts. Mark them blocked if a real compatible acknowledgement cannot be proven without the deferred envelope redesign.
+- Never mark an unacknowledged message delivered. RELAY v1 has a source-implemented, CRC-checked ACK exchange and bounded retries, but end-to-end radio interoperability remains unverified until tested between two compatible stations.
 - GPS permission is requested only when the user invokes GPS insertion; allow editing and manual coordinates.
 - VOX recording/transcription must not interrupt modem receive/transmit or corrupt decoding.
 - CW scheduling must not interrupt active modem TX/RX.
