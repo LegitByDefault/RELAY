@@ -47,6 +47,12 @@ public class CwContactBookTest {
         assertEquals("K6GWE ", CwContactBook.newlyAppendedText("KL4RCS ", "KL4RCS K6GWE "));
     }
 
+    @Test public void handlesEmptyAndUnrelatedDecoderUpdates() {
+        assertEquals("K6GWE ", CwContactBook.newlyAppendedText("", "K6GWE "));
+        assertEquals("", CwContactBook.newlyAppendedText("K6GWE ", "K6GWE "));
+        assertEquals("W1ABC ", CwContactBook.newlyAppendedText("K6GWE ", "W1ABC "));
+    }
+
     @Test public void discardsMalformedStoredRows() {
         CwContactBook book = new CwContactBook("K6GWE|1000\nBAD|oops\n|2000\nRGUE582|3000");
         assertEquals(2, book.size());
