@@ -723,6 +723,8 @@ public class MainActivity extends AppCompatActivity {
 			recordChannel = newChannelSelect;
 			updateRecordChannelMenu();
 			initAudioRecord(true);
+			if (spokenCallsignEnabled && newChannelSelect != 4 && spokenRuntime == null)
+				startSpokenCallsignRuntime(false);
 		}
 	}
 
@@ -2554,6 +2556,11 @@ public class MainActivity extends AppCompatActivity {
 							@Override public void onFailure(Exception failure) {
 								handler.post(() -> {
 									if (!spokenCallsignEnabled) return;
+									spokenRuntime = null;
+									speechAudioBridge = null;
+									spokenCallsignEnabled = false;
+									getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
+									if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
 									setStatus(getString(R.string.spoken_callsign_failed,
 										failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()), true);
 								});
