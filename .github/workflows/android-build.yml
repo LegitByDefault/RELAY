@@ -68,6 +68,15 @@ jobs:
         run: |
           ./gradlew --no-daemon --console=plain --stacktrace --warning-mode all assembleDebug
 
+      - name: Verify bundled offline speech model
+        working-directory: relay-android
+        run: |
+          apk="app/build/outputs/apk/debug/RELAY-1.20-debug.apk"
+          test -f "$apk"
+          expected="30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
+          actual="$(unzip -p "$apk" assets/speech-model.zip | sha256sum | cut -d' ' -f1)"
+          test "$actual" = "$expected"
+          echo "Bundled Vosk model verified: $actual"
       - name: Upload debug APK
         uses: actions/upload-artifact@v6
         with:

@@ -38,6 +38,7 @@ import android.os.Looper;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.ProgressDialog;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import androidx.core.app.NotificationCompat;
@@ -74,6 +75,8 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -105,6 +108,11 @@ public class MainActivity extends AppCompatActivity {
 	private TextView cwDecoded;
 	private CwDecoder cwDecoder;
 	private CwContactBook cwContacts;
+	private volatile SpokenCallsignRuntime spokenRuntime;
+	private volatile SpeechAudioBridge speechAudioBridge;
+	private volatile boolean spokenCallsignEnabled;
+	private volatile boolean spokenCallsignStarting;
+	private final ExecutorService speechExecutor = Executors.newSingleThreadExecutor();
 	private RelayDeliveryTracker deliveryTracker;
 	private RelayReceiveDedupCache receiveDedupCache = new RelayReceiveDedupCache();
 	private RelayControlPacketQueue pendingControlPackets = new RelayControlPacketQueue();
@@ -405,9 +413,21 @@ public class MainActivity extends AppCompatActivity {
 				return;
 			// AudioRecord reports shorts, while the modem decoder consumes
 			// frames. Stereo therefore contributes two shorts per frame.
-			int framesRead = recordChannel == 0 ? samplesRead : samplesRead / 2;
+ 			int framesRead = recordChannel == 0 ? samplesRead : samplesRead / 2;
 			if (framesRead <= 0)
 				return;
+			// Feed spoken recognition from this same AudioRecord stream. Conversion is
+			// bounded to the current 20 ms block; Vosk itself runs on its worker.
+			SpokenCallsignRuntime speech = spokenRuntime;
+			SpeechAudioBridge speechBridge = speechAudioBridge;
+			if (spokenCallsignEnabled && speech != null && speechBridge != null && recordChannel != 4) {
+				try {
+					byte[] speechPcm = speechBridge.process(recordBuffer, samplesRead);
+					if (speechPcm.length > 0) speech.offerPcm16(speechPcm);
+				} catch (RuntimeException invalidAudioBlock) {
+					speech.markDiscontinuity();
+				}
+			}
 			if (cwDecoderEnabled && cwDecoder != null && recordChannel != 4) {
 				cwDecoder.process(recordBuffer, framesRead, recordChannel, recordRate);
 				String decoded = cwDecoder.getText();
@@ -664,6 +684,7 @@ public class MainActivity extends AppCompatActivity {
 					audioRecord = testAudioRecord;
 					recordCount = recordRate / 50;
 					recordBuffer = new short[recordCount * channelCount];
+					updateSpeechAudioBridge();
 					audioRecord.setRecordPositionUpdateListener(recordListener);
 					audioRecord.setPositionNotificationPeriod(recordCount);
 					if (restart)
@@ -702,6 +723,8 @@ public class MainActivity extends AppCompatActivity {
 			recordChannel = newChannelSelect;
 			updateRecordChannelMenu();
 			initAudioRecord(true);
+			if (spokenCallsignEnabled && newChannelSelect != 4 && spokenRuntime == null)
+				startSpokenCallsignRuntime();
 		}
 	}
 
@@ -898,6 +921,7 @@ public class MainActivity extends AppCompatActivity {
 		cwDecoderEnabled = cwPrefs.getBoolean("cwDecoderEnabled", false);
 		cwAutoRetainContacts = cwPrefs.getBoolean("cwAutoRetainContacts", true);
 		cwContacts = new CwContactBook(cwPrefs.getString("cwContacts", ""));
+		spokenCallsignEnabled = cwPrefs.getBoolean("spokenCallsignEnabled", false);
 		cwDecoded.setVisibility(cwDecoderEnabled ? View.VISIBLE : View.GONE);
 		cwDecoded.setText(cwDecoder.getText());
 		startCwCountdown();
@@ -942,6 +966,10 @@ public class MainActivity extends AppCompatActivity {
 		if (!permissions.isEmpty())
 			ActivityCompat.requestPermissions(this, permissions.toArray(new String[0]), permissionID);
 		createNotificationChannels();
+		if (spokenCallsignEnabled && recordChannel != 4
+				&& ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+			startSpokenCallsignRuntime();
+		}
 
 		String message = extractIntent(getIntent());
 		if (message != null)
@@ -1238,6 +1266,7 @@ public class MainActivity extends AppCompatActivity {
 		updateNotificationMenu();
 		menu.findItem(R.id.action_cw_decoder_toggle).setChecked(cwDecoderEnabled);
 		menu.findItem(R.id.action_cw_contacts_auto).setChecked(cwAutoRetainContacts);
+		menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(spokenCallsignEnabled);
 		return true;
 	}
 
@@ -1253,6 +1282,11 @@ public class MainActivity extends AppCompatActivity {
 			return true;
 		}
 		if (id == R.id.action_cw_decoder_clear) { cwDecoder.reset(); lastCwDecodedText = ""; lastCwContactScanText = ""; cwDecoded.setText(""); return true; }
+		if (id == R.id.action_spoken_callsign_toggle) {
+			if (spokenCallsignEnabled) setSpokenCallsignEnabled(false);
+			else requestSpokenCallsignEnable();
+			return true;
+		}
 		if (id == R.id.action_cw_contacts_auto) {
 			cwAutoRetainContacts = !cwAutoRetainContacts;
 			// Start from the current decoder text when toggled so re-enabling does not
@@ -2424,6 +2458,152 @@ public class MainActivity extends AppCompatActivity {
 		handler.post(cwTimer);
 	}
 
+
+	private void requestSpokenCallsignEnable() {
+		if (recordChannel == 4) {
+			setStatus(getString(R.string.spoken_callsign_analytic_unavailable), true);
+			return;
+		}
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.spoken_callsign_title)
+			.setMessage(R.string.spoken_callsign_enable_description)
+			.setNegativeButton(R.string.cancel, null)
+			.setPositiveButton(R.string.enable,
+				(dialog, which) -> setSpokenCallsignEnabled(true))
+			.show();
+	}
+
+	private void setSpokenCallsignEnabled(boolean enabled) {
+		spokenCallsignEnabled = enabled;
+		getPreferences(Context.MODE_PRIVATE).edit()
+			.putBoolean("spokenCallsignEnabled", enabled).apply();
+		if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(enabled);
+		if (!enabled) {
+			speechAudioBridge = null;
+			SpokenCallsignRuntime previous = spokenRuntime;
+			spokenRuntime = null;
+			if (previous != null) previous.stop();
+			setStatus(getString(R.string.spoken_callsign_disabled), true);
+			return;
+		}
+		if (recordChannel == 4) {
+			spokenCallsignEnabled = false;
+			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
+			if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+			setStatus(getString(R.string.spoken_callsign_analytic_unavailable), true);
+			return;
+		}
+		if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+				!= PackageManager.PERMISSION_GRANTED) {
+				spokenCallsignEnabled = false;
+				getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
+				if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+				setStatus(getString(R.string.audio_permission_denied), true);
+				return;
+		}
+		startSpokenCallsignRuntime();
+	}
+
+	private void startSpokenCallsignRuntime() {
+		if (!spokenCallsignEnabled || spokenRuntime != null || spokenCallsignStarting) return;
+		if (speechExecutor.isShutdown()) return;
+		spokenCallsignStarting = true;
+		ProgressDialog progress = new ProgressDialog(this);
+		progress.setTitle(R.string.spoken_callsign_title);
+		progress.setMessage(getString(R.string.spoken_callsign_preparing));
+		progress.setIndeterminate(true);
+		progress.setCancelable(false);
+		progress.show();
+		speechExecutor.execute(() -> {
+			try {
+				java.io.File modelDirectory;
+				if (VoskModelInstaller.isInstalled(getFilesDir())) {
+					modelDirectory = VoskModelInstaller.installedModelDirectory(getFilesDir());
+				} else {
+					try (java.io.InputStream bundledModel = getAssets().open(VoskModelInstaller.ASSET_NAME)) {
+						modelDirectory = VoskModelInstaller.installBundled(bundledModel, getFilesDir());
+					}
+				}
+				SpokenCallsignRuntime created = new SpokenCallsignRuntime(modelDirectory,
+						new SpokenCallsignRuntime.Listener() {
+							@Override public void onTranscript(String transcript, Set<String> confirmed) {
+								handler.post(() -> {
+									if (!spokenCallsignEnabled || isFinishing() || isDestroyed()) return;
+									boolean changed = false;
+									if (cwAutoRetainContacts && cwContacts != null) {
+										for (String call : confirmed)
+											changed |= cwContacts.retain(call, System.currentTimeMillis());
+									}
+									if (changed) getPreferences(Context.MODE_PRIVATE).edit()
+										.putString("cwContacts", cwContacts.serialize()).apply();
+									if (!confirmed.isEmpty())
+										setStatus(getString(R.string.spoken_callsign_confirmed,
+											android.text.TextUtils.join(", ", confirmed)), true);
+								});
+							}
+							@Override public void onFailure(Exception failure) {
+								handler.post(() -> {
+									if (!spokenCallsignEnabled) return;
+									spokenRuntime = null;
+									speechAudioBridge = null;
+									spokenCallsignEnabled = false;
+									getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
+									if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+									setStatus(getString(R.string.spoken_callsign_failed,
+										failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()), true);
+								});
+							}
+						});
+				handler.post(() -> {
+						spokenCallsignStarting = false;
+						if (!progress.isShowing()) { created.stop(); return; }
+						progress.dismiss();
+						if (!spokenCallsignEnabled || isFinishing() || isDestroyed()) {
+							created.stop();
+							return;
+						}
+					spokenRuntime = created;
+					updateSpeechAudioBridge();
+					setStatus(getString(R.string.spoken_callsign_ready), true);
+				});
+			} catch (Exception failure) {
+				handler.post(() -> {
+					spokenCallsignStarting = false;
+					if (progress.isShowing()) progress.dismiss();
+					spokenCallsignEnabled = false;
+					getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
+					if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+					setStatus(getString(R.string.spoken_callsign_failed,
+						failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()), true);
+				});
+			} catch (OutOfMemoryError exhausted) {
+				handler.post(() -> {
+					spokenCallsignStarting = false;
+					if (progress.isShowing()) progress.dismiss();
+					spokenCallsignEnabled = false;
+					getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
+					if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+					setStatus(getString(R.string.spoken_callsign_memory_error), true);
+				});
+			}
+		});
+	}
+
+	private void updateSpeechAudioBridge() {
+		if (!spokenCallsignEnabled || spokenRuntime == null || recordChannel == 4) {
+			speechAudioBridge = null;
+			return;
+		}
+		try {
+			speechAudioBridge = new SpeechAudioBridge(recordRate,
+				recordChannel == 0 ? 1 : 2, 16000, recordChannel);
+			spokenRuntime.markDiscontinuity();
+		} catch (IllegalArgumentException unsupportedInput) {
+			speechAudioBridge = null;
+			setStatus(getString(R.string.spoken_callsign_input_error), true);
+		}
+	}
+
 	private void retainNewCwContacts(String decoded) {
 		if (!cwAutoRetainContacts || cwContacts == null || decoded == null) return;
 		String addition = CwContactBook.newlyAppendedText(lastCwContactScanText, decoded);
@@ -2570,6 +2750,8 @@ public class MainActivity extends AppCompatActivity {
 			handler.removeCallbacks(cwTimer);
 			handler.post(cwTimer);
 		}
+		SpokenCallsignRuntime speechAtResume = spokenRuntime;
+		if (speechAtResume != null) speechAtResume.markDiscontinuity();
 		if (!modemTxBusy && cwAudioTrack == null) resumeListeningOrControl();
 		scheduleDeliveryRetryCheck(1000L);
 		super.onResume();
@@ -2588,6 +2770,8 @@ public class MainActivity extends AppCompatActivity {
 		// Otherwise a callback can start a Parrot repeat after the interruption
 		// checks below have already run.
 		stopListening();
+		SpokenCallsignRuntime speechAtPause = spokenRuntime;
+		if (speechAtPause != null) speechAtPause.markDiscontinuity();
 		// Read decoder state only after stopListening() drains the callback lock;
 		// the final callback may have entered STATUS_SYNC while pause was waiting.
 		boolean interruptedDecode = decoderBusy;
@@ -2706,6 +2890,12 @@ public class MainActivity extends AppCompatActivity {
 			if (repeaterStart != null) handler.removeCallbacks(repeaterStart);
 		}
 		repeaterStart = null;
+		spokenCallsignEnabled = false;
+		speechAudioBridge = null;
+		SpokenCallsignRuntime speechAtDestroy = spokenRuntime;
+		spokenRuntime = null;
+		if (speechAtDestroy != null) speechAtDestroy.stop();
+		speechExecutor.shutdownNow();
 		if (repeaterHandoff != null) {
 			handler.removeCallbacks(repeaterHandoff);
 			repeaterHandoff = null;
