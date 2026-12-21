@@ -28,6 +28,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
+import android.media.AudioDeviceCallback;
 import android.media.AudioManager;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
@@ -814,7 +815,6 @@ public class MainActivity extends AppCompatActivity {
 				return;
 			audioSource = newAudioSource;
 			updateAudioSourceMenu();
-		updateAudioRouteMenus();
 			initAudioRecord(true);
 		}
 	}
@@ -1368,6 +1368,7 @@ public class MainActivity extends AppCompatActivity {
 		updateRecordRateMenu();
 		updateRecordChannelMenu();
 		updateAudioSourceMenu();
+		updateAudioRouteMenus();
 		updateNoiseSymbolsMenu();
 		updateRepeaterDelayMenu();
 		updateRepeaterDebounceMenu();
