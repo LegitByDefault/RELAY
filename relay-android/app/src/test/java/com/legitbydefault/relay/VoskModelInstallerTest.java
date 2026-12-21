@@ -30,6 +30,27 @@ public class VoskModelInstallerTest {
     }
 
     @Test
+    public void installsBundledArchiveFromInputStreamAndReusesIt() throws Exception {
+        File archive = new File(temporaryFolder.getRoot(), "bundled.zip");
+        writeZip(archive,
+                VoskModelInstaller.MODEL_VERSION + "/am/final.mdl",
+                new byte[] {1, 2, 3},
+                VoskModelInstaller.MODEL_VERSION + "/conf/model.conf",
+                new byte[] {4, 5});
+        File filesDirectory = new File(temporaryFolder.getRoot(), "app-files");
+        java.io.InputStream input = new java.io.FileInputStream(archive);
+        File installed = VoskModelInstaller.installBundled(input, filesDirectory);
+        assertTrue(VoskModelInstaller.isInstalled(filesDirectory));
+        assertEquals(VoskModelInstaller.installedModelDirectory(filesDirectory), installed);
+        assertTrue(new File(installed, "am/final.mdl").isFile());
+
+        File second = VoskModelInstaller.installBundled(
+                new java.io.ByteArrayInputStream(new byte[0]), filesDirectory);
+        assertEquals(installed, second);
+        assertTrue(VoskModelInstaller.isInstalled(filesDirectory));
+    }
+
+    @Test
     public void rejectsZipSlipEntry() throws Exception {
         File archive = new File(temporaryFolder.getRoot(), "unsafe.zip");
         writeZip(archive, VoskModelInstaller.MODEL_VERSION + "/../../escape.txt",
