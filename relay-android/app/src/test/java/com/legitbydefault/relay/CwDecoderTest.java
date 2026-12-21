@@ -27,7 +27,9 @@ public class CwDecoderTest {
 
     @Test(timeout = 10000) public void decodesAcrossConfiguredToneRange() {
         for (int toneHz : new int[] {300, 350, 700, 1150, 1200}) {
+            System.out.println("CW_RANGE_BEGIN hz=" + toneHz);
             String actual = decode("K6GWE", 20, 150, toneHz);
+            System.out.println("CW_RANGE_RETURN hz=" + toneHz + " decoded=[" + actual + "]");
             assertTrue("tone " + toneHz + " Hz decoded=[" + actual + "]", "K6GWE".equals(actual));
         }
     }
@@ -146,8 +148,10 @@ public class CwDecoderTest {
         }
         signal.silence(2300);
         signal.finish();
+        String decoded = decoder.getText().trim();
         System.out.println("CW_DETAIL wpm=" + wpm + " " + decoder.getDebug());
-        return decoder.getText().trim();
+        System.out.println("CW_DECODE_RETURN length=" + decoded.length());
+        return decoded;
     }
 
     private static final class Signal {
