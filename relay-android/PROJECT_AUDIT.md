@@ -48,16 +48,19 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - Any queue/expiry change must preserve receive/transmit arbitration and be tested for loops, duplicate handling, and recovery to listening.
 
 ## Remaining implementation order
-1. Finish CI and source review for the durable ACK control queue. The RELAY v1 direct-message envelope, addressed receive filtering, automatic ACK replies, pending-delivery persistence, bounded retry/expiry tracker, and peer/message-ID correlation are implemented. CI coverage exists; two-radio over-the-air interoperability remains unverified.
-2. Finish Parrot Mode code review and regression coverage. Keep its single-message half-duplex behavior explicit; do not add a queue that cannot actually receive while transmitting. A compatible hop counter requires a protocol change and loop testing.
-3. VOX-triggered recording and voice-to-text require a concrete interaction design and audio-session arbitration. Do not interrupt modem receive/transmit or corrupt decoding.
-4. Configurable code-phrase reactions require the exact phrase/action behavior and independent controls to be defined before implementation.
-5. Radio-focused screen with Receive/Transmit controls, configurable notifications, and auto-dimming requires the intended control flow and screen behavior to be defined before implementation.
+1. Complete CI for the wrap-safe playback-marker helper and retain the passing debug build as the baseline.
+2. Finish Parrot Mode source review and regression coverage. Keep its single-message half-duplex behavior explicit; do not add a queue that cannot actually receive while transmitting. A compatible hop counter requires a protocol change and loop testing.
+3. Prepare for two-radio over-the-air verification of the RELAY v1 direct-message → ACK → delivered sequence after the remaining code-level work is complete.
 
-## Explicitly deferred
+## Explicitly deferred or unconfirmed scope
+- VOX-triggered recording and voice-to-text/transcription.
+- Configurable reactions to recognized code phrases.
+- A dedicated black-screen radio interface with Receive/Transmit controls and auto-dimming.
 - Audio diagnostics.
 - Any further envelope redesign beyond the implemented RELAY v1 direct-message/ACK frame. The current protocol is not cryptographically authenticated and still needs two-radio interoperability testing.
 - Multi-hop hop-count metadata and network-wide loop prevention.
+
+The VOX, code-phrase, and radio-screen items appeared in earlier scope brainstorming but were not confirmed as required implementation work. Do not treat them as blockers or add behavior for them without a clear user decision.
 
 ## Additional verified RELAY behavior
 - Full message-log export and individual callsign-conversation export use Android's Create Document picker to save UTF-8 `.txt` files.
