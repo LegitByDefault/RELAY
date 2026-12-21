@@ -615,6 +615,7 @@ public class MainActivity extends AppCompatActivity {
 		state.putInt("repeaterDelay", repeaterDelay);
 		state.putInt("repeaterDebounce", repeaterDebounce);
 		state.putString("callSign", callSign);
+		state.putBoolean("callSignOpenMode", callSignOpenMode);
 		state.putString("cwCallSign", cwCallSign);
 		state.putString("draftText", draftText);
 		state.putString("pendingExportText", pendingExportText);
@@ -639,6 +640,7 @@ public class MainActivity extends AppCompatActivity {
 		edit.putInt("repeaterDelay", repeaterDelay);
 		edit.putInt("repeaterDebounce", repeaterDebounce);
 		edit.putString("callSign", callSign);
+		edit.putBoolean("callSignOpenMode", callSignOpenMode);
 		edit.putString("draftText", draftText);
 		edit.putBoolean("fancyHeader", fancyHeader);
 		edit.putBoolean("repeaterMode", repeaterMode);
@@ -674,7 +676,7 @@ public class MainActivity extends AppCompatActivity {
 			repeaterDelay = pref.getInt("repeaterDelay", defaultRepeaterDelay);
 			repeaterDebounce = pref.getInt("repeaterDebounce", defaultRepeaterDebounce);
 			callSign = pref.getString("callSign", defaultCallSign);
-			callSignOpenMode = pref.getBoolean("callSignOpenMode", false);
+			callSignOpenMode = pref.getBoolean("callSignOpenMode", true);
 			draftText = pref.getString("draftText", defaultDraftText);
 			fancyHeader = pref.getBoolean("fancyHeader", defaultFancyHeader);
 			repeaterMode = pref.getBoolean("repeaterMode", defaultRepeaterMode);
@@ -695,7 +697,7 @@ public class MainActivity extends AppCompatActivity {
 			repeaterDelay = state.getInt("repeaterDelay", defaultRepeaterDelay);
 			repeaterDebounce = state.getInt("repeaterDebounce", defaultRepeaterDebounce);
 			callSign = state.getString("callSign", defaultCallSign);
-			callSignOpenMode = state.getBoolean("callSignOpenMode", false);
+			callSignOpenMode = state.getBoolean("callSignOpenMode", true);
 			draftText = state.getString("draftText", defaultDraftText);
 			pendingExportText = state.getString("pendingExportText");
 			fancyHeader = state.getBoolean("fancyHeader", defaultFancyHeader);
@@ -2166,26 +2168,25 @@ public class MainActivity extends AppCompatActivity {
 		CheckBox openMode = view.findViewById(R.id.call_open_mode);
 		edit.setText(callSign);
 		openMode.setChecked(callSignOpenMode);
-		AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_AlertDialog);
-		builder.setTitle(R.string.call_sign);
-		builder.setView(view);
-		builder.setNegativeButton(R.string.cancel, null);
-		builder.setPositiveButton(R.string.okay, (dialogInterface, i) -> {
+		AlertDialog dialog = new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.call_sign)
+			.setView(view)
+			.setNegativeButton(R.string.cancel, null)
+			.setPositiveButton(R.string.okay, null)
+			.create();
+		dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
 			String candidate = edit.getText().toString().trim().toUpperCase(Locale.US);
 			boolean allowOpen = openMode.isChecked();
-			String error = CallsignPolicy.validationError(candidate, allowOpen);
-			if (error != null) {
-				setStatus(error, true);
+			if (!CallsignPolicy.isValid(candidate, allowOpen)) {
+				edit.setError(getString(allowOpen ? R.string.callsign_policy_invalid_open : R.string.callsign_policy_invalid_fcc));
 				return;
 			}
 			callSign = candidate;
 			callSignOpenMode = allowOpen;
-			getPreferences(Context.MODE_PRIVATE).edit()
-				.putString("callSign", callSign)
-				.putBoolean("callSignOpenMode", callSignOpenMode)
-				.apply();
-		});
-		builder.show();
+			storeSettings();
+			dialog.dismiss();
+		}));
+		dialog.show();
 	}
 
 	private void showTextPage(String title, String message) {

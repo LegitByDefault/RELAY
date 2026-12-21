@@ -5,25 +5,26 @@ import org.junit.Test;
 
 public class CallsignPolicyTest {
     @Test public void formatLockAcceptsCommonHamAndGmrsFormats() {
-        assertNull(CallsignPolicy.validationError("KL4RCS", false));
-        assertNull(CallsignPolicy.validationError("RGUE582", false));
+        assertTrue(CallsignPolicy.isValid("KL4RCS", false));
+        assertTrue(CallsignPolicy.isValid("RGUE582", false));
     }
 
     @Test public void formatLockRejectsCustomIdentifiers() {
-        assertNotNull(CallsignPolicy.validationError("FIELD1", false));
-        assertNotNull(CallsignPolicy.validationError("NODE7", false));
+        assertFalse(CallsignPolicy.isValid("FIELD1", false));
+        assertFalse(CallsignPolicy.isValid("NODE7", false));
     }
 
     @Test public void openModeAllowsCustomAlphanumericIdentifiers() {
-        assertNull(CallsignPolicy.validationError("FIELD1", true));
-        assertNull(CallsignPolicy.validationError("NODE7", true));
+        assertTrue(CallsignPolicy.isValid("FIELD1", true));
+        assertTrue(CallsignPolicy.isValid("NODE7", true));
     }
 
     @Test public void bothModesRespectTheModemCharacterAndLengthLimits() {
         for (boolean open : new boolean[] {false, true}) {
-            assertNotNull(CallsignPolicy.validationError("ABCDEFGHIJ", open));
-            assertNotNull(CallsignPolicy.validationError("K6GWE/P", open));
-            assertNotNull(CallsignPolicy.validationError("", open));
+            assertFalse(CallsignPolicy.isValid("ABCDEFGHIJ", open));
+            assertFalse(CallsignPolicy.isValid("K6GWE/P", open));
+            assertFalse(CallsignPolicy.isValid("", open));
+            assertFalse(CallsignPolicy.isValid(null, open));
         }
     }
 }
