@@ -25,6 +25,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -44,16 +45,18 @@ jobs:
         run: |
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
-      - name: Run CW decoder regression tests
+      - name: Run unit regression tests
         working-directory: relay-android
+        timeout-minutes: 18
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --warning-mode all testDebugUnitTest
+          ./gradlew --no-daemon --console=plain --stacktrace --info --warning-mode all testDebugUnitTest
 
       - name: Build debug APK
         working-directory: relay-android
+        timeout-minutes: 15
         run: |
-          ./gradlew --no-daemon --warning-mode all assembleDebug
+          ./gradlew --no-daemon --console=plain --stacktrace --warning-mode all assembleDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v6
