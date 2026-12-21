@@ -53,7 +53,7 @@ final class CwContactBook {
     String serialize() {
         StringBuilder result = new StringBuilder();
         for (Map.Entry<String, Long> entry : contacts.entrySet()) {
-            if (result.length() > 0) result.append('\\n');
+            if (result.length() > 0) result.append('\n');
             result.append(entry.getKey()).append('|').append(entry.getValue());
         }
         return result.toString();
