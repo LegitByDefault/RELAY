@@ -795,7 +795,11 @@ public class MainActivity extends AppCompatActivity {
 		getPreferences(Context.MODE_PRIVATE).edit().putInt("inputAudioRoute", route).apply();
 		updateAudioRouteMenus();
 		synchronized (recordListener) {
-			if (audioRecord != null) applyAudioInputRoute(audioRecord, true);
+			if (audioRecord != null) {
+				SpokenCallsignRuntime runtime = spokenRuntime;
+				if (runtime != null) runtime.markDiscontinuity();
+				applyAudioInputRoute(audioRecord, true);
+			}
 		}
 	}
 
