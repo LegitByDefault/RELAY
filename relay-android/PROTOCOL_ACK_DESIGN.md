@@ -1,40 +1,72 @@
-# RELAY delivery acknowledgement protocol — design investigation
+# RELAY delivery acknowledgement protocol — design and codec foundation
 
-Status: **not implemented; protocol design only**
+Status: **Java envelope codec implemented and tested; modem integration and over-the-air ACKs are not implemented**
 
-## Findings from the current modem source
+## Existing modem findings
 
-- The COFDM header carries a base-37 callsign and an operation-mode value. The decoder validates the header with a CRC before staging the callsign and mode.
-- The header does not carry a destination callsign or a per-message identifier.
-- The text payload is a zero-terminated byte string. The encoder selects one of three payload modes (680, 1024, or 1360 data bits) based on payload length; the decoder restores a 170-byte payload buffer.
-- The current receive path exposes the decoded callsign and payload as a received text message. There is no modem-level receipt or return-path correlation mechanism.
+- The COFDM header carries a base-37 sender callsign and an 8-bit operation-mode value protected by header CRC/BCH.
+- The current decoder accepts only operation modes 14–16 for text frames. It explicitly returns `STATUS_NOPE` for other nonzero modes.
+- Existing payload capacities are 85, 128, and 170 bytes. The current encoder selects these modes from payload length.
+- The header has no destination callsign or message identifier. Existing text packets are effectively broadcast.
+- The current receive path treats successfully decoded payloads as user text; the repeater forwards decoded payloads without application-level ACK semantics.
 
-## Why a simple ACK is unsafe
+## Proposed versioned mode allocation
 
-Sending a second ordinary text message such as "ACK" after every received message is not a delivery receipt:
-- It cannot unambiguously identify which message is being acknowledged.
-- It cannot identify the intended recipient on a shared channel.
-- Acknowledgements could themselves be acknowledged or repeated, creating ACK storms and Parrot Mode loops.
-- A third station could mistake an unrelated ACK for its own receipt.
-- A delayed ACK could be associated with a newer message from the same callsign.
+Preserve modes 14–16 unchanged for legacy text. Reserve three new modes:
 
-## Compatibility constraint
+| Mode | Capacity | Purpose |
+|---|---:|---|
+| 17 | 85 bytes | Short RELAY v1 envelope |
+| 18 | 128 bytes | Medium RELAY v1 envelope |
+| 19 | 170 bytes | Long RELAY v1 envelope |
 
-A fully transparent, reliable ACK cannot be added solely in the Android UI while preserving the existing wire format. Existing header metadata has no destination or message ID. A new packet type or envelope therefore needs explicit protocol-version semantics.
+Legacy decoders currently reject unknown nonzero modes. Updated RELAY decoders must explicitly accept 17–19. This provides a clean legacy ignore behavior rather than showing control packets as text.
 
-A printable prefix inside the existing text payload would be visible as ordinary text to older clients and is not a transparent compatibility solution. Reusing an existing operation mode without updating all decoders would cause legacy decoders to reject or misinterpret the frame.
+## RELAY v1 envelope
 
-## Requirements for a safe protocol revision
+The Java codec implements this fixed-width envelope:
 
-1. Define an explicit versioned data/ACK packet type.
-2. Include a source identity, destination identity, and sufficiently large message ID.
-3. Bind the ACK to the exact source, destination, and message ID; never acknowledge an ACK.
-4. Define retry limits, timeout behavior, duplicate suppression, and expiry.
-5. Define how legacy nodes behave: ignore unsupported packet types without displaying corrupted text or retransmitting them.
-6. Keep delivery state distinct from "transmission completed" and "heard by another receiver".
-7. Add codec-level encode/decode tests, collision and duplicate tests, and multi-node loop tests before enabling automatic ACKs.
-8. Make ACK behavior opt-in until interoperability is demonstrated.
+| Field | Bytes | Meaning |
+|---|---:|---|
+| Magic/version | 4 | Literal `RLY1` |
+| Type | 1 | `D` data or `A` acknowledgement |
+| Flags | 1 | `1` requests ACK; `0` does not |
+| Destination | 9 | Uppercase A–Z/0–9 callsign, space-padded |
+| Message ID | 20 | Uppercase Base32 identifier |
+| Body length | 3 | Decimal UTF-8 byte count, 000–128 |
+| Body | 0–128 | UTF-8 message bytes; NUL prohibited |
+| CRC | 4 | Uppercase hexadecimal CRC-16/CCITT-FALSE |
 
-## Recommendation
+Fixed overhead is 42 bytes, allowing up to 128 UTF-8 message bytes in the 170-byte modem payload. ACK packets have an empty body and flags set to zero. The sender callsign remains in the existing modem header.
 
-Do not ship automatic ACKs in the current protocol. First introduce and test a versioned packet envelope with explicit message and ACK types. Keep the current text packet format unchanged for legacy traffic. Only claim "delivered" after a matching ACK has been decoded; otherwise show "sent" or "unconfirmed".
+The 20-character Base32 field has a 100-bit namespace. Message IDs must be generated using a cryptographically secure random source. The codec accepts IDs but does not yet generate or persist them.
+
+## ACK and delivery rules
+
+1. ACK only a data packet whose request flag is set and whose destination exactly matches the receiving station's configured callsign.
+2. ACK destination is the original sender callsign; the ACK carries the exact original message ID.
+3. ACK packets never request ACKs and are never acknowledged.
+4. Duplicate data packets with the same sender, destination, and message ID are displayed once. If ACK was requested, resend the ACK so a lost receipt can be recovered.
+5. Bound retries and use timeout plus randomized backoff.
+6. Broadcast packets do not request ACKs.
+7. Show `delivered` only after a matching ACK. Audio playback completion means `sent`; otherwise status remains `unconfirmed`.
+8. Repeaters forward versioned packets but do not generate end-station ACKs. ACK frames may be forwarded once with duplicate suppression and must never trigger another ACK.
+9. ACK behavior remains opt-in and requires a configured station callsign.
+
+## Implementation sequence
+
+1. **Completed:** Java envelope codec, including strict field validation, UTF-8 validation, CRC checking, fixed-width zero-padding, and proposed mode selection.
+2. Add native encoder support for modes 17–19; preserve modes 14–16 byte-for-byte.
+3. Add native decoder support for modes 17–19 and expose operation mode to Java.
+4. Parse and filter v1 packets before legacy text display and repeater paths. Invalid v1 frames must not fall through as ordinary text.
+5. Add secure message-ID generation, outgoing pending-delivery records, bounded retries, and duplicate receive storage.
+6. Add ACK generation and correlation, with explicit loop prevention.
+7. Add native round-trip and multi-node/repeater tests before enabling ACKs.
+
+## Why a plain-text "ACK" is not sufficient
+
+A normal text reply cannot identify the exact message, destination, or retry attempt. It can be confused with another station's traffic, cause repeater loops, or falsely acknowledge the wrong message. A versioned envelope is required.
+
+## Current safety boundary
+
+The codec is a tested Java foundation only. It is not wired into transmission or reception. No automatic ACKs are sent, and no UI claims delivery confirmation. Existing RELAY traffic remains unchanged until native mode support and receive filtering are complete and verified.
