@@ -61,7 +61,7 @@ final class RelayControlPacketQueue {
     synchronized String serialize() {
         StringBuilder saved = new StringBuilder();
         for (byte[] packet : packets) {
-            if (saved.length() > 0) saved.append('\\n');
+            if (saved.length() > 0) saved.append('\n');
             saved.append(toHex(packet));
         }
         return saved.toString();
