@@ -747,9 +747,9 @@ public class MainActivity extends AppCompatActivity {
 		for (int i = 0; i < devices.length; i++) types[i] = devices[i].getType();
 		int index = input
 				? AudioRoutePolicy.findDeviceIndex(types, route, AudioDeviceInfo.TYPE_WIRED_HEADSET, -1,
-					AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BUILTIN_MIC)
+					AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY, AudioDeviceInfo.TYPE_BUILTIN_MIC)
 				: AudioRoutePolicy.findDeviceIndex(types, route, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
-					AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
+					AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
 		return index >= 0 ? devices[index] : null;
 	}
 
