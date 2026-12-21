@@ -104,6 +104,72 @@ final class RelayDeliveryTracker {
         return due;
     }
 
+    /** Stable text snapshot for SharedPreferences; packet bytes are stored as hex. */
+    synchronized String serialize() {
+        StringBuilder saved = new StringBuilder();
+        for (Pending item : pending.values()) {
+            if (saved.length() > 0) saved.append('\n');
+            saved.append(item.destination).append(',')
+                    .append(item.messageId).append(',')
+                    .append(item.attempts).append(',')
+                    .append(item.nextAttemptAt).append(',')
+                    .append(toHex(item.payload));
+        }
+        return saved.toString();
+    }
+
+    /** Restore only fully validated records; malformed or stale entries are ignored. */
+    static RelayDeliveryTracker restore(String saved) {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        if (saved == null || saved.isEmpty()) return tracker;
+        for (String line : saved.split("\\r?\\n")) {
+            String[] fields = line.split(",", 5);
+            if (fields.length != 5 || tracker.pending.size() >= MAX_PENDING) continue;
+            try {
+                String destination = fields[0];
+                String id = fields[1];
+                int attempts = Integer.parseInt(fields[2]);
+                long nextAttemptAt = Long.parseLong(fields[3]);
+                byte[] payload = fromHex(fields[4]);
+                if (!destination.matches("[A-Z0-9]{1,9}") || !id.matches("[A-Z2-7]{20}")
+                        || attempts < 1 || attempts > MAX_ATTEMPTS
+                        || payload.length != RelayPacketCodec.MODEM_PAYLOAD_BYTES) continue;
+                RelayPacketCodec.Packet packet = RelayPacketCodec.decode(payload);
+                if (packet == null || packet.acknowledgement || !packet.acknowledgementRequested
+                        || !destination.equals(packet.destination) || !id.equals(packet.messageId)
+                        || tracker.pending.containsKey(id)) continue;
+                Pending item = new Pending(destination, id, payload, 0L);
+                item.attempts = attempts;
+                item.nextAttemptAt = nextAttemptAt;
+                tracker.pending.put(id, item);
+            } catch (RuntimeException malformed) {
+                // Ignore one bad preference record without losing valid records.
+            }
+        }
+        return tracker;
+    }
+
+    private static String toHex(byte[] bytes) {
+        final char[] digits = "0123456789ABCDEF".toCharArray();
+        char[] result = new char[bytes.length * 2];
+        for (int i = 0; i < bytes.length; i++) {
+            int value = bytes[i] & 0xFF;
+            result[i * 2] = digits[value >>> 4];
+            result[i * 2 + 1] = digits[value & 0x0F];
+        }
+        return new String(result);
+    }
+
+    private static byte[] fromHex(String value) {
+        if (value == null || value.length() != RelayPacketCodec.MODEM_PAYLOAD_BYTES * 2
+                || !value.matches("[0-9A-Fa-f]+"))
+            throw new IllegalArgumentException("Invalid stored packet");
+        byte[] result = new byte[value.length() / 2];
+        for (int i = 0; i < result.length; i++)
+            result[i] = (byte) Integer.parseInt(value.substring(i * 2, i * 2 + 2), 16);
+        return result;
+    }
+
     synchronized boolean isPending(String messageId) {
         return pending.containsKey(messageId);
     }

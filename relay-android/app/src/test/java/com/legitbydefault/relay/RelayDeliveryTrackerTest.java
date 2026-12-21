@@ -77,6 +77,26 @@ public class RelayDeliveryTrackerTest {
         assertEquals('R', tracker.takeDueRetries(90_000L).get(0).payload[0]);
     }
 
+    @Test public void pendingDeliveriesSurviveSnapshotRestore() {
+        RelayDeliveryTracker original = new RelayDeliveryTracker();
+        original.track(PEER, ID, packet(), 10_000L);
+        String saved = original.serialize();
+        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(saved);
+        assertEquals(1, restored.size());
+        assertTrue(restored.isPending(ID));
+        assertTrue(restored.takeDueRetries(39_999L).isEmpty());
+        assertEquals(1, restored.takeDueRetries(40_000L).size());
+    }
+
+    @Test public void restoreSkipsMalformedRecordsAndRejectsCorruptPacketBytes() {
+        RelayDeliveryTracker original = new RelayDeliveryTracker();
+        original.track(PEER, ID, packet(), 0L);
+        String good = original.serialize();
+        String bad = PEER + "," + ID + ",9,30000," + good.substring(good.lastIndexOf(',') + 1);
+        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(bad + "\\nnot,a,valid,record");
+        assertEquals(0, restored.size());
+    }
+
     @Test public void rejectsPacketsThatDoNotRequestAckOrDoNotMatchIdentity() {
         RelayDeliveryTracker tracker = new RelayDeliveryTracker();
         assertIllegal(() -> tracker.track(PEER, ID,
