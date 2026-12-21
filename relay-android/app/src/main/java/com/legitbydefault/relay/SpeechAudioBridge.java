@@ -11,11 +11,26 @@ import java.nio.ByteOrder;
 final class SpeechAudioBridge {
     private final Pcm16MonoResampler resampler;
     private final int inputChannels;
+    private final int channelSelect;
 
     SpeechAudioBridge(int inputRate, int inputChannels, int outputRate) {
+        this(inputRate, inputChannels, outputRate, 0);
+    }
+
+    /**
+     * @param channelSelect RELAY input selection: 0/default or 3/summation
+     *                      downmix stereo; 1 selects left; 2 selects right.
+     *                      Analytic channel 4 is intentionally unsupported.
+     */
+    SpeechAudioBridge(int inputRate, int inputChannels, int outputRate, int channelSelect) {
         if (inputChannels != 1 && inputChannels != 2)
             throw new IllegalArgumentException("Only mono and stereo input are supported");
+        if (channelSelect < 0 || channelSelect > 3)
+            throw new IllegalArgumentException("Unsupported input channel selection");
+        if (inputChannels == 1 && channelSelect != 0)
+            throw new IllegalArgumentException("Channel selection requires stereo input");
         this.inputChannels = inputChannels;
+        this.channelSelect = channelSelect;
         this.resampler = new Pcm16MonoResampler(inputRate, outputRate);
     }
 
@@ -44,7 +59,14 @@ final class SpeechAudioBridge {
             for (int i = 0; i < frames; i++) {
                 int left = interleavedInput[i * 2];
                 int right = interleavedInput[i * 2 + 1];
-                mono[i] = (short) ((left + right) / 2);
+                if (channelSelect == 1) {
+                    mono[i] = (short) left;
+                } else if (channelSelect == 2) {
+                    mono[i] = (short) right;
+                } else {
+                    // Average rather than add at full scale to avoid clipping.
+                    mono[i] = (short) ((left + right) / 2);
+                }
             }
         }
 
