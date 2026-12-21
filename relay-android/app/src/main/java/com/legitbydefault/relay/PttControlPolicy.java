@@ -15,4 +15,8 @@ final class PttControlPolicy {
     static boolean requiresUsbSerial(int mode) {
         return mode == USB_RTS || mode == USB_DTR;
     }
+
+    static boolean canTransmit(int mode, boolean usbSerialConnected) {
+        return !requiresUsbSerial(mode) || usbSerialConnected;
+    }
 }
