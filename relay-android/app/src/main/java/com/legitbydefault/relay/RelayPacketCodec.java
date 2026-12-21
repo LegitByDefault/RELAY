@@ -5,7 +5,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
-/** Proposed RELAY v1 envelope codec. Not connected to the modem until native modes exist. */
+/** RELAY v1 envelope codec. Packet routing is deliberately kept separate from legacy text. */
 final class RelayPacketCodec {
     static final int MODE_85_BYTES = 17;
     static final int MODE_128_BYTES = 18;

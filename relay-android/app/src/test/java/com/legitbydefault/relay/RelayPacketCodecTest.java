@@ -36,11 +36,15 @@ public class RelayPacketCodecTest {
         assertEquals(RelayPacketCodec.MODE_170_BYTES, RelayPacketCodec.operationModeForPacket(bytes));
     }
 
-    @Test public void selectsShortAndMediumModes() {
-        byte[] ack = RelayPacketCodec.encodeAcknowledgement("W1ABC", ID);
-        assertEquals(RelayPacketCodec.MODE_85_BYTES, RelayPacketCodec.operationModeForPacket(ack));
-        byte[] medium = RelayPacketCodec.encodeData("K6GWE", ID, false, repeat('M', 50));
-        assertEquals(RelayPacketCodec.MODE_128_BYTES, RelayPacketCodec.operationModeForPacket(medium));
+    @Test public void selectsModesAtExactCapacityBoundaries() {
+        assertEquals(RelayPacketCodec.MODE_85_BYTES,
+                RelayPacketCodec.operationModeForPacket(RelayPacketCodec.encodeData("K6GWE", ID, false, repeat('S', 43))));
+        assertEquals(RelayPacketCodec.MODE_128_BYTES,
+                RelayPacketCodec.operationModeForPacket(RelayPacketCodec.encodeData("K6GWE", ID, false, repeat('M', 44))));
+        assertEquals(RelayPacketCodec.MODE_128_BYTES,
+                RelayPacketCodec.operationModeForPacket(RelayPacketCodec.encodeData("K6GWE", ID, false, repeat('M', 86))));
+        assertEquals(RelayPacketCodec.MODE_170_BYTES,
+                RelayPacketCodec.operationModeForPacket(RelayPacketCodec.encodeData("K6GWE", ID, false, repeat('L', 87))));
     }
 
     @Test public void rejectsLegacyTextAndCorruptCrc() {

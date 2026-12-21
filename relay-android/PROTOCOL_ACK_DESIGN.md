@@ -1,6 +1,6 @@
 # RELAY delivery acknowledgement protocol — design and codec foundation
 
-Status: **Java envelope codec implemented and tested; native modes 17–19 now added, pending CI verification; Java packet routing and over-the-air ACKs are not implemented**
+Status: **Java envelope codec and secure message-ID generator implemented; native modes 17–19 build-verified; Java packet routing and over-the-air ACKs are not implemented**
 
 ## Existing modem findings
 
@@ -39,7 +39,7 @@ The Java codec implements this fixed-width envelope:
 
 Fixed overhead is 42 bytes, allowing up to 128 UTF-8 message bytes in the 170-byte modem payload. ACK packets have an empty body and flags set to zero. The sender callsign remains in the existing modem header.
 
-The 20-character Base32 field has a 100-bit namespace. Message IDs must be generated using a cryptographically secure random source. The codec accepts IDs but does not yet generate or persist them.
+The 20-character Base32 field has a 100-bit namespace. `RelayMessageId` generates IDs using `SecureRandom`; IDs are generated per outgoing packet and do not require persistent counter state.
 
 ## ACK and delivery rules
 
@@ -56,12 +56,13 @@ The 20-character Base32 field has a 100-bit namespace. Message IDs must be gener
 ## Implementation sequence
 
 1. **Completed:** Java envelope codec, including strict field validation, UTF-8 validation, CRC checking, fixed-width zero-padding, and proposed mode selection.
-2. **Implemented, pending CI:** native encoder support for modes 17–19; preserve modes 14–16 selection and coding unchanged.
-3. **Implemented, pending CI:** native decoder accepts modes 17–19 and uses the matching 85/128/170-byte polar-code configurations; operation mode was already exposed to Java.
-4. Parse and filter v1 packets before legacy text display and repeater paths. Invalid v1 frames must not fall through as ordinary text.
-5. Add secure message-ID generation, outgoing pending-delivery records, bounded retries, and duplicate receive storage.
-6. Add ACK generation and correlation, with explicit loop prevention.
-7. Add native round-trip and multi-node/repeater tests before enabling ACKs.
+2. **Build-verified:** native encoder support for modes 17–19; preserve modes 14–16 selection and coding unchanged.
+3. **Build-verified:** native decoder accepts modes 17–19 and uses the matching 85/128/170-byte polar-code configurations; operation mode was already exposed to Java.
+4. **Completed:** cryptographically random 100-bit message-ID generation and exact mode-capacity boundary tests.
+5. Parse and filter v1 packets before legacy text display and repeater paths. Invalid v1 frames must not fall through as ordinary text.
+6. Add outgoing pending-delivery records, bounded retries, and duplicate receive storage.
+7. Add ACK generation and correlation, with explicit loop prevention.
+8. Add native round-trip and multi-node/repeater tests before enabling ACKs.
 
 ## Why a plain-text "ACK" is not sufficient
 
@@ -69,4 +70,4 @@ A normal text reply cannot identify the exact message, destination, or retry att
 
 ## Current safety boundary
 
-The codec is a tested Java foundation only. It is not wired into transmission or reception. No automatic ACKs are sent, and no UI claims delivery confirmation. Existing RELAY traffic remains unchanged until native mode support and receive filtering are complete and verified.
+The codec and message-ID generator are tested Java foundations. Native mode support compiles and the Android debug workflow passes, but the codec is not wired into transmission or reception. No automatic ACKs are sent, and no UI claims delivery confirmation. Existing RELAY traffic remains unchanged until packet routing, receive filtering, and interoperability tests are complete.
