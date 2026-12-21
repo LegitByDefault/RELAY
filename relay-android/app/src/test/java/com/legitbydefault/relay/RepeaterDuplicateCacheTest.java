@@ -71,6 +71,26 @@ public class RepeaterDuplicateCacheTest {
         }
         assertEquals(128, cache.sizeForTesting());
     }
+    @Test public void zeroDebounceAllowsEveryDuplicateAndKeepsNoHistory() {
+        RepeaterDuplicateCache cache = new RepeaterDuplicateCache();
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("TEST"), 100, 0));
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("TEST"), 101, 0));
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("TEST"), 102, 0));
+        assertEquals(0, cache.sizeForTesting());
+    }
+
+    @Test public void oldestEntryIsEvictedWhenBoundIsReached() {
+        RepeaterDuplicateCache cache = new RepeaterDuplicateCache();
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("FIRST"), 100, 300));
+        for (int i = 0; i < 128; i++) {
+            assertTrue(cache.shouldForward(call("W" + i), payload("M" + i), 101 + i, 300));
+        }
+        assertEquals(128, cache.sizeForTesting());
+        // The first item was evicted; a still-cached newest item remains suppressed.
+        assertTrue(cache.shouldForward(call("K6GWE"), payload("FIRST"), 300, 300));
+        assertFalse(cache.shouldForward(call("W127"), payload("M127"), 300, 300));
+    }
+
     @Test public void fixedWidthProtocolFieldsCompareEqualWhenTrailingZerosAreOmitted() {
         RepeaterDuplicateCache cache = new RepeaterDuplicateCache();
         byte[] paddedCall = new byte[10];
