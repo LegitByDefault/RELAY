@@ -59,6 +59,20 @@ final class CwContactBook {
         return result.toString();
     }
 
+
+    /** Returns only newly appended decoder text, including after its display buffer trims old text. */
+    static String newlyAppendedText(String previous, String current) {
+        if (current == null || current.isEmpty()) return "";
+        if (previous == null || previous.isEmpty()) return current;
+        if (current.startsWith(previous)) return current.substring(previous.length());
+        int limit = Math.min(previous.length(), current.length());
+        for (int overlap = limit; overlap > 0; overlap--) {
+            if (previous.regionMatches(previous.length() - overlap, current, 0, overlap))
+                return current.substring(overlap);
+        }
+        return current;
+    }
+
     static boolean isCandidate(String value) {
         if (value == null || value.length() < 3 || value.length() > 9) return false;
         return CallsignRecognizer.recognize(value, CallsignRecognizer.Mode.UNKNOWN).isRecognized();
