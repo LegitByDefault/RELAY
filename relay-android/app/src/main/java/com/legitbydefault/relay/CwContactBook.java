@@ -34,7 +34,7 @@ final class CwContactBook {
         contacts.remove(call);
         contacts.put(call, timestamp);
         trim();
-        return previous == null;
+        return true;
     }
 
     List<String> getCallsigns() {
@@ -60,7 +60,7 @@ final class CwContactBook {
     }
 
     static boolean isCandidate(String value) {
-        if (value == null || value.length() < 4 || value.length() > 9) return false;
+        if (value == null || value.length() < 3 || value.length() > 9) return false;
         return CallsignRecognizer.recognize(value, CallsignRecognizer.Mode.UNKNOWN).isRecognized();
     }
 
