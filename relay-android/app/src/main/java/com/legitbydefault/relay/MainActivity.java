@@ -1520,6 +1520,8 @@ public class MainActivity extends AppCompatActivity {
 				setStatus(getString(R.string.ptt_usb_line_error), true);
 				return false;
 			}
+			// Give the radio/interface a short key-up interval before the first modem or CW sample.
+			SystemClock.sleep(120L);
 			return true;
 		} catch (IOException | RuntimeException failure) {
 			setStatus(getString(R.string.ptt_usb_line_error), true);
@@ -2878,6 +2880,7 @@ public class MainActivity extends AppCompatActivity {
 		} catch (Exception e) {
 			releaseExternalPtt();
 			if (cwAudioTrack != null) { try { cwAudioTrack.release(); } catch (Exception ignored) { } cwAudioTrack = null; }
+			cwManualPending = cwManualPending || cwActiveManual;
 			cwActiveManual = false;
 			setStatus(getString(R.string.cw_id_audio_error), true);
 			resumeListeningOrControl();
