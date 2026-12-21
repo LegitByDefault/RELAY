@@ -35,11 +35,12 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 14. Callsign lookup entry points to external lookup resources. Lookup availability and registry status are not asserted offline.
 
 ## Build verification
-- Latest CI-verified app source commit: `4cd594990c76fcb4dd9518795bc4ce48ecf58c3d`.
-- GitHub Actions run `50877555414` succeeded on 2026-12-21. The full JVM regression suite, Android debug APK build, and artifact upload all passed.
-- Artifact: `RELAY-debug-apk`, 6,462,556 bytes, artifact ID `17471178009`, expires 2027-01-04. SHA-256: `cba8ac886dbda8bebe9bcef91fe2bb50ddc73d2b98cea57c2408db7b92b7d49e`. It is a debug build, not release-signed.
-- Run: https://github.com/LegitByDefault/RELAY/actions/runs/50877555414
-- Parrot completion now retains the decoder reservation until the main-thread repeat handoff. This closes a race in which a queued ACK, delivery retry, or manual transmission could claim the modem after decoder release but before the Parrot repeat claimed it. If filtering or duplicate suppression prevents a repeat, listening/control processing resumes.
+- Latest CI-verified app source commit: `596fe94d7f80e1b3ea676938ab4dbc339b0fd40a`.
+- GitHub Actions run `50880302179` succeeded on 2026-12-21. The full JVM regression suite, Android debug APK build, and artifact upload all passed.
+- Artifact: `RELAY-debug-apk`, 6,462,774 bytes, artifact ID `17472966369`, expires 2027-01-04. SHA-256: `d59a6943e354a6bc22367c784418b18548c1ef1d62dd59a43eb66870baadfe03`. It is a debug build, not release-signed.
+- Run: https://github.com/LegitByDefault/RELAY/actions/runs/50880302179
+- Parrot completion retains the decoder reservation until the main-thread repeat handoff, preventing ACK, retry, or manual TX from winning the transmitter between decode completion and repeat scheduling.
+- Activity pause now cancels a queued Parrot handoff as well as a later delayed repeat. It drains the AudioRecord callback before checking decoder state, clears the decoder reservation, and recreates native decoder state when a partial frame was interrupted. Receive startup also verifies that the native decoder exists and reapplies the ultrasonic setting before recording resumes.
 - The passing source includes durable ACK queueing, ACK/retry priority over scheduled CW IDs, queued manual-ID status, playback-marker lifecycle-race handling, CW countdown pause/resume, and the Android vibration permission.
 - Parrot duplicate-cache inputs now reject null or oversized protocol fields rather than truncating them into a different packet identity. Short zero-padded protocol fields remain normalized to their fixed 10-byte callsign and 170-byte payload sizes. Regression coverage verifies malformed-input rejection, bounded oldest-entry eviction, zero-debounce behavior, fixed-width equality, and retry eligibility after a canceled repeat.
 - Delivery retries are claimed separately from completed attempts. An attempt and its next response deadline are committed only after the full retry audio frame reaches the playback marker. Interrupted retries are rescheduled without consuming an attempt; a process-restarted in-flight retry is made due after a short recovery delay. Restore supports both the earlier five-field preference snapshot and the current six-field snapshot, and rejects malformed retry-state flags. Regression coverage includes retry timing, expiry, interrupted sends, process restart, and legacy preference migration.
