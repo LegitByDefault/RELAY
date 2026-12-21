@@ -266,6 +266,7 @@ public class MainActivity extends AppCompatActivity {
 		txDrainPending = false;
 		txMarkerReached = false;
 		modemTxBusy = false;
+		applyAudioOutputRoute(false);
 		repeaterTransmissionActive = false;
 		pendingTxText = null;
 		pendingTxPacket = null;
@@ -756,7 +757,7 @@ public class MainActivity extends AppCompatActivity {
 		if (record == null || audioManager == null) return false;
 		AudioDeviceInfo selected = findAudioDevice(true, inputAudioRoute);
 		boolean applied = record.setPreferredDevice(selected);
-		if (reportMissing && inputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT && selected == null)
+		if (reportMissing && inputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT && (selected == null || !applied))
 			setStatus(getString(R.string.audio_route_unavailable), true);
 		return applied;
 	}
@@ -765,7 +766,7 @@ public class MainActivity extends AppCompatActivity {
 		if (audioTrack == null || audioManager == null) return false;
 		AudioDeviceInfo selected = findAudioDevice(false, outputAudioRoute);
 		boolean applied = audioTrack.setPreferredDevice(selected);
-		if (reportMissing && outputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT && selected == null)
+		if (reportMissing && outputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT && (selected == null || !applied))
 			setStatus(getString(R.string.audio_route_unavailable), true);
 		return applied;
 	}
@@ -2590,6 +2591,7 @@ public class MainActivity extends AppCompatActivity {
 						try { track.stop(); } catch (IllegalStateException ignored) { }
 						try { track.release(); } catch (IllegalStateException ignored) { }
 						cwAudioTrack = null;
+						applyAudioOutputRoute(false);
 						cwActiveManual = false;
 						if (cwAutoEnabled) {
 							nextCwIdAt = System.currentTimeMillis() + cwIntervalMinutes * 60000L;
