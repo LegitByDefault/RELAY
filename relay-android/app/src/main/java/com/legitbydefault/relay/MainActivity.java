@@ -488,16 +488,27 @@ public class MainActivity extends AppCompatActivity {
 					handler.post(() -> setStatus(getString(R.string.from_status, syncCall, syncMode, syncCfo), true));
 					break;
 				case STATUS_DONE:
-					decoderBusy = false;
+					// Keep the decoder reservation until Parrot TX is dispatched on the
+					// main thread. Without this handoff, a queued ACK/retry or a manual
+					// send can win the race between decoder completion and repeatMessage().
+					if (!repeaterMode) decoderBusy = false;
 					int result = fetchDecoder(payload);
 					if (result < 0) {
+						decoderBusy = false;
 						final String failedCall = new String(stagedCall).trim();
 						handler.post(() -> addLine(failedCall, getString(R.string.decoding_failed)));
 					} else {
 						final int correctedBits = result;
 						handler.post(() -> setStatus(getResources().getQuantityString(R.plurals.bits_flipped, correctedBits, correctedBits), true));
 						if (repeaterMode) {
-							repeatMessage();
+							// This callback owns the recordListener monitor. Stop input here,
+							// retain decoderBusy as the TX reservation, then hand off to UI.
+							stopListening();
+							handler.post(() -> {
+								decoderBusy = false;
+								repeatMessage();
+								if (!modemTxBusy) resumeListeningOrControl();
+							});
 						} else {
 							final String sender = new String(stagedCall).trim();
 							if (RelayPacketCodec.hasMagicPrefix(payload)) {
