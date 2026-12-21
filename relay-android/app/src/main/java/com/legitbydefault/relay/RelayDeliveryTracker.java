@@ -92,7 +92,7 @@ final class RelayDeliveryTracker {
             }
             item.attempts++;
             due.add(new Retry(item.destination, item.messageId, item.payload, item.attempts));
-            long wait = INITIAL_TIMEOUT_MS << (item.attempts - 1);
+            long wait = Math.min(INITIAL_TIMEOUT_MS << (item.attempts - 1), INITIAL_TIMEOUT_MS * 4L);
             item.nextAttemptAt = nowMillis + wait;
         }
         return due;
