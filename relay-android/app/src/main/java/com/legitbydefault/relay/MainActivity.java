@@ -1417,6 +1417,7 @@ public class MainActivity extends AppCompatActivity {
 				.putInt("usbPttVendorId", usbPttVendorId)
 				.putInt("usbPttProductId", usbPttProductId).apply();
 			setStatus(getString(R.string.ptt_usb_connected), true);
+			scheduleQueuedTransmissionsAfterPttChange();
 		} catch (IOException | RuntimeException failure) {
 			usbPttController.close(pttMode, pttActiveHigh);
 			setStatus(getString(R.string.ptt_usb_connect_failed, failure.getMessage()), true);
@@ -1475,6 +1476,20 @@ public class MainActivity extends AppCompatActivity {
 		else requestUsbPttPermission(match);
 	}
 
+	private void scheduleQueuedTransmissionsAfterPttChange() {
+		if (handler == null || !activityResumed) return;
+		handler.post(() -> {
+			if (!activityResumed) return;
+			pumpControlPackets();
+			scheduleDeliveryRetryCheck(250L);
+		});
+	}
+
+	private boolean externalPttReady() {
+		return PttControlPolicy.canTransmit(pttMode,
+				usbPttController != null && usbPttController.isConnected());
+	}
+
 	private void setPttMode(int mode) {
 		if (modemTxBusy || cwAudioTrack != null) {
 			setStatus(getString(R.string.ptt_change_after_transmit), true);
@@ -1493,6 +1508,7 @@ public class MainActivity extends AppCompatActivity {
 			if (usbPttVendorId >= 0 && usbPttProductId >= 0) reconnectSavedUsbPttDevice();
 			else showUsbPttDevicePicker();
 		}
+		scheduleQueuedTransmissionsAfterPttChange();
 	}
 
 	private void setPttPolarity(boolean activeHigh) {
@@ -2590,7 +2606,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private boolean pumpControlPackets() {
-		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return false;
+		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null || !externalPttReady()) return false;
 		if (!pendingControlPackets.isEmpty()) {
 			long wait = controlPacketsReadyAt - System.currentTimeMillis();
 			if (wait > 0) {
@@ -2642,6 +2658,12 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		if (pumpControlPackets()) return;
+		// Do not repeatedly claim/requeue due retries while the selected USB PTT
+		// interface is absent. Reconnection explicitly wakes this scheduler.
+		if (!externalPttReady()) {
+			scheduleDeliveryRetryCheck(60_000L);
+			return;
+		}
 		long now = System.currentTimeMillis();
 		List<RelayDeliveryTracker.Expired> expired = deliveryTracker.takeExpired(now);
 		List<RelayDeliveryTracker.Retry> due = deliveryTracker.takeDueRetries(now);
@@ -2814,6 +2836,7 @@ public class MainActivity extends AppCompatActivity {
 			// traffic owns the transmitter.
 			return;
 		}
+		if (!externalPttReady()) return;
 		cwActiveManual = cwManualPending;
 		cwManualPending = false;
 		String id = cwCallSign == null ? "" : cwCallSign.trim().toUpperCase(Locale.US);
