@@ -279,9 +279,13 @@ public class MainActivity extends AppCompatActivity {
 		if (pendingTxControl) {
 			// Keep the ACK at the queue head until its complete audio frame has
 			// played. A crash or interruption before this point must not lose it.
-			pendingControlPackets.pollFirst();
-			if (pendingControlPackets.isEmpty()) controlPacketsReadyAt = 0L;
-			persistControlPacketQueue();
+			byte[] queuedAck = pendingControlPackets.peekFirst();
+			if (queuedAck != null && pendingTxPacket != null
+					&& Arrays.equals(queuedAck, pendingTxPacket)) {
+				pendingControlPackets.pollFirst();
+				if (pendingControlPackets.isEmpty()) controlPacketsReadyAt = 0L;
+				persistControlPacketQueue();
+			}
 		}
 		if (pendingTxRequestAck && pendingTxPacket != null) {
 			try {
