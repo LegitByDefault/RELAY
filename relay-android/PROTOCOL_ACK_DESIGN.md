@@ -1,30 +1,18 @@
-# RELAY delivery acknowledgement protocol — design and codec foundation
+# RELAY delivery acknowledgement protocol
 
-Status: **Java envelope codec, secure message-ID generator, and initial receive filtering implemented; native modes 17–19 build-verified; ACK generation/correlation and over-the-air delivery remain unimplemented**
+Status: **Direct-message transmission, receive filtering, automatic ACK replies, persistent pending-delivery tracking, bounded retries, and delivery expiry are implemented and CI-build-verified. Over-the-air interoperability has not yet been verified.**
 
-## Existing modem findings
+## Transport compatibility
 
-- The COFDM header carries a base-37 sender callsign and an 8-bit operation-mode value protected by header CRC/BCH.
-- The current decoder accepts only operation modes 14–16 for text frames. It explicitly returns `STATUS_NOPE` for other nonzero modes.
-- Existing payload capacities are 85, 128, and 170 bytes. The current encoder selects these modes from payload length.
-- The header has no destination callsign or message identifier. Existing text packets are effectively broadcast.
-- The current receive path treats successfully decoded payloads as user text; the repeater forwards decoded payloads without application-level ACK semantics.
-
-## Proposed versioned mode allocation
-
-Preserve modes 14–16 unchanged for legacy text. Reserve three new modes:
-
-| Mode | Capacity | Purpose |
-|---|---:|---|
-| 17 | 85 bytes | Short RELAY v1 envelope |
-| 18 | 128 bytes | Medium RELAY v1 envelope |
-| 19 | 170 bytes | Long RELAY v1 envelope |
-
-Legacy decoders currently reject unknown nonzero modes. Updated RELAY decoders must explicitly accept 17–19. This provides a clean legacy ignore behavior rather than showing control packets as text.
+- Legacy broadcast text continues to use modem operation modes 14–16 unchanged.
+- The composer keeps the recipient field optional. A blank recipient uses the legacy broadcast path.
+- A populated recipient uses a RELAY v1 envelope and requires a compatible updated RELAY peer.
+- RELAY v1 uses operation modes 17–19 for 85-, 128-, and 170-byte modem payload capacities.
+- Older decoders reject unknown nonzero modes 17–19; they should ignore these packets rather than display control data as chat.
 
 ## RELAY v1 envelope
 
-The Java codec implements this fixed-width envelope. Decoding also requires all bytes after the CRC to remain zero, matching the modem's zero-padding convention and preventing hidden trailing data:
+The Java codec implements a fixed-width envelope. Decoding requires all bytes after the CRC to be zero, matching the modem's zero-padding convention and preventing hidden trailing data.
 
 | Field | Bytes | Meaning |
 |---|---:|---|
@@ -37,51 +25,37 @@ The Java codec implements this fixed-width envelope. Decoding also requires all 
 | Body | 0–128 | UTF-8 message bytes; NUL prohibited |
 | CRC | 4 | Uppercase hexadecimal CRC-16/CCITT-FALSE |
 
-Fixed overhead is 42 bytes, allowing up to 128 UTF-8 message bytes in the 170-byte modem payload. ACK packets have an empty body and flags set to zero. The sender callsign remains in the existing modem header.
+Fixed overhead is 42 bytes, leaving up to 128 UTF-8 message bytes in a 170-byte modem payload. ACK packets have an empty body and flags set to zero. The sender callsign remains in the existing modem header.
 
 The 20-character Base32 field has a 100-bit namespace. `RelayMessageId` generates IDs using `SecureRandom`; IDs are generated per outgoing packet and do not require persistent counter state.
 
-## ACK and delivery rules
+## Direct-message and ACK behavior
 
-1. ACK only a data packet whose request flag is set and whose destination exactly matches the receiving station's configured callsign.
-2. ACK destination is the original sender callsign; the ACK carries the exact original message ID.
-3. ACK packets never request ACKs and are never acknowledged.
-4. Duplicate data packets with the same sender, destination, and message ID are displayed once. If ACK was requested, resend the ACK so a lost receipt can be recovered.
-5. Bound retries and use timeout plus randomized backoff.
-6. Broadcast packets do not request ACKs.
-7. Show `delivered` only after a matching ACK. Audio playback completion means `sent`; otherwise status remains `unconfirmed`.
-8. Repeaters forward versioned packets but do not generate end-station ACKs. ACK frames may be forwarded once with duplicate suppression and must never trigger another ACK.
-9. ACK behavior remains opt-in and requires a configured station callsign.
+1. The composer accepts a destination callsign and enforces the 128-byte UTF-8 body limit for direct packets.
+2. Delivery confirmation is requested by default for direct messages, but the checkbox can be cleared.
+3. The app starts pending-delivery tracking only after the initial audio transmission completes.
+4. The receiver accepts data only when the envelope destination matches its configured station callsign.
+5. If the request flag is set, the receiver queues an ACK addressed to the original sender and containing the exact original message ID.
+6. ACK frames do not request ACKs and are not shown as ordinary chat.
+7. ACK correlation requires the modem sender to match the intended peer, the ACK destination to match the local station, and the message ID to match a pending record.
+8. Duplicate data frames are acknowledged again but displayed/notified only once per sender and message ID within the bounded receive cache.
+9. A repeater validates RELAY v1 frames and forwards the original payload unchanged. It does not generate end-station ACKs.
 
-## Implementation sequence
+## Pending delivery, retry, and expiry
 
-1. **Completed:** Java envelope codec, including strict field validation, UTF-8 validation, CRC checking, fixed-width zero-padding, and proposed mode selection.
-2. **Build-verified:** native encoder support for modes 17–19; preserve modes 14–16 selection and coding unchanged.
-3. **Build-verified:** native decoder accepts modes 17–19 and uses the matching 85/128/170-byte polar-code configurations; operation mode was already exposed to Java.
-4. **Completed:** cryptographically random 100-bit message-ID generation and exact mode-capacity boundary tests.
-5. **Completed:** initial receive-path v1 discrimination and destination filtering; malformed v1 frames are dropped by the repeater rather than forwarded.
-5. **Initial receive filtering implemented:** v1 data is shown only when addressed to the local callsign; ACK control frames and misaddressed packets are not shown as chat; malformed `RLY1` frames are not allowed to fall through as legacy text. Transparent repeaters validate v1 frames and forward the original payload unchanged.
-6. Add outgoing pending-delivery records, bounded retries, and duplicate receive storage.
-7. Add ACK generation and correlation, with explicit loop prevention.
-8. Add native round-trip and multi-node/repeater tests before enabling ACKs.
+- Pending records are stored in SharedPreferences and restored when RELAY starts.
+- The tracker is bounded to 128 pending messages and rejects duplicate message IDs rather than replacing existing records.
+- The original immutable packet is retransmitted after 30, 60, and 120 seconds: four total transmissions including the initial send.
+- A retry interrupted by app pause or audio failure does not consume an attempt; its next attempt is rescheduled promptly.
+- After the final retry's 120-second response window, the record expires and RELAY reports that confirmation was not received. It never marks an unacknowledged message delivered.
+- ACK replies take priority over scheduled retries.
+- The receive duplicate cache is bounded to 512 entries with a six-hour in-memory retention window.
 
-## Why a plain-text "ACK" is not sufficient
+## Validation and limitations
 
-A normal text reply cannot identify the exact message, destination, or retry attempt. It can be confused with another station's traffic, cause repeater loops, or falsely acknowledge the wrong message. A versioned envelope is required.
-
-## Current safety boundary
-
-The codec and message-ID generator are tested Java foundations. Native mode support compiles and the Android debug workflow passes, but the codec is not wired into transmission or reception. No automatic ACKs are sent, and no UI claims delivery confirmation. Existing RELAY traffic remains unchanged until packet routing, receive filtering, and interoperability tests are complete.
-
-
-## Delivery-state foundation
-
-`RelayDeliveryTracker` now provides a tested in-memory state machine for explicitly ACK-requesting direct packets:
-
-- accepts only well-formed v1 data packets whose destination and ID match the tracked record;
-- matches ACKs only when the ACK destination is the local station and the modem sender is the intended peer;
-- retries the original immutable packet after 30, 60, and 120 second backoff intervals (four total transmissions);
-- expires an unacknowledged record after the final response window without reporting it delivered;
-- ignores duplicate, wrong-peer, and wrong-local-destination ACKs.
-
-This is a Java foundation only. It is not yet connected to the UI, modem transmit queue, persistent storage, or incoming ACK receive path. The app must not show delivery confirmation until those integrations are complete.
+- Java codec tests cover envelope validation, CRC, UTF-8, padding, malformed frames, and operation-mode boundaries.
+- Delivery tracker tests cover ACK identity matching, duplicate IDs, persistence/restore, bounded backoff, interrupted retries, and expiry.
+- Native encoder/decoder support for modes 17–19 has passed Android CI builds.
+- The current CI workflow runs regression tests and builds the debug APK.
+- **No two-radio over-the-air test has yet verified the full data → ACK → delivered sequence.** Native round-trip, two-station, and repeater-path tests remain required before treating interoperability as proven.
+- CRC detects accidental corruption; callsign headers and ACKs are not cryptographically authenticated. A matching ACK is a delivery receipt, not proof of identity or a security guarantee.

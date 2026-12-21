@@ -1982,14 +1982,22 @@ public class MainActivity extends AppCompatActivity {
 		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return false;
 		if (!pendingControlPackets.isEmpty()) {
 			byte[] packet = pendingControlPackets.removeFirst();
-			startModemTransmission(packet, null, null, null, false, true, null);
+			boolean started = startModemTransmission(packet, null, null, null, false, true, null);
+			if (!started && !modemTxBusy) {
+				pendingControlPackets.addFirst(packet);
+				scheduleDeliveryRetryCheck(1000L);
+			}
 			return true;
 		}
 		while (!pendingRetries.isEmpty()) {
 			RelayDeliveryTracker.Retry retry = pendingRetries.removeFirst();
 			if (!deliveryTracker.isPending(retry.messageId)) continue;
-			startModemTransmission(retry.payload, null, retry.destination, retry.messageId,
+			boolean started = startModemTransmission(retry.payload, null, retry.destination, retry.messageId,
 					false, false, retry.messageId);
+			if (!started && !modemTxBusy && deliveryTracker.isPending(retry.messageId)) {
+				pendingRetries.addFirst(retry);
+				scheduleDeliveryRetryCheck(1000L);
+			}
 			return true;
 		}
 		return false;
