@@ -30,10 +30,10 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 9. Android output uses AudioTrack.Builder. App ID and RELAY JNI names remain unchanged.
 
 ## Build verification
-- Latest fully successful source commit before the current ACK-queue work: `03d6e32b2d00fde58bd1ed6aea63e5f754e974f1`.
-- GitHub Actions run `50773588626` succeeded on 2026-12-21. All workflow steps passed, including the full JVM regression suite, debug APK assembly, and artifact upload.
-- Artifact: `RELAY-debug-apk`, 6,461,385 bytes, artifact ID `17426480490`. The APK is a debug build, not release-signed.
-- Current source head `f6793eb3687d812ed203749c6daadc0ee9eab9f1` includes ACK/retry priority over scheduled CW IDs, accurate queued-manual-ID status, and lifecycle handling for the playback-marker callback race. GitHub Actions run `50777003843` has passed the full JVM regression suite; debug APK assembly is still in progress. Do not treat this head as fully build-verified until the run completes.
+- Latest fully CI-verified source commit: `f6793eb3687d812ed203749c6daadc0ee9eab9f1`.
+- GitHub Actions run `50777003843` succeeded on 2026-12-21. All workflow steps passed: environment setup, Android build components, full JVM regression suite, debug APK assembly, and artifact upload.
+- Artifact: `RELAY-debug-apk`, 6,461,750 bytes, artifact ID `17426933106`, expires 2027-01-04. The APK is a debug build, not release-signed.
+- This verified source includes the durable ACK control queue, ACK/retry priority over scheduled CW IDs, accurate queued-manual-ID status, playback-marker lifecycle-race handling, CW countdown pause/resume, and the Android vibration permission.
 - Modem TX completion now uses an AudioTrack playback-position marker at the end of all successfully queued frames. The marker callback is marshalled to the main-thread handler before lifecycle and message-log changes. Incomplete writes take the interruption path rather than being logged as successful. Abort cleanup stops and flushes the AudioTrack so queued audio from an interrupted/prebuffer-failed transmission is discarded.
 - The marker target is expressed in wrapping unsigned 32-bit playback-frame units using minSdk-compatible arithmetic. When the Activity pauses, RELAY checks both the marker callback flag and playback-head position so a packet whose audio already completed is not incorrectly logged as interrupted merely because the callback is still queued.
 - If `setNotificationMarkerPosition()` rejects the marker, RELAY clears the drain-pending guard before entering the abort path. This avoids the abort guard suppressing its own cleanup and leaving `modemTxBusy` stuck true.
@@ -65,7 +65,7 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - Launcher foreground PNGs in the mipmap resource folders show the supplied red-and-white mark on black. The obsolete green upstream vector asset has been removed from the active source tree.
 - Manual CW ID requests are distinguished from automatic CW IDs: backgrounding re-queues an interrupted manual request, while an interrupted automatic ID remains due according to its persisted schedule.
 - Any active modem transmission is stopped when RELAY leaves the foreground. Interrupted ordinary outgoing text is restored to the composer draft; interrupted Parrot traffic is removed from the duplicate cache so it can be retried. The log records the interruption rather than implying the transmission completed.
-- The current change adds a bounded, validated, peer-qualified ACK queue persisted in SharedPreferences. ACKs remain in the durable queue until the AudioTrack playback marker confirms full transmission; interrupted or process-restarted sends can be retried without silently dropping the control frame. The new queue regression tests have passed CI unit testing; full APK build is pending.
+- The current change adds a bounded, validated, peer-qualified ACK queue persisted in SharedPreferences. ACKs remain in the durable queue until the AudioTrack playback marker confirms full transmission; interrupted or process-restarted sends can be retried without silently dropping the control frame. The queue, scheduler, and playback-marker changes passed the full CI regression suite and debug APK build.
 - CW countdown callbacks are removed while the Activity is paused and restarted on resume, avoiding an unnecessary one-second background UI timer.
 - The manifest declares `android.permission.VIBRATE` for the configurable incoming-notification vibration mode.
 - Pending GPS updates are canceled when the composer closes or the app backgrounds, preventing an old location callback from populating a later composer.
