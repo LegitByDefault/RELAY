@@ -172,6 +172,8 @@ final class RelayDeliveryTracker {
                 String id = fields[1];
                 int attempts = Integer.parseInt(fields[2]);
                 long nextAttemptAt = Long.parseLong(fields[3]);
+                if (fields.length == 6 && !("0".equals(fields[4]) || "1".equals(fields[4])))
+                    continue;
                 boolean retryInFlight = fields.length == 6 && "1".equals(fields[4]);
                 byte[] payload = fromHex(fields[fields.length - 1]);
                 if (!destination.matches("[A-Z0-9]{1,9}") || !id.matches("[A-Z2-7]{20}")

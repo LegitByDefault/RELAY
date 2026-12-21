@@ -4,14 +4,14 @@ plugins {
 
 android {
     compileSdk = 36
-    ndkVersion "28.2.13676358"
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId "com.legitbydefault.relay"
-        minSdk 23
-        targetSdk 36
-        versionCode 20
-        versionName "1.20"
+        minSdk = 23
+        targetSdk = 36
+        versionCode = 20
+        versionName = "1.20"
 
         externalNativeBuild {
             cmake {
@@ -26,8 +26,8 @@ android {
 
     buildTypes {
         release {
-            crunchPngs false
-            minifyEnabled false
+            crunchPngs = false
+            minifyEnabled = false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
@@ -42,7 +42,8 @@ android {
         }
     }
     buildFeatures {
-        viewBinding true
+        buildConfig = true
+        viewBinding = true
     }
 
     // Give every variant a RELAY-specific filename instead of app-debug.apk.

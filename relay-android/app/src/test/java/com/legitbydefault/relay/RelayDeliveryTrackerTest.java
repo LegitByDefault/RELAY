@@ -132,9 +132,10 @@ public class RelayDeliveryTrackerTest {
         String[] fields = good.split(",", 6);
         String hex = fields[5];
         String badAttempts = PEER + "," + ID + ",9,30000,0," + hex;
+        String badFlag = PEER + "," + ID + ",1,30000,x," + hex;
         String badPacket = PEER + "," + ID + ",1,30000,0,!" + hex.substring(1);
         RelayDeliveryTracker restored = RelayDeliveryTracker.restore(
-                badAttempts + "\n" + badPacket + "\nnot,a,valid,record", 1_000L);
+                badAttempts + "\n" + badFlag + "\n" + badPacket + "\nnot,a,valid,record", 1_000L);
         assertEquals(0, restored.size());
     }
 
