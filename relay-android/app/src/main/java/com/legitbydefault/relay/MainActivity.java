@@ -2491,6 +2491,10 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onResume() {
 		activityResumed = true;
+		if (cwTimer != null) {
+			handler.removeCallbacks(cwTimer);
+			handler.post(cwTimer);
+		}
 		if (!modemTxBusy && cwAudioTrack == null) resumeListeningOrControl();
 		scheduleDeliveryRetryCheck(1000L);
 		super.onResume();
@@ -2504,6 +2508,7 @@ public class MainActivity extends AppCompatActivity {
 		// checks below have already run.
 		stopListening();
 		if (deliveryRetryTimer != null) handler.removeCallbacks(deliveryRetryTimer);
+		if (cwTimer != null) handler.removeCallbacks(cwTimer);
 		// Location is only needed while the composer is active; don't retain an
 		// outstanding request when the app is backgrounded.
 		if (locationListener != null) {
