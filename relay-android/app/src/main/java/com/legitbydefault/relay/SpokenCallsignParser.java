@@ -79,7 +79,7 @@ final class SpokenCallsignParser {
 
             // Speech engines sometimes separate a four-letter GMRS prefix from
             // its three-digit suffix, or insert a hyphen between the two.
-            if (isPossibleGmrsPrefix(token.substring(0, 4)) && token.matches("[A-Z]{4}-[0-9]{3}")) {
+            if (token.matches("[A-Z]{4}-[0-9]{3}") && isPossibleGmrsPrefix(token.substring(0, 4))) {
                 addIfRecognized(found, token.replace("-", ""), mode);
             } else if (isPossibleGmrsPrefix(token) && i + 1 < tokens.size()
                     && tokens.get(i + 1).matches("[0-9]{3}")) {
