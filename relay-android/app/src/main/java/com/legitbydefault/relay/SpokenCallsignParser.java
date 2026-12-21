@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * treating a spoken identifier as confirmed.
  */
 final class SpokenCallsignParser {
-    private static final Pattern TOKENS = Pattern.compile("[A-Z0-9]+");
+    private static final Pattern TOKENS = Pattern.compile("[A-Z0-9]+(?:-[A-Z0-9]+)?");
     private static final Map<String, String> SPOKEN_CHARACTERS = new HashMap<>();
 
     static {
@@ -73,6 +73,9 @@ final class SpokenCallsignParser {
         for (String token : tokens) {
             String decoded = SPOKEN_CHARACTERS.get(token);
             if (decoded == null && token.matches("[A-Z0-9]")) decoded = token;
+            // ASR often preserves a four-letter prefix as one word while
+            // spelling the numeric suffix as separate spoken digits.
+            if (decoded == null && token.matches("[A-Z]{4}")) decoded = token;
             if (decoded == null) {
                 addIfRecognized(found, run.toString(), mode);
                 run.setLength(0);
