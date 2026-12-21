@@ -18,6 +18,16 @@ final class RelayDeliveryTracker {
     static final long INITIAL_TIMEOUT_MS = 30_000L;
     static final int MAX_PENDING = 128;
 
+    static final class Expired {
+        final String destination;
+        final String messageId;
+
+        Expired(String destination, String messageId) {
+            this.destination = destination;
+            this.messageId = messageId;
+        }
+    }
+
     static final class Retry {
         final String destination;
         final String messageId;
@@ -183,13 +193,13 @@ final class RelayDeliveryTracker {
     }
 
     /** Remove entries whose final response window has elapsed, without claiming delivery. */
-    synchronized List<String> takeExpired(long nowMillis) {
-        ArrayList<String> expired = new ArrayList<>();
+    synchronized List<Expired> takeExpired(long nowMillis) {
+        ArrayList<Expired> expired = new ArrayList<>();
         Iterator<Map.Entry<String, Pending>> iterator = pending.entrySet().iterator();
         while (iterator.hasNext()) {
             Pending item = iterator.next().getValue();
             if (item.attempts >= MAX_ATTEMPTS && nowMillis >= item.nextAttemptAt) {
-                expired.add(item.messageId);
+                expired.add(new Expired(item.destination, item.messageId));
                 iterator.remove();
             }
         }

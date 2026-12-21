@@ -128,7 +128,10 @@ public class RelayDeliveryTrackerTest {
         tracker.takeDueRetries(90_000L);
         tracker.takeDueRetries(210_000L);
         assertTrue(tracker.takeExpired(329_999L).isEmpty());
-        assertEquals(java.util.Collections.singletonList(ID), tracker.takeExpired(330_000L));
+        List<RelayDeliveryTracker.Expired> expired = tracker.takeExpired(330_000L);
+        assertEquals(1, expired.size());
+        assertEquals(PEER, expired.get(0).destination);
+        assertEquals(ID, expired.get(0).messageId);
         assertFalse(tracker.isPending(ID));
     }
 

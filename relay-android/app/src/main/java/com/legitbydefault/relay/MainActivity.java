@@ -1941,10 +1941,15 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void transmitDirectMessage(String destination, String message, boolean requestAck) {
+		String target = destination == null ? "" : destination.trim().toUpperCase(Locale.US);
+		if (!CallsignPolicy.isValid(target, callSignOpenMode)) {
+			setStatus(getString(callSignOpenMode ? R.string.callsign_policy_invalid_open : R.string.callsign_policy_invalid_fcc), true);
+			return;
+		}
 		try {
 			String id = RelayMessageId.generate();
-			byte[] packet = RelayPacketCodec.encodeData(destination, id, requestAck, message);
-			startModemTransmission(packet, message, destination, id, requestAck, false, null);
+			byte[] packet = RelayPacketCodec.encodeData(target, id, requestAck, message);
+			startModemTransmission(packet, message, target, id, requestAck, false, null);
 		} catch (IllegalArgumentException invalid) {
 			setStatus(getString(R.string.direct_message_invalid), true);
 		}
@@ -2053,12 +2058,12 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (pumpControlPackets()) return;
 		long now = System.currentTimeMillis();
-		List<String> expired = deliveryTracker.takeExpired(now);
+		List<RelayDeliveryTracker.Expired> expired = deliveryTracker.takeExpired(now);
 		List<RelayDeliveryTracker.Retry> due = deliveryTracker.takeDueRetries(now);
 		if (!expired.isEmpty()) {
 			persistDeliveryTracker();
-			for (String id : expired)
-				addLine(callSign.trim(), getString(R.string.delivery_expired, id));
+			for (RelayDeliveryTracker.Expired item : expired)
+				addLine(item.destination, getString(R.string.delivery_expired, item.messageId));
 		}
 		if (!due.isEmpty()) {
 			pendingRetries.addAll(due);
