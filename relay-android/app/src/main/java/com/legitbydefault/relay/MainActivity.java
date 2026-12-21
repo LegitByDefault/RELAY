@@ -1002,6 +1002,15 @@ public class MainActivity extends AppCompatActivity {
 		if (repeaterMode == newRepeaterMode)
 			return;
 		repeaterMode = newRepeaterMode;
+		if (!newRepeaterMode && repeaterTransmissionActive) {
+			if (repeaterStart != null) {
+				handler.removeCallbacks(repeaterStart);
+				repeaterStart = null;
+			}
+			// Disabling Parrot Mode cancels both a delayed start and an active repeat.
+			txDrainPending = false;
+			abortModemTransmission(audioTrack);
+		}
 		updateRepeaterModeMenu();
 	}
 
@@ -2119,6 +2128,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void repeatMessage() {
+		if (!repeaterMode) return;
 		if (modemTxBusy || decoderBusy) {
 			setAudioCallbackStatus(getString(R.string.radio_busy));
 			return;
@@ -2154,7 +2164,7 @@ public class MainActivity extends AppCompatActivity {
 			handler.removeCallbacks(repeaterStart);
 		repeaterStart = () -> {
 			repeaterStart = null;
-			if (!activityResumed || isFinishing() || isDestroyed() || audioTrack != preparedTrack) {
+			if (!activityResumed || isFinishing() || isDestroyed() || audioTrack != preparedTrack || !repeaterMode) {
 				if (repeaterTransmissionActive) {
 					repeaterDuplicateCache.forget(stagedCall, payload);
 					addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
@@ -2172,7 +2182,7 @@ public class MainActivity extends AppCompatActivity {
 				repeaterTransmissionActive = false;
 				modemTxBusy = false;
 				if (activityResumed && !isFinishing() && !isDestroyed())
-					startListening();
+					resumeListeningOrControl();
 				return;
 			}
 			preparedTrack.play();
