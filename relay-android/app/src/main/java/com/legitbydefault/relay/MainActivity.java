@@ -905,21 +905,34 @@ public class MainActivity extends AppCompatActivity {
 				if (device.isSink()) outputChanged = true;
 			}
 		}
-		boolean cwAborted = false;
+		boolean abortModem = false;
+		boolean finishModem = false;
+		boolean abortCw = false;
 		synchronized (recordListener) {
 			if (inputChanged) markSpeechAudioDiscontinuity();
 			if (removed && outputChanged && outputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT
 					&& (modemTxBusy || cwAudioTrack != null) && !activeAudioTrackMatchesSelectedOutput(changedDevices)) {
-				if (modemTxBusy && audioTrack != null) {
-					if (txMarkerReached || hasReachedPlaybackMarker(audioTrack)) finishModemTransmission();
-					else abortModemTransmissionOnMainThread(audioTrack);
-				}
-				cwAborted = cwAudioTrack != null;
-				abortCwForAudioOutputLoss();
+				// Prevent a re-entrant queue pump from starting another transmission
+				// before the removed output route has been reconciled.
+				outputAudioRouteApplied = false;
+				abortModem = modemTxBusy && audioTrack != null;
+				finishModem = abortModem && (txMarkerReached || hasReachedPlaybackMarker(audioTrack));
+				abortCw = cwAudioTrack != null;
 			}
 			applyAudioDeviceRoutes(true);
 		}
-		if (cwAborted && activityResumed) resumeListeningOrControl();
+		if (abortModem) {
+			handler.post(() -> {
+				if (!modemTxBusy || audioTrack == null) return;
+				if (finishModem) finishModemTransmission();
+				else abortModemTransmissionOnMainThread(audioTrack);
+			});
+		}
+		if (abortCw) {
+			abortCwForAudioOutputLoss();
+			applyAudioOutputRoute(true);
+			if (activityResumed) resumeListeningOrControl();
+		}
 		if (outputChanged) scheduleQueuedTransmissionsAfterRouteChange();
 	}
 
