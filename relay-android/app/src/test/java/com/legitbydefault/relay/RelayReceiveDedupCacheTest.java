@@ -31,8 +31,9 @@ public class RelayReceiveDedupCacheTest {
 
     @Test public void boundsCacheSize() {
         RelayReceiveDedupCache cache = new RelayReceiveDedupCache();
+        String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
         for (int i = 0; i < RelayReceiveDedupCache.MAX_ENTRIES + 1; i++) {
-            String id = String.format(java.util.Locale.US, "AAAAAAAAAAAAAAAAAAA%c", 'A' + (i % 26));
+            String id = "AAAAAAAAAAAAAAAAAA" + alphabet.charAt(i / 32) + alphabet.charAt(i % 32);
             cache.isDuplicateOrRemember("W1AW", id, 1000L + i);
         }
         assertEquals(RelayReceiveDedupCache.MAX_ENTRIES, cache.size());

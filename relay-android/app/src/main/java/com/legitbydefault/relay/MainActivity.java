@@ -245,7 +245,7 @@ public class MainActivity extends AppCompatActivity {
 		pendingTxMessageId = null;
 		pendingTxRequestAck = false;
 		pendingTxControl = false;
-		if (activityResumed) startListening();
+		resumeListeningOrControl();
 	}
 
 	private void finishModemTransmission() {
@@ -279,8 +279,7 @@ public class MainActivity extends AppCompatActivity {
 		handler.postDelayed(() -> {
 			if (!activityResumed) return;
 			if (cwManualPending || (cwAutoEnabled && nextCwIdAt > 0 && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
-			else if (!pendingControlPackets.isEmpty()) pumpControlPackets();
-			else startListening();
+			else resumeListeningOrControl();
 		}, 1000);
 	}
 
@@ -1822,7 +1821,7 @@ public class MainActivity extends AppCompatActivity {
 		AlertDialog dialog = builder.show();
 		requestAck.setChecked(true);
 		requestAck.setEnabled(false);
-		dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+		dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
 			String text = edit.getText().toString();
 			String target = destination.getText().toString().trim().toUpperCase(Locale.US);
 			if (target.isEmpty()) {
@@ -1840,7 +1839,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 			if (temp == null) draftText = "";
 			dialog.dismiss();
-		}));
+		});
 		dialog.setOnDismissListener(d -> {
 			if (activeComposerEdit == edit) {
 				activeComposerEdit = null;
@@ -1966,34 +1965,12 @@ public class MainActivity extends AppCompatActivity {
 		if (!startModemTransmission(packet, null, null, null, false, true))
 			pendingControlPackets.addFirst(packet);
 	}
-	private void transmitMessage(String message) {
-		if (cwAudioTrack != null) {
-			if (!message.isEmpty()) draftText = message;
-			setStatus(getString(R.string.cw_id_busy), true);
-			return;
-		}
-		if (modemTxBusy || decoderBusy) {
-			if (!message.isEmpty()) draftText = message;
-			setStatus(getString(R.string.radio_busy), true);
-			return;
-		}
-		modemTxBusy = true;
-		txDrainPending = false;
-		txFramesWritten = Integer.toUnsignedLong(audioTrack.getPlaybackHeadPosition());
-		pendingTxText = message;
-		stopListening();
-		byte[] mesg = Arrays.copyOf(message.getBytes(StandardCharsets.UTF_8), payload.length);
-		configureEncoder(mesg, callTerm(), carrierFrequency, noiseSymbols, fancyHeader);
-		for (int i = 0; i < 5; ++i) {
-			produceEncoder(outputBuffer, outputChannel);
-			int written = audioTrack.write(outputBuffer, 0, outputBuffer.length);
-			if (written != outputBuffer.length) { abortModemTransmission(audioTrack); return; }
-			txFramesWritten += written / (outputChannel == 0 ? 1 : 2);
-		}
-		audioTrack.play();
-		setStatus(getString(R.string.transmitting));
-	}
 
+	private void resumeListeningOrControl() {
+		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return;
+		if (!pendingControlPackets.isEmpty()) pumpControlPackets();
+		else startListening();
+	}
 	private Set<String> getBlockedRepeaterCallsigns() {
 		String saved = getPreferences(Context.MODE_PRIVATE).getString("repeaterBlockedCallsigns", "");
 		Set<String> blocked = new HashSet<>();
@@ -2148,7 +2125,7 @@ public class MainActivity extends AppCompatActivity {
 		if (id.isEmpty() || id.length() > 9 || !id.matches("[A-Z0-9/]+")) {
 			cwActiveManual = false;
 			setStatus(getString(R.string.cw_id_invalid_callsign), true);
-			startListening();
+			resumeListeningOrControl();
 			return;
 		}
 		stopListening();
@@ -2180,7 +2157,7 @@ public class MainActivity extends AppCompatActivity {
 						handler.postDelayed(() -> {
 							if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return;
 							if (cwManualPending || (cwAutoEnabled && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
-							else startListening();
+							else resumeListeningOrControl();
 						}, 500);
 					});
 				}
@@ -2192,7 +2169,7 @@ public class MainActivity extends AppCompatActivity {
 			if (cwAudioTrack != null) { try { cwAudioTrack.release(); } catch (Exception ignored) { } cwAudioTrack = null; }
 			cwActiveManual = false;
 			setStatus(getString(R.string.cw_id_audio_error), true);
-			if (activityResumed) startListening();
+			resumeListeningOrControl();
 		}
 	}
 
@@ -2358,10 +2335,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onResume() {
 		activityResumed = true;
-		if (!modemTxBusy && cwAudioTrack == null) {
-			if (!pendingControlPackets.isEmpty()) pumpControlPackets();
-			else startListening();
-		}
+		if (!modemTxBusy && cwAudioTrack == null) resumeListeningOrControl();
 		super.onResume();
 	}
 
