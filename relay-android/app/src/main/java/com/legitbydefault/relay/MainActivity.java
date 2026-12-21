@@ -103,7 +103,10 @@ public class MainActivity extends AppCompatActivity {
 	private TextView cwCountdown;
 	private TextView cwDecoded;
 	private CwDecoder cwDecoder;
+	private CwContactBook cwContacts;
 	private volatile String lastCwDecodedText = "";
+	private String lastCwContactScanText = "";
+	private boolean cwAutoRetainContacts;
 	private volatile boolean cwDecoderEnabled;
 	private volatile boolean modemTxBusy, txDrainPending, activityResumed, repeaterMode, showSpectrum, repeaterTransmissionActive;
 	private boolean cwAutoEnabled, cwManualPending, cwActiveManual;
@@ -332,7 +335,10 @@ public class MainActivity extends AppCompatActivity {
 				String decoded = cwDecoder.getText();
 				if (!decoded.equals(lastCwDecodedText)) {
 					lastCwDecodedText = decoded;
-					handler.post(() -> { if (cwDecoded != null) cwDecoded.setText(decoded); });
+					handler.post(() -> {
+						if (cwDecoded != null) cwDecoded.setText(decoded);
+						retainNewCwContacts(decoded);
+					});
 				}
 			}
 			if (!feedDecoder(recordBuffer, framesRead, recordChannel))
@@ -726,6 +732,8 @@ public class MainActivity extends AppCompatActivity {
 		cwDecoded = binding.cwDecoded;
 		cwDecoder = new CwDecoder();
 		cwDecoderEnabled = cwPrefs.getBoolean("cwDecoderEnabled", false);
+		cwAutoRetainContacts = cwPrefs.getBoolean("cwAutoRetainContacts", true);
+		cwContacts = new CwContactBook(cwPrefs.getString("cwContacts", ""));
 		cwDecoded.setVisibility(cwDecoderEnabled ? View.VISIBLE : View.GONE);
 		cwDecoded.setText(cwDecoder.getText());
 		startCwCountdown();
@@ -1053,6 +1061,7 @@ public class MainActivity extends AppCompatActivity {
 		updateRepeaterModeMenu();
 		updateNotificationMenu();
 		menu.findItem(R.id.action_cw_decoder_toggle).setChecked(cwDecoderEnabled);
+		menu.findItem(R.id.action_cw_contacts_auto).setChecked(cwAutoRetainContacts);
 		return true;
 	}
 
@@ -1067,7 +1076,15 @@ public class MainActivity extends AppCompatActivity {
 			if (!cwDecoderEnabled) { cwDecoder.reset(); lastCwDecodedText = ""; cwDecoded.setText(""); }
 			return true;
 		}
-		if (id == R.id.action_cw_decoder_clear) { cwDecoder.reset(); lastCwDecodedText = ""; cwDecoded.setText(""); return true; }
+		if (id == R.id.action_cw_decoder_clear) { cwDecoder.reset(); lastCwDecodedText = ""; lastCwContactScanText = ""; cwDecoded.setText(""); return true; }
+		if (id == R.id.action_cw_contacts_auto) {
+			cwAutoRetainContacts = !cwAutoRetainContacts;
+			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("cwAutoRetainContacts", cwAutoRetainContacts).apply();
+			item.setChecked(cwAutoRetainContacts);
+			setStatus(getString(cwAutoRetainContacts ? R.string.cw_contacts_auto_on : R.string.cw_contacts_auto_off), true);
+			return true;
+		}
+		if (id == R.id.action_cw_contacts_show) { showCwContacts(); return true; }
 		if (id == R.id.action_cw_id_settings) { showCwIdSettings(); return true; }
 		if (id == R.id.action_cw_id_now) { cwManualPending = true; if (!modemTxBusy && cwAudioTrack == null) startCwIdNow(); else setStatus(getString(R.string.cw_id_queued), true); return true; }
 		if (id == R.id.action_ping) {
@@ -1985,6 +2002,41 @@ public class MainActivity extends AppCompatActivity {
 			}
 		};
 		handler.post(cwTimer);
+	}
+
+	private void retainNewCwContacts(String decoded) {
+		if (!cwAutoRetainContacts || cwContacts == null || decoded == null) return;
+		String addition = decoded.startsWith(lastCwContactScanText)
+				? decoded.substring(lastCwContactScanText.length()) : decoded;
+		lastCwContactScanText = decoded;
+		boolean changed = false;
+		for (String token : addition.trim().split("\\s+")) {
+			if (CwContactBook.isCandidate(token))
+				changed |= cwContacts.retain(token, System.currentTimeMillis());
+		}
+		if (changed)
+			getPreferences(Context.MODE_PRIVATE).edit().putString("cwContacts", cwContacts.serialize()).apply();
+	}
+
+	private void showCwContacts() {
+		if (cwContacts == null || cwContacts.size() == 0) {
+			showTextPage(getString(R.string.cw_contacts), getString(R.string.cw_contacts_empty));
+			return;
+		}
+		List<String> calls = cwContacts.getCallsigns();
+		String[] labels = new String[calls.size()];
+		SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
+		for (int i = 0; i < calls.size(); i++)
+			labels[i] = calls.get(i) + "  —  " + format.format(new Date(cwContacts.getLastHeard(calls.get(i))));
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.cw_contacts)
+			.setItems(labels, (dialog, which) -> {
+				String call = calls.get(which);
+				showTextPage(call, getString(R.string.cw_contact_last_heard,
+						format.format(new Date(cwContacts.getLastHeard(call)))));
+			})
+			.setPositiveButton(R.string.close, null)
+			.show();
 	}
 
 	private void showCwIdSettings() {
