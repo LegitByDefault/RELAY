@@ -159,6 +159,7 @@ public class MainActivity extends AppCompatActivity {
 	private int audioSource;
 	private int inputAudioRoute = AudioRoutePolicy.SYSTEM_DEFAULT;
 	private int outputAudioRoute = AudioRoutePolicy.SYSTEM_DEFAULT;
+	private boolean outputAudioRouteApplied;
 	private AudioManager audioManager;
 	private AudioDeviceCallback audioDeviceCallback;
 	private boolean audioDeviceCallbackRegistered;
@@ -824,12 +825,63 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private boolean applyAudioOutputRoute(boolean reportMissing) {
-		if (audioTrack == null || audioManager == null) return false;
+		if (audioTrack == null || audioManager == null) {
+			outputAudioRouteApplied = outputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT;
+			return outputAudioRouteApplied;
+		}
 		AudioDeviceInfo selected = findAudioDevice(false, outputAudioRoute);
 		boolean applied = audioTrack.setPreferredDevice(selected);
-		if (reportMissing && outputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT && (selected == null || !applied))
-			setStatus(getString(R.string.audio_route_unavailable), true);
-		return applied;
+		outputAudioRouteApplied = outputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT
+				|| (selected != null && applied);
+		if (reportMissing && !outputAudioRouteApplied)
+			setStatus(getString(R.string.audio_output_route_unavailable), true);
+		return outputAudioRouteApplied;
+	}
+
+	private boolean audioOutputRouteReady() {
+		return outputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT
+				|| (outputAudioRouteApplied && findAudioDevice(false, outputAudioRoute) != null);
+	}
+
+	private boolean transmissionRoutesReady() {
+		return externalPttReady() && audioOutputRouteReady();
+	}
+
+	private boolean isAudioDeviceForOutputRoute(AudioDeviceInfo device) {
+		if (device == null) return false;
+		int type = device.getType();
+		switch (outputAudioRoute) {
+			case AudioRoutePolicy.WIRED_HEADSET:
+				return type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+						|| type == AudioDeviceInfo.TYPE_WIRED_HEADSET;
+			case AudioRoutePolicy.USB_AUDIO:
+				return type == AudioDeviceInfo.TYPE_USB_DEVICE
+						|| type == AudioDeviceInfo.TYPE_USB_HEADSET
+						|| type == AudioDeviceInfo.TYPE_USB_ACCESSORY;
+			case AudioRoutePolicy.PHONE_BUILT_IN:
+				return type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER;
+			default:
+				return true;
+		}
+	}
+
+	private boolean activeAudioTrackMatchesSelectedOutput() {
+		if (outputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT) return true;
+		AudioTrack active = cwAudioTrack != null ? cwAudioTrack : audioTrack;
+		if (active == null || active.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) return false;
+		return isAudioDeviceForOutputRoute(active.getRoutedDevice());
+	}
+
+	private void abortCwForAudioOutputLoss() {
+		if (cwAudioTrack == null) return;
+		cwManualPending = cwManualPending || cwActiveManual;
+		cwActiveManual = false;
+		try { cwAudioTrack.setPlaybackPositionUpdateListener(null); } catch (Exception ignored) { }
+		try {
+			if (cwAudioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) cwAudioTrack.stop();
+		} catch (Exception ignored) { }
+		try { cwAudioTrack.release(); } catch (Exception ignored) { }
+		cwAudioTrack = null;
 	}
 
 	private void applyAudioDeviceRoutes(boolean reportMissing) {
@@ -837,20 +889,26 @@ public class MainActivity extends AppCompatActivity {
 		if (!modemTxBusy && cwAudioTrack == null) applyAudioOutputRoute(reportMissing);
 	}
 
-	private void handleAudioDevicesChanged(AudioDeviceInfo[] changedDevices) {
+	private void handleAudioDevicesChanged(AudioDeviceInfo[] changedDevices, boolean removed) {
 		boolean inputChanged = false;
+		boolean outputChanged = false;
 		if (changedDevices != null) {
 			for (AudioDeviceInfo device : changedDevices) {
-				if (device != null && device.isSource()) {
-					inputChanged = true;
-					break;
-				}
+				if (device == null) continue;
+				if (device.isSource()) inputChanged = true;
+				if (device.isSink()) outputChanged = true;
 			}
 		}
 		synchronized (recordListener) {
 			if (inputChanged) markSpeechAudioDiscontinuity();
+			if (removed && outputChanged && outputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT
+					&& (modemTxBusy || cwAudioTrack != null) && !activeAudioTrackMatchesSelectedOutput()) {
+				if (modemTxBusy && audioTrack != null) abortModemTransmissionOnMainThread(audioTrack);
+				abortCwForAudioOutputLoss();
+			}
 			applyAudioDeviceRoutes(true);
 		}
+		if (outputChanged) scheduleQueuedTransmissionsAfterRouteChange();
 	}
 
 	private void registerAudioDeviceCallback() {
@@ -886,6 +944,7 @@ public class MainActivity extends AppCompatActivity {
 		getPreferences(Context.MODE_PRIVATE).edit().putInt("outputAudioRoute", route).apply();
 		updateAudioRouteMenus();
 		applyAudioOutputRoute(true);
+		scheduleQueuedTransmissionsAfterRouteChange();
 	}
 
 	private void setAudioSource(int newAudioSource) {
@@ -1080,10 +1139,10 @@ public class MainActivity extends AppCompatActivity {
 		usbPttController = new UsbSerialPttController(this);
 		audioDeviceCallback = new AudioDeviceCallback() {
 			@Override public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
-				if (handler != null) handler.post(() -> handleAudioDevicesChanged(addedDevices));
+				if (handler != null) handler.post(() -> handleAudioDevicesChanged(addedDevices, false));
 			}
 			@Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
-				if (handler != null) handler.post(() -> handleAudioDevicesChanged(removedDevices));
+				if (handler != null) handler.post(() -> handleAudioDevicesChanged(removedDevices, true));
 			}
 		};
 		exportDocumentLauncher = registerForActivityResult(new ActivityResultContracts.CreateDocument("text/plain"), uri -> {
@@ -1431,7 +1490,7 @@ public class MainActivity extends AppCompatActivity {
 				.putInt("usbPttVendorId", usbPttVendorId)
 				.putInt("usbPttProductId", usbPttProductId).apply();
 			setStatus(getString(R.string.ptt_usb_connected), true);
-			scheduleQueuedTransmissionsAfterPttChange();
+			scheduleQueuedTransmissionsAfterRouteChange();
 		} catch (IOException | RuntimeException failure) {
 			usbPttController.close(pttMode, pttActiveHigh);
 			setStatus(getString(R.string.ptt_usb_connect_failed, failure.getMessage()), true);
@@ -1490,7 +1549,7 @@ public class MainActivity extends AppCompatActivity {
 		else requestUsbPttPermission(match);
 	}
 
-	private void scheduleQueuedTransmissionsAfterPttChange() {
+	private void scheduleQueuedTransmissionsAfterRouteChange() {
 		if (handler == null || !activityResumed) return;
 		handler.post(() -> {
 			if (!activityResumed) return;
@@ -2565,6 +2624,12 @@ public class MainActivity extends AppCompatActivity {
 			setStatus(getString(R.string.radio_busy), true);
 			return false;
 		}
+		if (!transmissionRoutesReady()) {
+			if (!control && message != null && !message.isEmpty()) draftText = message;
+			setStatus(getString(!audioOutputRouteReady()
+					? R.string.audio_output_route_unavailable : R.string.ptt_usb_not_connected), true);
+			return false;
+		}
 		modemTxBusy = true;
 		txDrainPending = false;
 		txMarkerReached = false;
@@ -2620,7 +2685,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private boolean pumpControlPackets() {
-		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null || !externalPttReady()) return false;
+		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null || !transmissionRoutesReady()) return false;
 		if (!pendingControlPackets.isEmpty()) {
 			long wait = controlPacketsReadyAt - System.currentTimeMillis();
 			if (wait > 0) {
@@ -2674,7 +2739,7 @@ public class MainActivity extends AppCompatActivity {
 		if (pumpControlPackets()) return;
 		// Do not repeatedly claim/requeue due retries while the selected USB PTT
 		// interface is absent. Reconnection explicitly wakes this scheduler.
-		if (!externalPttReady()) return;
+		if (!transmissionRoutesReady()) return;
 		long now = System.currentTimeMillis();
 		List<RelayDeliveryTracker.Expired> expired = deliveryTracker.takeExpired(now);
 		List<RelayDeliveryTracker.Retry> due = deliveryTracker.takeDueRetries(now);
@@ -2847,7 +2912,7 @@ public class MainActivity extends AppCompatActivity {
 			// traffic owns the transmitter.
 			return;
 		}
-		if (!externalPttReady()) return;
+		if (!transmissionRoutesReady()) return;
 		cwActiveManual = cwManualPending;
 		cwManualPending = false;
 		String id = cwCallSign == null ? "" : cwCallSign.trim().toUpperCase(Locale.US);
