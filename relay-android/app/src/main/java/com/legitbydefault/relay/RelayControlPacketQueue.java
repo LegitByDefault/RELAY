@@ -70,7 +70,7 @@ final class RelayControlPacketQueue {
     static RelayControlPacketQueue restore(String saved) {
         RelayControlPacketQueue queue = new RelayControlPacketQueue();
         if (saved == null || saved.isEmpty()) return queue;
-        for (String line : saved.split("\\\\r?\\\\n")) {
+        for (String line : saved.split("\\r?\\n")) {
             if (queue.size() >= MAX_PENDING) break;
             try {
                 byte[] packet = fromHex(line.trim());
