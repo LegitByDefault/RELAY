@@ -35,7 +35,7 @@ final class RelayControlPacketQueue {
         if (packets.size() >= MAX_PENDING) return false;
         byte[] copy = Arrays.copyOf(packet, packet.length);
         packets.addFirst(copy);
-        queuedIds.add(decoded.messageId);
+        queuedIds.add(key(decoded));
         return true;
     }
 
@@ -88,7 +88,7 @@ final class RelayControlPacketQueue {
     }
 
     private static String key(RelayPacketCodec.Packet packet) {
-        return packet.destination + "\\u0000" + packet.messageId;
+        return packet.destination.length() + ":" + packet.destination + packet.messageId;
     }
 
     private static RelayPacketCodec.Packet validate(byte[] packet) {
