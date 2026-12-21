@@ -106,7 +106,7 @@ final class VoskModelInstaller {
             if (status != HttpURLConnection.HTTP_OK) {
                 throw new IOException("Speech model server returned HTTP " + status);
             }
-            long total = connection.getContentLengthLong();
+            long total = connection.getContentLength();
             if (total > MAX_ARCHIVE_BYTES) {
                 throw new IOException("Speech model archive exceeds the permitted download size");
             }
