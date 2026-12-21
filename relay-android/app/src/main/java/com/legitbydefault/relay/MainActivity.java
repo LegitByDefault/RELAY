@@ -1925,8 +1925,11 @@ public class MainActivity extends AppCompatActivity {
 			cwAudioTrack = new AudioTrack(AudioManager.STREAM_MUSIC, outputRate, AudioFormat.CHANNEL_OUT_MONO,
 				AudioFormat.ENCODING_PCM_16BIT, samples.length * 2, AudioTrack.MODE_STATIC);
 			if (cwAudioTrack.getState() != AudioTrack.STATE_INITIALIZED) throw new IllegalStateException("CW AudioTrack init failed");
-			cwAudioTrack.write(samples, 0, samples.length);
-			cwAudioTrack.setNotificationMarkerPosition(samples.length);
+			int written = cwAudioTrack.write(samples, 0, samples.length);
+			if (written != samples.length)
+				throw new IllegalStateException("CW audio buffer write incomplete: " + written + "/" + samples.length);
+			if (cwAudioTrack.setNotificationMarkerPosition(samples.length) != AudioTrack.SUCCESS)
+				throw new IllegalStateException("CW playback completion marker unavailable");
 			cwAudioTrack.setPlaybackPositionUpdateListener(new AudioTrack.OnPlaybackPositionUpdateListener() {
 				@Override public void onMarkerReached(AudioTrack track) {
 					handler.post(() -> {
