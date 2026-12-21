@@ -28,7 +28,6 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
-import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
 import android.media.MediaRecorder;
@@ -2319,8 +2318,21 @@ public class MainActivity extends AppCompatActivity {
 		stopListening();
 		try {
 			short[] samples = makeCwSamples(id);
-			cwAudioTrack = new AudioTrack(AudioManager.STREAM_MUSIC, outputRate, AudioFormat.CHANNEL_OUT_MONO,
-				AudioFormat.ENCODING_PCM_16BIT, samples.length * 2, AudioTrack.MODE_STATIC);
+			AudioAttributes cwAttributes = new AudioAttributes.Builder()
+					.setUsage(AudioAttributes.USAGE_MEDIA)
+					.setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+					.build();
+			AudioFormat cwFormat = new AudioFormat.Builder()
+					.setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+					.setSampleRate(outputRate)
+					.setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+					.build();
+			cwAudioTrack = new AudioTrack.Builder()
+					.setAudioAttributes(cwAttributes)
+					.setAudioFormat(cwFormat)
+					.setBufferSizeInBytes(samples.length * 2)
+					.setTransferMode(AudioTrack.MODE_STATIC)
+					.build();
 			if (cwAudioTrack.getState() != AudioTrack.STATE_INITIALIZED) throw new IllegalStateException("CW AudioTrack init failed");
 			int written = cwAudioTrack.write(samples, 0, samples.length);
 			if (written != samples.length)
