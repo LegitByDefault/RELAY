@@ -226,4 +226,15 @@ Spoken callsign recognition is optional. When enabled, RELAY processes the same 
 	<string name="cw_contacts_auto_off">Automatic callsign retention disabled</string>
 	<string name="cw_contacts_empty">No recognized callsigns have been retained yet.</string>
 	<string name="cw_contact_last_heard">Last heard: %1$s</string>
+
+	<string name="audio_input_device">Audio Input Device</string>
+	<string name="audio_output_device">Audio Output Device</string>
+	<string name="audio_route_auto">System Default</string>
+	<string name="audio_route_wired">3.5 mm Headset</string>
+	<string name="audio_route_usb">USB Audio Interface</string>
+	<string name="audio_route_builtin_input">Phone Microphone</string>
+	<string name="audio_route_builtin_output">Phone Speaker</string>
+	<string name="audio_route_unavailable">Selected audio device is not connected; Android system routing is being used.</string>
+	<string name="audio_route_changed">Audio device routing updated.</string>
+	<string name="audio_route_busy">Change output device after the current transmission finishes.</string>
 </resources>
