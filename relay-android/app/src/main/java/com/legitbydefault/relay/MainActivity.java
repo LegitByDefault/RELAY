@@ -2660,10 +2660,7 @@ public class MainActivity extends AppCompatActivity {
 		if (pumpControlPackets()) return;
 		// Do not repeatedly claim/requeue due retries while the selected USB PTT
 		// interface is absent. Reconnection explicitly wakes this scheduler.
-		if (!externalPttReady()) {
-			scheduleDeliveryRetryCheck(60_000L);
-			return;
-		}
+		if (!externalPttReady()) return;
 		long now = System.currentTimeMillis();
 		List<RelayDeliveryTracker.Expired> expired = deliveryTracker.takeExpired(now);
 		List<RelayDeliveryTracker.Retry> due = deliveryTracker.takeDueRetries(now);
