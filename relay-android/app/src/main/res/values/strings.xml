@@ -9,7 +9,7 @@
 	<string name="conversations">Conversations</string>
 	<string name="callsign_lookup">Callsign Lookup</string>
 	<string name="callsign_lookup_hint">Enter callsign</string>
-	<string name="callsign_lookup_description">Search FCC Amateur and GMRS license records through OpenCallbook. Its FCC data is refreshed weekly and may lag current FCC records by up to a week. Use the official FCC ULS search to verify current licensing status. The lookup opens an external website; RELAY does not save your search.</string>
+	<string name="callsign_lookup_description">Your search is sent to OpenCallbook. Its privacy policy says search queries may be retained for 90 days to support aggregate trends. Its FCC data is refreshed weekly and may lag current FCC records by up to a week. Use the official FCC ULS search to verify current licensing status. Privacy: https://opencallbook.com/privacy</string>
 	<string name="callsign_lookup_search">Search OpenCallbook</string>
 	<string name="callsign_lookup_fcc">Official FCC ULS</string>
 	<string name="callsign_lookup_required">Enter a callsign to search.</string>

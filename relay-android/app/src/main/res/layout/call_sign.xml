@@ -11,7 +11,7 @@
 		android:layout_width="wrap_content"
 		android:layout_height="wrap_content"
 		android:autofillHints="ANONYMOUS"
-		android:digits=" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+		android:digits="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 		android:hint="@string/call_hint"
 		android:imeOptions="actionDone"
 		android:inputType="textCapCharacters"

@@ -23,6 +23,7 @@ public class CallsignPolicyTest {
         for (boolean open : new boolean[] {false, true}) {
             assertFalse(CallsignPolicy.isValid("ABCDEFGHIJ", open));
             assertFalse(CallsignPolicy.isValid("K6GWE/P", open));
+            assertFalse(CallsignPolicy.isValid("K6 GWE", open));
             assertFalse(CallsignPolicy.isValid("", open));
             assertFalse(CallsignPolicy.isValid(null, open));
         }
