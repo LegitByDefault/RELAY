@@ -841,10 +841,11 @@ public class MainActivity extends AppCompatActivity {
 			String item = messages.getItem(i);
 			if (item != null) {
 				String[] mesg = item.split("\n", 2);
-				if (mesg.length == 2)
+				if (mesg.length == 2) {
 					String target = replyDestinationFromLog(item);
-				if (target == null) transmitMessage(mesg[1]);
-				else transmitDirectMessage(target, mesg[1], true);
+					if (target == null) transmitMessage(mesg[1]);
+					else transmitDirectMessage(target, mesg[1], true);
+				}
 			}
 			return true;
 		});
