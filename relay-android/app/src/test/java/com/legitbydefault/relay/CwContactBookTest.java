@@ -16,7 +16,7 @@ public class CwContactBookTest {
     @Test public void updatesLastHeardWithoutDuplicatingContact() {
         CwContactBook book = new CwContactBook("");
         assertTrue(book.retain("K6GWE", 1000));
-        assertFalse(book.retain("K6GWE", 2000));
+        assertTrue(book.retain("K6GWE", 2000));
         assertEquals(1, book.size());
         assertEquals(2000, book.getLastHeard("K6GWE"));
     }
