@@ -45,7 +45,6 @@ public class RelayControlPacketQueueTest {
     @Test public void isBoundedAndDeduplicatesQueuedMessageIds() {
         RelayControlPacketQueue queue = new RelayControlPacketQueue();
         for (int i = 0; i < RelayControlPacketQueue.MAX_PENDING; i++) {
-            String id = String.format(java.util.Locale.US, "%020d", i).replace('0', 'A').replace('1', 'B').replace('8', 'C').replace('9', 'D');
             // Use deterministic valid Base32 IDs.
             char[] chars = new char[20];
             java.util.Arrays.fill(chars, 'A');
@@ -62,7 +61,7 @@ public class RelayControlPacketQueueTest {
         original.offerLast(ack(ID1));
         original.offerLast(ack(ID2));
         RelayControlPacketQueue restored = RelayControlPacketQueue.restore(
-                original.serialize() + "\\nnot-hex");
+                original.serialize() + "\nnot-hex");
         assertEquals(2, restored.size());
         assertEquals(ID1, RelayPacketCodec.decode(restored.pollFirst()).messageId);
         assertEquals(ID2, RelayPacketCodec.decode(restored.pollFirst()).messageId);
