@@ -84,6 +84,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 
+	private static final long ACK_TURNAROUND_DELAY_MS = 2000L;
 	private final int permissionID = 1;
 	private final int notificationPermissionID = 2;
 	private final int locationPermissionID = 3;
@@ -2012,7 +2013,9 @@ public class MainActivity extends AppCompatActivity {
 				return;
 			}
 			pendingControlPackets.addLast(ack);
-			pumpControlPackets();
+			// Give the sender time to switch from TX back to RX before the ACK
+			// preamble begins. Its TX completion path reopens the receiver after 1s.
+			handler.postDelayed(() -> pumpControlPackets(), ACK_TURNAROUND_DELAY_MS);
 		} catch (IllegalArgumentException invalid) {
 			setStatus(getString(R.string.delivery_ack_failed), true);
 		}
