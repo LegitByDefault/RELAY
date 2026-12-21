@@ -2009,8 +2009,7 @@ public class MainActivity extends AppCompatActivity {
 
 	private void retainNewCwContacts(String decoded) {
 		if (!cwAutoRetainContacts || cwContacts == null || decoded == null) return;
-		String addition = decoded.startsWith(lastCwContactScanText)
-				? decoded.substring(lastCwContactScanText.length()) : decoded;
+		String addition = CwContactBook.newlyAppendedText(lastCwContactScanText, decoded);
 		lastCwContactScanText = decoded;
 		boolean changed = false;
 		for (String token : addition.trim().split("\\s+")) {
