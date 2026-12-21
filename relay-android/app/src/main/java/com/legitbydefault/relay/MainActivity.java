@@ -1978,26 +1978,27 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
-	private void pumpControlPackets() {
-		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return;
+	private boolean pumpControlPackets() {
+		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return false;
 		if (!pendingControlPackets.isEmpty()) {
 			byte[] packet = pendingControlPackets.removeFirst();
 			startModemTransmission(packet, null, null, null, false, true, null);
-			return;
+			return true;
 		}
 		while (!pendingRetries.isEmpty()) {
 			RelayDeliveryTracker.Retry retry = pendingRetries.removeFirst();
 			if (!deliveryTracker.isPending(retry.messageId)) continue;
 			startModemTransmission(retry.payload, null, retry.destination, retry.messageId,
 					false, false, retry.messageId);
-			return;
+			return true;
 		}
+		return false;
 	}
 
 	private void resumeListeningOrControl() {
 		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return;
-		if (!pendingControlPackets.isEmpty() || !pendingRetries.isEmpty()) pumpControlPackets();
-		else startListening();
+		if (pumpControlPackets()) return;
+		startListening();
 	}
 
 	private void scheduleDeliveryRetryCheck(long delayMillis) {
@@ -2016,10 +2017,7 @@ public class MainActivity extends AppCompatActivity {
 			scheduleDeliveryRetryCheck(1000L);
 			return;
 		}
-		if (!pendingControlPackets.isEmpty() || !pendingRetries.isEmpty()) {
-			pumpControlPackets();
-			return;
-		}
+		if (pumpControlPackets()) return;
 		long now = System.currentTimeMillis();
 		List<String> expired = deliveryTracker.takeExpired(now);
 		List<RelayDeliveryTracker.Retry> due = deliveryTracker.takeDueRetries(now);
