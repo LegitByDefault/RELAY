@@ -68,6 +68,7 @@ import com.legitbydefault.relay.databinding.ActivityMainBinding;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.HashSet;
@@ -105,6 +106,13 @@ public class MainActivity extends AppCompatActivity {
 	private CwDecoder cwDecoder;
 	private CwContactBook cwContacts;
 	private RelayDeliveryTracker deliveryTracker;
+	private final RelayReceiveDedupCache receiveDedupCache = new RelayReceiveDedupCache();
+	private final ArrayDeque<byte[]> pendingControlPackets = new ArrayDeque<>();
+	private byte[] pendingTxPacket;
+	private String pendingTxDestination;
+	private String pendingTxMessageId;
+	private boolean pendingTxRequestAck;
+	private boolean pendingTxControl;
 	private volatile String lastCwDecodedText = "";
 	private String lastCwContactScanText = "";
 	private boolean cwAutoRetainContacts;
@@ -222,6 +230,8 @@ public class MainActivity extends AppCompatActivity {
 		if (repeaterTransmissionActive) {
 			repeaterDuplicateCache.forget(stagedCall, payload);
 			addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
+		} else if (pendingTxControl && pendingTxPacket != null) {
+			pendingControlPackets.addFirst(Arrays.copyOf(pendingTxPacket, pendingTxPacket.length));
 		} else {
 			if (pendingTxText != null && !pendingTxText.isEmpty()) draftText = pendingTxText;
 			addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
@@ -230,6 +240,11 @@ public class MainActivity extends AppCompatActivity {
 		modemTxBusy = false;
 		repeaterTransmissionActive = false;
 		pendingTxText = null;
+		pendingTxPacket = null;
+		pendingTxDestination = null;
+		pendingTxMessageId = null;
+		pendingTxRequestAck = false;
+		pendingTxControl = false;
 		if (activityResumed) startListening();
 	}
 
@@ -244,12 +259,27 @@ public class MainActivity extends AppCompatActivity {
 			else
 				addMessage(callSign.trim(), getString(R.string.transmitted), pendingTxText);
 		}
+		if (pendingTxRequestAck && pendingTxPacket != null) {
+			try {
+				deliveryTracker.track(pendingTxDestination, pendingTxMessageId, pendingTxPacket, System.currentTimeMillis());
+				persistDeliveryTracker();
+				addLine(callSign.trim(), getString(R.string.delivery_waiting, pendingTxDestination));
+			} catch (RuntimeException fullOrInvalid) {
+				setStatus(getString(R.string.delivery_tracking_unavailable), true);
+			}
+		}
 		modemTxBusy = false;
 		repeaterTransmissionActive = false;
 		pendingTxText = null;
+		pendingTxPacket = null;
+		pendingTxDestination = null;
+		pendingTxMessageId = null;
+		pendingTxRequestAck = false;
+		pendingTxControl = false;
 		handler.postDelayed(() -> {
 			if (!activityResumed) return;
 			if (cwManualPending || (cwAutoEnabled && nextCwIdAt > 0 && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
+			else if (!pendingControlPackets.isEmpty()) pumpControlPackets();
 			else startListening();
 		}, 1000);
 	}
@@ -428,15 +458,23 @@ public class MainActivity extends AppCompatActivity {
 							if (RelayPacketCodec.hasMagicPrefix(payload)) {
 								// Never expose malformed v1 control data as ordinary chat text.
 								RelayPacketCodec.Packet packet = RelayPacketCodec.decode(payload);
-								if (packet != null && !packet.acknowledgement
-										&& packet.destination.equals(callSign.trim().toUpperCase(Locale.US))) {
+								if (packet != null && packet.acknowledgement) {
+									if (deliveryTracker.acknowledge(sender, callSign, packet)) {
+										persistDeliveryTracker();
+										handler.post(() -> addLine(sender, getString(R.string.delivery_confirmed)));
+									}
+								} else if (packet != null && packet.destination.equals(callSign.trim().toUpperCase(Locale.US))) {
 									final String receivedText = packet.message;
-									handler.post(() -> {
-										addMessage(sender, getString(R.string.received), receivedText);
-										notifyIncomingMessage(sender, receivedText);
-									});
+									final String receivedId = packet.messageId;
+									if (packet.acknowledgementRequested)
+										handler.post(() -> enqueueAcknowledgement(sender, receivedId));
+									if (!receiveDedupCache.isDuplicateOrRemember(sender, receivedId, System.currentTimeMillis())) {
+										handler.post(() -> {
+											addMessage(sender, getString(R.string.received), receivedText);
+											notifyIncomingMessage(sender, receivedText);
+										});
+									}
 								}
-								// ACK correlation is added with the pending-delivery queue.
 							} else {
 								final String receivedText = new String(payload).trim();
 								handler.post(() -> {
@@ -1764,6 +1802,8 @@ public class MainActivity extends AppCompatActivity {
 	private void composeMessage(String temp) {
 		View view = getLayoutInflater().inflate(R.layout.compose_message, null);
 		EditText edit = view.findViewById(R.id.message);
+		EditText destination = view.findViewById(R.id.destination);
+		CheckBox requestAck = view.findViewById(R.id.request_ack);
 		activeComposerEdit = edit;
 		Button gps = view.findViewById(R.id.insert_gps);
 		gps.setOnClickListener(v -> insertGpsLocation(edit));
@@ -1772,20 +1812,35 @@ public class MainActivity extends AppCompatActivity {
 		builder.setView(view);
 		builder.setNeutralButton(R.string.draft, (dialogInterface, i) -> draftText = edit.getText().toString());
 		builder.setNegativeButton(R.string.discard, (dialogInterface, i) -> {
-			if (temp == null)
-				draftText = "";
+			if (temp == null) draftText = "";
 		});
-		builder.setPositiveButton(R.string.transmit, (dialogInterface, i) -> {
-			if (temp == null)
-				draftText = "";
-			transmitMessage(edit.getText().toString());
-		});
+		builder.setPositiveButton(R.string.transmit, null);
 		builder.setOnCancelListener(dialogInterface -> {
 			String text = edit.getText().toString();
-			if (temp == null || !temp.equals(text))
-				draftText = text;
+			if (temp == null || !temp.equals(text)) draftText = text;
 		});
 		AlertDialog dialog = builder.show();
+		requestAck.setChecked(true);
+		requestAck.setEnabled(false);
+		dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+			String text = edit.getText().toString();
+			String target = destination.getText().toString().trim().toUpperCase(Locale.US);
+			if (target.isEmpty()) {
+				transmitMessage(text);
+			} else {
+				if (!CallsignPolicy.isValid(target, callSignOpenMode)) {
+					destination.setError(getString(callSignOpenMode ? R.string.callsign_policy_invalid_open : R.string.callsign_policy_invalid_fcc));
+					return;
+				}
+				if (text.getBytes(StandardCharsets.UTF_8).length > RelayPacketCodec.MAX_MESSAGE_BYTES) {
+					edit.setError(getString(R.string.direct_message_too_long));
+					return;
+				}
+				transmitDirectMessage(target, text, requestAck.isChecked());
+			}
+			if (temp == null) draftText = "";
+			dialog.dismiss();
+		}));
 		dialog.setOnDismissListener(d -> {
 			if (activeComposerEdit == edit) {
 				activeComposerEdit = null;
@@ -1794,47 +1849,123 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 		TextView left = view.findViewById(R.id.capacity);
-		Context context = this;
+		Runnable refreshCapacity = () -> {
+			int bytes = edit.getText().toString().getBytes(StandardCharsets.UTF_8).length;
+			boolean direct = !destination.getText().toString().trim().isEmpty();
+			Button transmit = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+			requestAck.setEnabled(direct);
+			if (direct) {
+				int remaining = RelayPacketCodec.MAX_MESSAGE_BYTES - bytes;
+				left.setText(getString(R.string.direct_bytes_left, Math.max(0, remaining)));
+				left.setTextColor(bytes <= RelayPacketCodec.MAX_MESSAGE_BYTES
+						? ContextCompat.getColor(this, R.color.tint) : Color.RED);
+				transmit.setEnabled(bytes > 0 && bytes <= RelayPacketCodec.MAX_MESSAGE_BYTES);
+			} else if (bytes <= 85) {
+				int num = 85 - bytes;
+				left.setText(getResources().getQuantityString(R.plurals.strong_bytes_left, num, num));
+				left.setTextColor(ContextCompat.getColor(this, R.color.tint));
+				transmit.setEnabled(bytes > 0);
+			} else if (bytes <= 128) {
+				int num = 128 - bytes;
+				left.setText(getResources().getQuantityString(R.plurals.medium_bytes_left, num, num));
+				left.setTextColor(ContextCompat.getColor(this, R.color.tint));
+				transmit.setEnabled(true);
+			} else if (bytes <= 170) {
+				int num = 170 - bytes;
+				left.setText(getResources().getQuantityString(R.plurals.normal_bytes_left, num, num));
+				left.setTextColor(ContextCompat.getColor(this, R.color.tint));
+				transmit.setEnabled(true);
+			} else {
+				int num = bytes - 170;
+				left.setText(getResources().getQuantityString(R.plurals.over_capacity, num, num));
+				left.setTextColor(Color.RED);
+				transmit.setEnabled(false);
+			}
+		};
 		edit.addTextChangedListener(new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-
-			}
-
-			@Override
-			public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-				int bytes = charSequence.toString().getBytes().length;
-				if (bytes <= 85) {
-					int num = 85 - bytes;
-					left.setText(getResources().getQuantityString(R.plurals.strong_bytes_left, num, num));
-					left.setTextColor(ContextCompat.getColor(context, R.color.tint));
-					dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(bytes > 0);
-				} else if (bytes <= 128) {
-					int num = 128 - bytes;
-					left.setText(getResources().getQuantityString(R.plurals.medium_bytes_left, num, num));
-					left.setTextColor(ContextCompat.getColor(context, R.color.tint));
-					dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
-				} else if (bytes <= 170) {
-					int num = 170 - bytes;
-					left.setText(getResources().getQuantityString(R.plurals.normal_bytes_left, num, num));
-					left.setTextColor(ContextCompat.getColor(context, R.color.tint));
-					dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
-				} else {
-					int num = bytes - 170;
-					left.setText(getResources().getQuantityString(R.plurals.over_capacity, num, num));
-					left.setTextColor(Color.RED);
-					dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-				}
-			}
-
-			@Override
-			public void afterTextChanged(Editable editable) {
-
-			}
+			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+			@Override public void onTextChanged(CharSequence s, int start, int before, int count) { refreshCapacity.run(); }
+			@Override public void afterTextChanged(Editable editable) { }
+		});
+		destination.addTextChangedListener(new TextWatcher() {
+			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+			@Override public void onTextChanged(CharSequence s, int start, int before, int count) { refreshCapacity.run(); }
+			@Override public void afterTextChanged(Editable editable) { }
 		});
 		edit.setText(temp == null ? draftText : temp);
+		refreshCapacity.run();
 	}
 
+	private void transmitDirectMessage(String destination, String message, boolean requestAck) {
+		try {
+			String id = RelayMessageId.generate();
+			byte[] packet = RelayPacketCodec.encodeData(destination, id, requestAck, message);
+			startModemTransmission(packet, message, destination, id, requestAck, false);
+		} catch (IllegalArgumentException invalid) {
+			setStatus(getString(R.string.direct_message_invalid), true);
+		}
+	}
+
+	private void transmitMessage(String message) {
+		byte[] mesg = Arrays.copyOf(message.getBytes(StandardCharsets.UTF_8), payload.length);
+		startModemTransmission(mesg, message, null, null, false, false);
+	}
+
+	private boolean startModemTransmission(byte[] modemPayload, String message, String destination,
+			String messageId, boolean requestAck, boolean control) {
+		if (cwAudioTrack != null) {
+			if (!control && message != null && !message.isEmpty()) draftText = message;
+			setStatus(getString(R.string.cw_id_busy), true);
+			return false;
+		}
+		if (modemTxBusy || decoderBusy) {
+			if (!control && message != null && !message.isEmpty()) draftText = message;
+			setStatus(getString(R.string.radio_busy), true);
+			return false;
+		}
+		modemTxBusy = true;
+		txDrainPending = false;
+		txFramesWritten = Integer.toUnsignedLong(audioTrack.getPlaybackHeadPosition());
+		pendingTxText = control ? null : message;
+		pendingTxPacket = (control || requestAck) ? Arrays.copyOf(modemPayload, payload.length) : null;
+		pendingTxDestination = destination;
+		pendingTxMessageId = messageId;
+		pendingTxRequestAck = requestAck;
+		pendingTxControl = control;
+		stopListening();
+		configureEncoder(Arrays.copyOf(modemPayload, payload.length), callTerm(), carrierFrequency, noiseSymbols, fancyHeader);
+		for (int i = 0; i < 5; ++i) {
+			produceEncoder(outputBuffer, outputChannel);
+			int written = audioTrack.write(outputBuffer, 0, outputBuffer.length);
+			if (written != outputBuffer.length) { abortModemTransmission(audioTrack); return false; }
+			txFramesWritten += written / (outputChannel == 0 ? 1 : 2);
+		}
+		audioTrack.play();
+		setStatus(getString(R.string.transmitting));
+		return true;
+	}
+
+	private void enqueueAcknowledgement(String destination, String messageId) {
+		try {
+			byte[] ack = RelayPacketCodec.encodeAcknowledgement(destination.trim().toUpperCase(Locale.US), messageId);
+			if (pendingControlPackets.size() >= 32) {
+				setStatus(getString(R.string.delivery_queue_full), true);
+				return;
+			}
+			pendingControlPackets.addLast(ack);
+			pumpControlPackets();
+		} catch (IllegalArgumentException invalid) {
+			setStatus(getString(R.string.delivery_ack_failed), true);
+		}
+	}
+
+	private void pumpControlPackets() {
+		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null || pendingControlPackets.isEmpty())
+			return;
+		byte[] packet = pendingControlPackets.removeFirst();
+		if (!startModemTransmission(packet, null, null, null, false, true))
+			pendingControlPackets.addFirst(packet);
+	}
 	private void transmitMessage(String message) {
 		if (cwAudioTrack != null) {
 			if (!message.isEmpty()) draftText = message;
@@ -2227,7 +2358,10 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onResume() {
 		activityResumed = true;
-		if (!modemTxBusy && cwAudioTrack == null) startListening();
+		if (!modemTxBusy && cwAudioTrack == null) {
+			if (!pendingControlPackets.isEmpty()) pumpControlPackets();
+			else startListening();
+		}
 		super.onResume();
 	}
 
@@ -2252,12 +2386,19 @@ public class MainActivity extends AppCompatActivity {
 			if (repeaterTransmissionActive) {
 				repeaterDuplicateCache.forget(stagedCall, payload);
 				addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
+			} else if (pendingTxControl && pendingTxPacket != null) {
+				pendingControlPackets.addFirst(Arrays.copyOf(pendingTxPacket, pendingTxPacket.length));
 			} else {
 				if (pendingTxText != null && !pendingTxText.isEmpty())
 					draftText = pendingTxText;
 				addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
 			}
 			pendingTxText = null;
+			pendingTxPacket = null;
+			pendingTxDestination = null;
+			pendingTxMessageId = null;
+			pendingTxRequestAck = false;
+			pendingTxControl = false;
 			txDrainPending = false;
 			repeaterTransmissionActive = false;
 			modemTxBusy = false;

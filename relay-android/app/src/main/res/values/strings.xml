@@ -111,6 +111,16 @@
 	<string name="callsign_policy_invalid_fcc">That identifier does not match a supported common US Amateur or GMRS format. Enable Open mode to use a custom identifier.</string>
 	<string name="callsign_policy_invalid_open">Use 1–9 letters or digits (A–Z, 0–9). The modem cannot encode other characters.</string>
 	<string name="message_hint">Your message here</string>
+	<string name="recipient_callsign_hint">Recipient callsign (blank = broadcast)</string>
+	<string name="request_delivery_ack">Request delivery confirmation</string>
+	<string name="direct_bytes_left">%1$d bytes left for direct message (128-byte limit)</string>
+	<string name="direct_message_too_long">Direct messages are limited to 128 UTF-8 bytes.</string>
+	<string name="direct_message_invalid">Could not create direct message packet.</string>
+	<string name="delivery_waiting">Awaiting delivery confirmation from %1$s</string>
+	<string name="delivery_confirmed">Delivery confirmed</string>
+	<string name="delivery_tracking_unavailable">Message sent, but delivery tracking could not be started.</string>
+	<string name="delivery_queue_full">ACK queue is full; confirmation reply was not queued.</string>
+	<string name="delivery_ack_failed">Could not create acknowledgement packet.</string>
 	<string name="insert_gps">Insert GPS Location</string>
 	<string name="location_permission_denied">Location permission denied. Message unchanged.</string>
 	<string name="location_unavailable">Current location unavailable. Message unchanged.</string>

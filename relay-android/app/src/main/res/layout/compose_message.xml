@@ -5,6 +5,20 @@
 	android:orientation="vertical"
 	android:gravity="center">
 
+	<EditText
+		android:id="@+id/destination"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:singleLine="true"
+		android:hint="@string/recipient_callsign_hint"
+		android:inputType="textCapCharacters" />
+
+	<CheckBox
+		android:id="@+id/request_ack"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:text="@string/request_delivery_ack" />
+
 	<Button
 		android:id="@+id/insert_gps"
 		android:layout_width="wrap_content"
