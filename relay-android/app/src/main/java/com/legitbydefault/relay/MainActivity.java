@@ -2529,9 +2529,12 @@ public class MainActivity extends AppCompatActivity {
 	private boolean hasReachedPlaybackMarker(AudioTrack track) {
 		if (txMarkerReached) return true;
 		if (!txDrainPending || track == null) return false;
-		// Compare in wrapping 32-bit playback-head units. A transmission is
-		// far shorter than half the counter range, so signed subtraction is safe.
-		return track.getPlaybackHeadPosition() - (int) txFramesWritten >= 0;
+		// Compare in wrapping unsigned 32-bit playback-head units. A single
+		// transmission is far shorter than half the counter range.
+		long current = Integer.toUnsignedLong(track.getPlaybackHeadPosition());
+		long target = Integer.toUnsignedLong((int) txFramesWritten);
+		long elapsed = (current - target) & 0xFFFFFFFFL;
+		return elapsed < 0x80000000L;
 	}
 
 	@Override
