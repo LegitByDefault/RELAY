@@ -58,11 +58,17 @@ final class VoskModelInstaller {
         }
 
         File installed = installedModelDirectory(filesDirectory);
-        if (isValidModel(installed)) return installed;
-
         File archive = new File(filesDirectory, ARCHIVE_NAME);
         File staging = new File(filesDirectory, STAGING_DIRECTORY);
         File backup = new File(filesDirectory, BACKUP_DIRECTORY);
+        if (isValidModel(installed)) return installed;
+
+        // Recover a valid previous model if the process was interrupted between
+        // the backup rename and activation of a newly downloaded model.
+        if (isValidModel(backup)) {
+            deleteRecursively(installed);
+            if (backup.renameTo(installed) && isValidModel(installed)) return installed;
+        }
         deleteRecursively(staging);
         deleteRecursively(backup);
         if (archive.exists() && !archive.delete()) {
@@ -145,6 +151,7 @@ final class VoskModelInstaller {
         String destinationRoot = stagingDirectory.getCanonicalPath() + File.separator;
         long expandedBytes = 0L;
         boolean foundExpectedRoot = false;
+        int entryCount = 0;
         byte[] buffer = new byte[16 * 1024];
 
         try (ZipInputStream zip = new ZipInputStream(
@@ -152,7 +159,8 @@ final class VoskModelInstaller {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 String name = entry.getName();
-                if (name == null || name.isEmpty() || name.startsWith("/")
+                if (++entryCount > 20000 || name == null || name.length() > 1024
+                        || name.isEmpty() || name.startsWith("/")
                         || name.indexOf('\\') >= 0) {
                     throw new IOException("Model archive contains an unsafe path");
                 }
