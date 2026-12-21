@@ -1079,6 +1079,9 @@ public class MainActivity extends AppCompatActivity {
 		if (id == R.id.action_cw_decoder_clear) { cwDecoder.reset(); lastCwDecodedText = ""; lastCwContactScanText = ""; cwDecoded.setText(""); return true; }
 		if (id == R.id.action_cw_contacts_auto) {
 			cwAutoRetainContacts = !cwAutoRetainContacts;
+			// Start from the current decoder text when toggled so re-enabling does not
+			// backfill stations heard while automatic retention was disabled.
+			lastCwContactScanText = lastCwDecodedText;
 			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("cwAutoRetainContacts", cwAutoRetainContacts).apply();
 			item.setChecked(cwAutoRetainContacts);
 			setStatus(getString(cwAutoRetainContacts ? R.string.cw_contacts_auto_on : R.string.cw_contacts_auto_off), true);
