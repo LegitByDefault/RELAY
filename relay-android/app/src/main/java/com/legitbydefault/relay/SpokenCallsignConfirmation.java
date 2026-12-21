@@ -2,7 +2,6 @@ package com.legitbydefault.relay;
 
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -18,7 +17,7 @@ final class SpokenCallsignConfirmation {
     private static final class Observation {
         int matches;
         long lastSeenAt;
-        String lastTranscript;
+        final Set<Long> utteranceIds = new HashSet<>();
     }
 
     private final int requiredMatches;
@@ -37,17 +36,16 @@ final class SpokenCallsignConfirmation {
 
     /**
      * Processes one finalized utterance and returns callsigns newly confirmed
-     * by this utterance. Identical normalized transcripts cannot increment a
-     * candidate twice, protecting against duplicate ASR callbacks.
+     * by this utterance. Repeated callbacks carrying the same utterance ID
+     * cannot increment a candidate twice, while a later utterance with the
+     * same transcript can count as a separate observation.
      */
     synchronized Set<String> observeFinalTranscript(String transcript,
-            CallsignRecognizer.Mode mode, long observedAtMs) {
+            CallsignRecognizer.Mode mode, long observedAtMs, long utteranceId) {
         expire(observedAtMs);
         Set<String> newlyConfirmed = new HashSet<>();
         if (transcript == null || transcript.trim().isEmpty()) return newlyConfirmed;
 
-        String normalizedTranscript = transcript.trim().toUpperCase(Locale.US)
-                .replaceAll("\\s+", " ");
         Set<String> candidates = SpokenCallsignParser.extractCandidates(transcript, mode);
         for (String candidate : candidates) {
             if (alreadyConfirmed.contains(candidate)) continue;
@@ -56,16 +54,19 @@ final class SpokenCallsignConfirmation {
                 observation = new Observation();
                 observations.put(candidate, observation);
             }
-            if (normalizedTranscript.equals(observation.lastTranscript)) continue;
-
-            if (observation.matches == 0
-                    || observedAtMs - observation.lastSeenAt > confirmationWindowMs
-                    || observedAtMs < observation.lastSeenAt) {
+            if (observation.matches > 0
+                    && (observedAtMs - observation.lastSeenAt > confirmationWindowMs
+                    || observedAtMs < observation.lastSeenAt)) {
                 observation.matches = 0;
+                observation.utteranceIds.clear();
             }
+            // A duplicate callback for the same finalized utterance must not
+            // count twice. Identical words in a later transmission have a new
+            // utterance ID and are valid independent observations.
+            if (!observation.utteranceIds.add(utteranceId)) continue;
+
             observation.matches++;
             observation.lastSeenAt = observedAtMs;
-            observation.lastTranscript = normalizedTranscript;
 
             if (observation.matches >= requiredMatches) {
                 newlyConfirmed.add(candidate);
