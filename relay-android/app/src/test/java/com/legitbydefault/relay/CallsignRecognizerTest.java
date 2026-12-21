@@ -44,7 +44,7 @@ public class CallsignRecognizerTest {
     }
 
     @Test public void rejectsPrefixesOutsideUsAmateurAllocations() {
-        for (String value : new String[] {"ZZ1ABC", "AJ1ABC", "B1ABC", "Q7XYZ"}) {
+        for (String value : new String[] {"ZZ1ABC", "AM1ABC", "B1ABC", "Q7XYZ"}) {
             assertFalse(value, CallsignRecognizer.recognize(value, CallsignRecognizer.Mode.UNKNOWN).isRecognized());
         }
         for (String value : new String[] {"AA1ABC", "AL7RCS", "KL4RCS", "KH6ABC", "W7XYZ"}) {
