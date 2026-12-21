@@ -92,8 +92,11 @@ public class RelayDeliveryTrackerTest {
         RelayDeliveryTracker original = new RelayDeliveryTracker();
         original.track(PEER, ID, packet(), 0L);
         String good = original.serialize();
-        String bad = PEER + "," + ID + ",9,30000," + good.substring(good.lastIndexOf(',') + 1);
-        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(bad + "\\nnot,a,valid,record");
+        String hex = good.substring(good.lastIndexOf(',') + 1);
+        String badAttempts = PEER + "," + ID + ",9,30000," + hex;
+        String badPacket = PEER + "," + ID + ",1,30000,!" + hex.substring(1);
+        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(
+                badAttempts + "\n" + badPacket + "\nnot,a,valid,record");
         assertEquals(0, restored.size());
     }
 
