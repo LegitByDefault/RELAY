@@ -307,8 +307,16 @@ public class MainActivity extends AppCompatActivity {
 		pendingTxRetryId = null;
 		handler.postDelayed(() -> {
 			if (!activityResumed) return;
-			if (cwManualPending || (cwAutoEnabled && nextCwIdAt > 0 && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
-			else resumeListeningOrControl();
+			// Addressed ACKs and already-due retries take precedence over a
+			// scheduled CW ID; neither should be held behind an ID transmission.
+			if (!pendingControlPackets.isEmpty() || !pendingRetries.isEmpty()) {
+				resumeListeningOrControl();
+			} else if (cwManualPending || (cwAutoEnabled && nextCwIdAt > 0
+					&& System.currentTimeMillis() >= nextCwIdAt)) {
+				startCwIdNow();
+			} else {
+				resumeListeningOrControl();
+			}
 			scheduleDeliveryRetryCheck(1000L);
 		}, 1000);
 	}
@@ -2274,7 +2282,12 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void startCwIdNow() {
-		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) { cwManualPending = true; return; }
+		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null
+				|| !pendingControlPackets.isEmpty() || !pendingRetries.isEmpty()) {
+			// Leave manual requests pending and automatic IDs due while control
+			// traffic owns the transmitter.
+			return;
+		}
 		cwActiveManual = cwManualPending;
 		cwManualPending = false;
 		String id = cwCallSign == null ? "" : cwCallSign.trim().toUpperCase(Locale.US);
