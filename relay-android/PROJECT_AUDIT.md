@@ -33,7 +33,7 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - Latest fully successful source commit before the current ACK-queue work: `03d6e32b2d00fde58bd1ed6aea63e5f754e974f1`.
 - GitHub Actions run `50773588626` succeeded on 2026-12-21. All workflow steps passed, including the full JVM regression suite, debug APK assembly, and artifact upload.
 - Artifact: `RELAY-debug-apk`, 6,461,385 bytes, artifact ID `17426480490`. The APK is a debug build, not release-signed.
-- Current source head `1a0d022a4965d95d133d3085a65ea7e9ff46de2a` adds a durable ACK control queue and is awaiting its own CI result. Do not treat that head as build-verified until its run completes.
+- Current source head `4d657414d6d3ca32fd46f42feab403903fd5a17c` includes the durable ACK queue, CW countdown lifecycle handling, and the Android vibration permission. Its GitHub Actions run `50775924845` has passed the full unit-test step; APK assembly and artifact upload are still in progress. Do not treat this head as fully build-verified until the run completes.
 - Modem TX completion now uses an AudioTrack playback-position marker at the end of all successfully queued frames. The marker callback is marshalled to the main-thread handler before lifecycle and message-log changes. Incomplete writes take the interruption path rather than being logged as successful. Abort cleanup stops and flushes the AudioTrack so queued audio from an interrupted/prebuffer-failed transmission is discarded.
 - The marker target is expressed in AudioTrack's wrapping frame-position units. Android documents that the playback head resets on stop/flush and that marker position zero disables the marker; both facts are relevant to future changes to this logic.
 - If `setNotificationMarkerPosition()` rejects the marker, RELAY clears the drain-pending guard before entering the abort path. This avoids the abort guard suppressing its own cleanup and leaving `modemTxBusy` stuck true.
@@ -66,7 +66,9 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - Launcher foreground PNGs in the mipmap resource folders show the supplied red-and-white mark on black. The obsolete green upstream vector asset has been removed from the active source tree.
 - Manual CW ID requests are distinguished from automatic CW IDs: backgrounding re-queues an interrupted manual request, while an interrupted automatic ID remains due according to its persisted schedule.
 - Any active modem transmission is stopped when RELAY leaves the foreground. Interrupted ordinary outgoing text is restored to the composer draft; interrupted Parrot traffic is removed from the duplicate cache so it can be retried. The log records the interruption rather than implying the transmission completed.
-- The latest pending change adds a bounded, validated, peer-qualified ACK queue persisted in SharedPreferences. ACKs remain in the durable queue until the AudioTrack playback marker confirms full transmission; interrupted or process-restarted sends can be retried without silently dropping the control frame. This change is not yet CI-verified.
+- The current change adds a bounded, validated, peer-qualified ACK queue persisted in SharedPreferences. ACKs remain in the durable queue until the AudioTrack playback marker confirms full transmission; interrupted or process-restarted sends can be retried without silently dropping the control frame. The new queue regression tests have passed CI unit testing; full APK build is pending.
+- CW countdown callbacks are removed while the Activity is paused and restarted on resume, avoiding an unnecessary one-second background UI timer.
+- The manifest declares `android.permission.VIBRATE` for the configurable incoming-notification vibration mode.
 - Pending GPS updates are canceled when the composer closes or the app backgrounds, preventing an old location callback from populating a later composer.
 
 ## Engineering constraints
