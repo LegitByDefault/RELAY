@@ -45,6 +45,9 @@ public class SpeechAudioQueueTest {
         queue.clear();
         assertEquals(0, queue.size());
         assertTrue(queue.consumeDiscontinuity());
+        // take() is intentionally blocking while the queue remains open.
+        // Close it before asserting the drained-queue sentinel.
+        queue.close();
         assertNull(queue.take());
     }
 
