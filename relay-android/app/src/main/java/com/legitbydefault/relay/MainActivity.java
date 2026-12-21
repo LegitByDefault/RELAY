@@ -910,7 +910,10 @@ public class MainActivity extends AppCompatActivity {
 			if (inputChanged) markSpeechAudioDiscontinuity();
 			if (removed && outputChanged && outputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT
 					&& (modemTxBusy || cwAudioTrack != null) && !activeAudioTrackMatchesSelectedOutput(changedDevices)) {
-				if (modemTxBusy && audioTrack != null) abortModemTransmissionOnMainThread(audioTrack);
+				if (modemTxBusy && audioTrack != null) {
+					if (txMarkerReached || hasReachedPlaybackMarker(audioTrack)) finishModemTransmission();
+					else abortModemTransmissionOnMainThread(audioTrack);
+				}
 				cwAborted = cwAudioTrack != null;
 				abortCwForAudioOutputLoss();
 			}
