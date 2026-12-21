@@ -25,7 +25,7 @@
 	<string name="cw_id_busy">CW ID is transmitting. Try again when it finishes.</string>
 	<string name="cw_id_transmitting">Transmitting CW identification</string>
 	<string name="cw_id_sent">CW identification sent</string>
-	<string name="cw_id_invalid_callsign">CW ID requires a 1–10 character callsign using A–Z, 0–9, or /.</string>
+	<string name="cw_id_invalid_callsign">CW ID requires a 1–9 character identifier using A–Z, 0–9, or /.</string>
 	<string name="cw_id_invalid_settings">Invalid CW ID settings. Check speed, tone, and interval.</string>
 	<string name="cw_id_audio_error">CW audio output failed.</string>
 	<string name="incoming_sound">Sound</string>
