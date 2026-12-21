@@ -148,6 +148,7 @@ public class MainActivity extends AppCompatActivity {
 	private Handler handler;
 	private Runnable statusTimer;
 	private Runnable repeaterStart;
+	private Runnable repeaterHandoff;
 	private String prevStatus;
 	private String pendingTxText;
 	private byte[] payload;
@@ -504,11 +505,24 @@ public class MainActivity extends AppCompatActivity {
 							// This callback owns the recordListener monitor. Stop input here,
 							// retain decoderBusy as the TX reservation, then hand off to UI.
 							stopListening();
-							handler.post(() -> {
+		// The decoder callback may have completed and queued its main-thread
+		// handoff immediately before stopListening() acquired the callback lock.
+		// Cancel that handoff as well as the later delayed-repeat stage.
+		if (repeaterHandoff != null) {
+			handler.removeCallbacks(repeaterHandoff);
+			repeaterHandoff = null;
+			decoderBusy = false;
+		}
+							repeaterHandoff = () -> {
+								repeaterHandoff = null;
 								decoderBusy = false;
+								// A queued decoder handoff must not revive Parrot TX after
+								// the Activity has left the foreground.
+								if (!activityResumed || isFinishing() || isDestroyed()) return;
 								repeatMessage();
 								if (!modemTxBusy) resumeListeningOrControl();
-							});
+							};
+							handler.post(repeaterHandoff);
 						} else {
 							final String sender = new String(stagedCall).trim();
 							if (RelayPacketCodec.hasMagicPrefix(payload)) {
@@ -2667,6 +2681,10 @@ public class MainActivity extends AppCompatActivity {
 			if (repeaterStart != null) handler.removeCallbacks(repeaterStart);
 		}
 		repeaterStart = null;
+		if (repeaterHandoff != null) {
+			handler.removeCallbacks(repeaterHandoff);
+			repeaterHandoff = null;
+		}
 		if (cwAudioTrack != null) {
 			try { if (cwAudioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) cwAudioTrack.stop(); } catch (Exception ignored) { }
 			cwAudioTrack.release();
