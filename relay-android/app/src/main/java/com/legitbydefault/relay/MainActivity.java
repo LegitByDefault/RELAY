@@ -140,6 +140,7 @@ public class MainActivity extends AppCompatActivity {
 	private int[] stagedMode;
 	private byte[] stagedCall;
 	private String callSign;
+	private String cwCallSign;
 	private String draftText;
 	private ActivityResultLauncher<String> exportDocumentLauncher;
 	private String pendingExportText;
@@ -607,6 +608,7 @@ public class MainActivity extends AppCompatActivity {
 		state.putInt("repeaterDelay", repeaterDelay);
 		state.putInt("repeaterDebounce", repeaterDebounce);
 		state.putString("callSign", callSign);
+		state.putString("cwCallSign", cwCallSign);
 		state.putString("draftText", draftText);
 		state.putString("pendingExportText", pendingExportText);
 		state.putBoolean("fancyHeader", fancyHeader);
@@ -714,6 +716,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 		SharedPreferences cwPrefs = getPreferences(Context.MODE_PRIVATE);
+		cwCallSign = cwPrefs.getString("cwCallSign", state == null ? callSign : state.getString("cwCallSign", callSign));
 		cwSpeed = cwPrefs.getInt("cwSpeed", 20);
 		cwTone = cwPrefs.getInt("cwTone", 700);
 		cwIntervalMinutes = cwPrefs.getInt("cwIntervalMinutes", 10);
@@ -1912,7 +1915,7 @@ public class MainActivity extends AppCompatActivity {
 		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) { cwManualPending = true; return; }
 		cwActiveManual = cwManualPending;
 		cwManualPending = false;
-		String id = callSign == null ? "" : callSign.trim().toUpperCase(Locale.US);
+		String id = cwCallSign == null ? "" : cwCallSign.trim().toUpperCase(Locale.US);
 		if (id.isEmpty() || id.length() > 9 || !id.matches("[A-Z0-9/]+")) {
 			cwActiveManual = false;
 			setStatus(getString(R.string.cw_id_invalid_callsign), true);
@@ -1989,21 +1992,24 @@ public class MainActivity extends AppCompatActivity {
 		panel.setOrientation(LinearLayout.VERTICAL);
 		int pad = (int)(16 * getResources().getDisplayMetrics().density);
 		panel.setPadding(pad, pad, pad, 0);
+		EditText stationId = new EditText(this); stationId.setSingleLine(true); stationId.setHint(R.string.call_sign); stationId.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS); stationId.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(9)}); stationId.setText(cwCallSign == null ? "" : cwCallSign);
 		EditText speed = new EditText(this); speed.setSingleLine(true); speed.setInputType(InputType.TYPE_CLASS_NUMBER); speed.setHint(R.string.cw_id_speed); speed.setText(String.valueOf(cwSpeed));
 		EditText tone = new EditText(this); tone.setSingleLine(true); tone.setInputType(InputType.TYPE_CLASS_NUMBER); tone.setHint(R.string.cw_id_tone); tone.setText(String.valueOf(cwTone));
 		EditText interval = new EditText(this); interval.setSingleLine(true); interval.setInputType(InputType.TYPE_CLASS_NUMBER); interval.setHint(R.string.cw_id_interval); interval.setText(String.valueOf(cwIntervalMinutes));
 		CheckBox automatic = new CheckBox(this); automatic.setText(R.string.cw_id_automatic); automatic.setChecked(cwAutoEnabled);
-		panel.addView(speed); panel.addView(tone); panel.addView(interval); panel.addView(automatic);
+		panel.addView(stationId); panel.addView(speed); panel.addView(tone); panel.addView(interval); panel.addView(automatic);
 		new AlertDialog.Builder(this, R.style.Theme_AlertDialog).setTitle(R.string.cw_id_settings).setView(panel)
 			.setNegativeButton(R.string.cancel, null)
 			.setPositiveButton(R.string.save, (dialog, which) -> {
 				int newSpeed, newTone, newInterval;
+				String newStationId = stationId.getText().toString().trim().toUpperCase(Locale.US);
+				if (newStationId.isEmpty() || newStationId.length() > 9 || !newStationId.matches("[A-Z0-9/]+")) { setStatus(getString(R.string.cw_id_invalid_callsign), true); return; }
 				try { newSpeed = Integer.parseInt(speed.getText().toString()); newTone = Integer.parseInt(tone.getText().toString()); newInterval = Integer.parseInt(interval.getText().toString()); }
 				catch (NumberFormatException e) { setStatus(getString(R.string.cw_id_invalid_settings), true); return; }
 				if (newSpeed < 5 || newSpeed > 40 || newTone < 300 || newTone > 1200 || newInterval < 1 || newInterval > 60) { setStatus(getString(R.string.cw_id_invalid_settings), true); return; }
-				cwSpeed = newSpeed; cwTone = newTone; cwIntervalMinutes = newInterval; cwAutoEnabled = automatic.isChecked();
+				cwCallSign = newStationId; cwSpeed = newSpeed; cwTone = newTone; cwIntervalMinutes = newInterval; cwAutoEnabled = automatic.isChecked();
 				nextCwIdAt = cwAutoEnabled ? System.currentTimeMillis() + cwIntervalMinutes * 60000L : 0L;
-				getPreferences(Context.MODE_PRIVATE).edit().putInt("cwSpeed", cwSpeed).putInt("cwTone", cwTone).putInt("cwIntervalMinutes", cwIntervalMinutes).putBoolean("cwAutoEnabled", cwAutoEnabled).putLong("nextCwIdAt", nextCwIdAt).apply();
+				getPreferences(Context.MODE_PRIVATE).edit().putString("cwCallSign", cwCallSign).putInt("cwSpeed", cwSpeed).putInt("cwTone", cwTone).putInt("cwIntervalMinutes", cwIntervalMinutes).putBoolean("cwAutoEnabled", cwAutoEnabled).putLong("nextCwIdAt", nextCwIdAt).apply();
 			}).show();
 	}
 
