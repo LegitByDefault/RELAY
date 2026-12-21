@@ -40,10 +40,11 @@ The 20-character Base32 field has a 100-bit namespace. `RelayMessageId` generate
 7. ACK correlation requires the modem sender to match the intended peer, the ACK destination to match the local station, and the message ID to match a pending record.
 8. Duplicate data frames are acknowledged again but displayed/notified only once per sender and message ID within the bounded receive cache.
 9. A repeater validates RELAY v1 frames and forwards the original payload unchanged. It does not generate end-station ACKs.
+10. Receiver ACK control frames are held in a bounded 32-entry FIFO. The queue is persisted in SharedPreferences, validates the complete ACK envelope on restore, and deduplicates by destination plus message ID. An ACK remains at the queue head until the AudioTrack playback marker confirms the complete transmission; interrupted sends therefore remain eligible for retry.
 
 ## Pending delivery, retry, and expiry
 
-- Pending records are stored in SharedPreferences and restored when RELAY starts.
+- Pending sender-side delivery records and receiver-side ACK control frames are stored in SharedPreferences and restored when RELAY starts. Restored ACKs observe a fresh two-second turnaround delay before transmission.
 - The tracker is bounded to 128 pending messages and rejects duplicate message IDs rather than replacing existing records.
 - The original immutable packet is retransmitted after 30, 60, and 120 seconds: four total transmissions including the initial send.
 - A retry interrupted by app pause or audio failure does not consume an attempt; its next attempt is rescheduled promptly.
