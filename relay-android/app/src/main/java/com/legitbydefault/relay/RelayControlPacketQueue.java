@@ -39,6 +39,11 @@ final class RelayControlPacketQueue {
         return true;
     }
 
+    synchronized byte[] peekFirst() {
+        byte[] packet = packets.peekFirst();
+        return packet == null ? null : Arrays.copyOf(packet, packet.length);
+    }
+
     synchronized byte[] pollFirst() {
         byte[] packet = packets.pollFirst();
         if (packet != null) {
