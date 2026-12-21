@@ -108,7 +108,7 @@ public class MainActivity extends AppCompatActivity {
 	private CwContactBook cwContacts;
 	private RelayDeliveryTracker deliveryTracker;
 	private RelayReceiveDedupCache receiveDedupCache = new RelayReceiveDedupCache();
-	private final ArrayDeque<byte[]> pendingControlPackets = new ArrayDeque<>();
+	private RelayControlPacketQueue pendingControlPackets = new RelayControlPacketQueue();
 	private long controlPacketsReadyAt;
 	private final ArrayDeque<RelayDeliveryTracker.Retry> pendingRetries = new ArrayDeque<>();
 	private Runnable deliveryRetryTimer;
@@ -239,7 +239,8 @@ public class MainActivity extends AppCompatActivity {
 			deliveryTracker.retryTransmissionFailed(pendingTxRetryId, System.currentTimeMillis());
 			persistDeliveryTracker();
 		} else if (pendingTxControl && pendingTxPacket != null) {
-			pendingControlPackets.addFirst(Arrays.copyOf(pendingTxPacket, pendingTxPacket.length));
+			pendingControlPackets.offerFirst(pendingTxPacket);
+			persistControlPacketQueue();
 		} else {
 			if (pendingTxText != null && !pendingTxText.isEmpty()) draftText = pendingTxText;
 			addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
@@ -713,6 +714,12 @@ public class MainActivity extends AppCompatActivity {
 				.putString("pendingDeliveries", deliveryTracker.serialize()).apply();
 	}
 
+	private void persistControlPacketQueue() {
+		if (pendingControlPackets != null)
+			getPreferences(Context.MODE_PRIVATE).edit()
+				.putString("pendingControlPackets", pendingControlPackets.serialize()).apply();
+	}
+
 	private void storeSettings() {
 		SharedPreferences pref = getPreferences(Context.MODE_PRIVATE);
 		SharedPreferences.Editor edit = pref.edit();
@@ -732,6 +739,7 @@ public class MainActivity extends AppCompatActivity {
 		edit.putBoolean("fancyHeader", fancyHeader);
 		edit.putBoolean("repeaterMode", repeaterMode);
 		if (deliveryTracker != null) edit.putString("pendingDeliveries", deliveryTracker.serialize());
+		if (pendingControlPackets != null) edit.putString("pendingControlPackets", pendingControlPackets.serialize());
 		if (receiveDedupCache != null) edit.putString("receivedPacketIds", receiveDedupCache.serialize());
 		for (int i = 0; i < messages.getCount(); ++i)
 			edit.putString("m" + i, messages.getItem(i));
@@ -817,6 +825,8 @@ public class MainActivity extends AppCompatActivity {
 		});
 		SharedPreferences cwPrefs = getPreferences(Context.MODE_PRIVATE);
 		deliveryTracker = RelayDeliveryTracker.restore(cwPrefs.getString("pendingDeliveries", ""));
+		pendingControlPackets = RelayControlPacketQueue.restore(cwPrefs.getString("pendingControlPackets", ""));
+		controlPacketsReadyAt = pendingControlPackets.isEmpty() ? 0L : System.currentTimeMillis() + ACK_TURNAROUND_DELAY_MS;
 		receiveDedupCache = RelayReceiveDedupCache.restore(cwPrefs.getString("receivedPacketIds", ""), System.currentTimeMillis());
 		cwCallSign = cwPrefs.getString("cwCallSign", state == null ? callSign : state.getString("cwCallSign", callSign));
 		cwSpeed = cwPrefs.getInt("cwSpeed", 20);
@@ -2018,13 +2028,14 @@ public class MainActivity extends AppCompatActivity {
 	private void enqueueAcknowledgement(String destination, String messageId) {
 		try {
 			byte[] ack = RelayPacketCodec.encodeAcknowledgement(destination.trim().toUpperCase(Locale.US), messageId);
-			if (pendingControlPackets.size() >= 32) {
+			boolean wasEmpty = pendingControlPackets.isEmpty();
+			if (!pendingControlPackets.offerLast(ack)) {
 				setStatus(getString(R.string.delivery_queue_full), true);
 				return;
 			}
-			if (pendingControlPackets.isEmpty())
+			if (wasEmpty)
 				controlPacketsReadyAt = System.currentTimeMillis() + ACK_TURNAROUND_DELAY_MS;
-			pendingControlPackets.addLast(ack);
+			persistControlPacketQueue();
 			// The queue's readiness deadline is also enforced by pumpControlPackets(),
 			// so another completion/retry callback cannot bypass the turnaround delay.
 			handler.postDelayed(() -> pumpControlPackets(), ACK_TURNAROUND_DELAY_MS);
@@ -2041,11 +2052,13 @@ public class MainActivity extends AppCompatActivity {
 				handler.postDelayed(() -> pumpControlPackets(), wait);
 				return true;
 			}
-			byte[] packet = pendingControlPackets.removeFirst();
+			byte[] packet = pendingControlPackets.pollFirst();
 			if (pendingControlPackets.isEmpty()) controlPacketsReadyAt = 0L;
+			persistControlPacketQueue();
 			boolean started = startModemTransmission(packet, null, null, null, false, true, null);
 			if (!started && !modemTxBusy) {
-				pendingControlPackets.addFirst(packet);
+				pendingControlPackets.offerFirst(packet);
+				persistControlPacketQueue();
 				scheduleDeliveryRetryCheck(1000L);
 			}
 			return true;
@@ -2502,7 +2515,8 @@ public class MainActivity extends AppCompatActivity {
 				repeaterDuplicateCache.forget(stagedCall, payload);
 				addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
 			} else if (pendingTxControl && pendingTxPacket != null) {
-				pendingControlPackets.addFirst(Arrays.copyOf(pendingTxPacket, pendingTxPacket.length));
+				pendingControlPackets.offerFirst(pendingTxPacket);
+				persistControlPacketQueue();
 			} else {
 				if (pendingTxText != null && !pendingTxText.isEmpty())
 					draftText = pendingTxText;
@@ -2535,6 +2549,9 @@ public class MainActivity extends AppCompatActivity {
 			RelayDeliveryTracker.Retry retry = pendingRetries.removeFirst();
 			deliveryTracker.retryTransmissionFailed(retry.messageId, System.currentTimeMillis());
 		}
+		if (!pendingControlPackets.isEmpty())
+			controlPacketsReadyAt = System.currentTimeMillis() + ACK_TURNAROUND_DELAY_MS;
+		persistControlPacketQueue();
 		persistDeliveryTracker();
 		// A CW ID is a transmission too: stop it when leaving the foreground.
 		// Preserve a manual request for the next resume. An automatic ID remains
