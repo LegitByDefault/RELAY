@@ -82,18 +82,18 @@ final class SpokenRecognitionWorker implements Runnable {
     public void run() {
         try {
             while (!Thread.currentThread().isInterrupted()) {
-                byte[] pcm = queue.take();
-                if (pcm == null) break;
+                SpeechAudioQueue.AudioBlock block = queue.takeBlock();
+                if (block == null) break;
 
-                // Never allow the recognizer to stitch words across audio
-                // dropped by the bounded queue. Pending confirmations are
-                // discarded too, but already-confirmed callsigns stay known.
-                if (queue.consumeDiscontinuity()) {
+                // The gap marker is captured atomically with this block, so
+                // a later producer-side overflow cannot reset state too early.
+                // Never stitch words across dropped audio.
+                if (block.discontinuity) {
                     engine.reset();
                     confirmation.resetPendingObservations();
                 }
 
-                if (engine.acceptWaveform(pcm)) {
+                if (engine.acceptWaveform(block.pcm)) {
                     String transcript = engine.getFinalTranscript();
                     if (transcript == null || transcript.trim().isEmpty()) continue;
                     if (nextUtteranceId == Long.MAX_VALUE) {
