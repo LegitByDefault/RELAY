@@ -1,4 +1,4 @@
-# RELAY project audit — 2026-12-20
+# RELAY project audit — 2026-12-21
 
 ## Scope
 This repository is for RELAY only. Preserve the RELAY app identity, native audio modem, user settings, message history, and supplied app icon.
@@ -30,9 +30,10 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 9. Android output uses AudioTrack.Builder. App ID and RELAY JNI names remain unchanged.
 
 ## Build verification
-- Latest source commit: `4d1575f9a97beba376095e69ad8658bf773d260e`.
-- GitHub Actions run `50623727133` (run #105) succeeded on 2026-12-20. All workflow steps passed: setup, checkout, Java/Android SDK setup, dependency/build component installation, CW decoder regression tests, debug APK build, and artifact upload.
-- Artifact: `RELAY-debug-apk`, 6,287,935 bytes, SHA-256 `992116025213a89cb3c31a0d5e2d62a5468c0cc869d15c588c897552fb440398`. Artifact ID `17365550345`; expires 2027-01-03. The APK is a debug build, not release-signed.
+- Latest fully successful source commit before the current ACK-queue work: `03d6e32b2d00fde58bd1ed6aea63e5f754e974f1`.
+- GitHub Actions run `50773588626` succeeded on 2026-12-21. All workflow steps passed, including the full JVM regression suite, debug APK assembly, and artifact upload.
+- Artifact: `RELAY-debug-apk`, 6,461,385 bytes, artifact ID `17426480490`. The APK is a debug build, not release-signed.
+- Current source head `1a0d022a4965d95d133d3085a65ea7e9ff46de2a` adds a durable ACK control queue and is awaiting its own CI result. Do not treat that head as build-verified until its run completes.
 - Modem TX completion now uses an AudioTrack playback-position marker at the end of all successfully queued frames. The marker callback is marshalled to the main-thread handler before lifecycle and message-log changes. Incomplete writes take the interruption path rather than being logged as successful. Abort cleanup stops and flushes the AudioTrack so queued audio from an interrupted/prebuffer-failed transmission is discarded.
 - The marker target is expressed in AudioTrack's wrapping frame-position units. Android documents that the playback head resets on stop/flush and that marker position zero disables the marker; both facts are relevant to future changes to this logic.
 - If `setNotificationMarkerPosition()` rejects the marker, RELAY clears the drain-pending guard before entering the abort path. This avoids the abort guard suppressing its own cleanup and leaving `modemTxBusy` stuck true.
@@ -41,23 +42,23 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 ## Parrot Mode status and constraints
 - Implemented: configurable delay, duplicate debounce, blocked-callsign filtering, bounded duplicate cache, retry after a canceled delayed repeat, and foreground lifecycle cancellation.
 - The current app stops modem transmissions when backgrounded and records an interruption entry. A partially transmitted Parrot packet is removed from the duplicate cache so it can be retried.
-- Not implemented: bounded multi-message queue and expiry policy.
-- Current retransmit path stages one decoded message, stops listening, prepares its audio, and schedules playback after the configured delay. Do not describe this as a queue.
+- The retransmit path is deliberately single-message and half-duplex: it stages one decoded frame, stops listening, prepares its audio, and schedules playback after the configured delay. It is not a multi-message receive queue; the receiver is stopped during transmit, so a queue cannot accumulate RF messages during that interval.
+- No verified network hop-count field exists in the legacy 170-byte text format. Do not claim hop-limit support. No per-message expiry is implemented; duplicate debounce is a local time window only.
 - Completed modem TX now waits for the playback head to reach a marker placed after the final queued frame before logging success and resuming receive. The marker callback is marshalled to the main handler. This path has passed CI compilation and unit tests, but still needs audio-loopback and radio testing on hardware.
 - The modem uses a legacy fixed-size 170-byte text payload and has no verified hop-count metadata. A local repeat counter cannot enforce a network-wide hop limit. Do not claim hop-limit support without a compatible protocol design and loop testing.
 - Any queue/expiry change must preserve receive/transmit arbitration and be tested for loops, duplicate handling, and recovery to listening.
 
 ## Remaining implementation order
-1. Complete Parrot Mode review: safe receive/transmit scheduling, expiry semantics, and queue behavior only if compatible with the existing modem flow. No fake hop limit.
-2. Delivery confirmation only if a compatible acknowledgement can be designed and verified without pretending ordinary text is a modem-level receipt.
-3. VOX-triggered recording and voice-to-text with audio-session arbitration; must not interrupt modem receive/transmit or corrupt decoding.
-4. Configurable code-phrase reactions, each independently controlled.
-5. Radio-focused screen with Receive/Transmit controls, configurable notifications, and auto-dimming.
+1. Finish CI and source review for the durable ACK control queue. The RELAY v1 direct-message envelope, addressed receive filtering, automatic ACK replies, pending-delivery persistence, bounded retry/expiry tracker, and peer/message-ID correlation are implemented. CI coverage exists; two-radio over-the-air interoperability remains unverified.
+2. Finish Parrot Mode code review and regression coverage. Keep its single-message half-duplex behavior explicit; do not add a queue that cannot actually receive while transmitting. A compatible hop counter requires a protocol change and loop testing.
+3. VOX-triggered recording and voice-to-text require a concrete interaction design and audio-session arbitration. Do not interrupt modem receive/transmit or corrupt decoding.
+4. Configurable code-phrase reactions require the exact phrase/action behavior and independent controls to be defined before implementation.
+5. Radio-focused screen with Receive/Transmit controls, configurable notifications, and auto-dimming requires the intended control flow and screen behavior to be defined before implementation.
 
 ## Explicitly deferred
-- Message envelope/protocol redesign (still blocks reliable delivery acknowledgements). See [PROTOCOL_ACK_DESIGN.md](PROTOCOL_ACK_DESIGN.md) for the source-level investigation and requirements; this is documentation, not an implemented feature.
 - Audio diagnostics.
-- Envelope/enhanced message metadata and per-message ACK IDs.
+- Any further envelope redesign beyond the implemented RELAY v1 direct-message/ACK frame. The current protocol is not cryptographically authenticated and still needs two-radio interoperability testing.
+- Multi-hop hop-count metadata and network-wide loop prevention.
 
 ## Additional verified RELAY behavior
 - Full message-log export and individual callsign-conversation export use Android's Create Document picker to save UTF-8 `.txt` files.
@@ -65,6 +66,7 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - Launcher foreground PNGs in the mipmap resource folders show the supplied red-and-white mark on black. The obsolete green upstream vector asset has been removed from the active source tree.
 - Manual CW ID requests are distinguished from automatic CW IDs: backgrounding re-queues an interrupted manual request, while an interrupted automatic ID remains due according to its persisted schedule.
 - Any active modem transmission is stopped when RELAY leaves the foreground. Interrupted ordinary outgoing text is restored to the composer draft; interrupted Parrot traffic is removed from the duplicate cache so it can be retried. The log records the interruption rather than implying the transmission completed.
+- The latest pending change adds a bounded, validated, peer-qualified ACK queue persisted in SharedPreferences. ACKs remain in the durable queue until the AudioTrack playback marker confirms full transmission; interrupted or process-restarted sends can be retried without silently dropping the control frame. This change is not yet CI-verified.
 - Pending GPS updates are canceled when the composer closes or the app backgrounds, preventing an old location callback from populating a later composer.
 
 ## Engineering constraints
