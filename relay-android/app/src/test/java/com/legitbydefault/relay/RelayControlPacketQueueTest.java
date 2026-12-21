@@ -37,11 +37,12 @@ public class RelayControlPacketQueueTest {
         assertEquals(ID1, RelayPacketCodec.decode(queue.pollFirst()).messageId);
     }
 
-    @Test public void retryCanBeRestoredAtFrontWithoutDuplicate() {
+    @Test public void interruptedPacketCanBeRestoredAtFrontWithoutDuplicate() {
         RelayControlPacketQueue queue = new RelayControlPacketQueue();
         assertTrue(queue.offerLast(ack(ID1)));
-        assertTrue(queue.offerLast(ack(ID2)));
         assertTrue(queue.offerFirst(ack(ID2)));
+        assertTrue(queue.offerFirst(ack(ID2)));
+        assertEquals(2, queue.size());
         assertEquals(ID2, RelayPacketCodec.decode(queue.pollFirst()).messageId);
         assertEquals(ID1, RelayPacketCodec.decode(queue.pollFirst()).messageId);
     }
