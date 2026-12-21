@@ -2036,7 +2036,7 @@ public class MainActivity extends AppCompatActivity {
 		modemTxBusy = true;
 		txDrainPending = false;
 		txMarkerReached = false;
-		txFramesWritten = Integer.toUnsignedLong(audioTrack.getPlaybackHeadPosition());
+		txFramesWritten = (audioTrack.getPlaybackHeadPosition() & 0xFFFFFFFFL);
 		pendingTxText = control ? null : message;
 		pendingTxPacket = (control || requestAck || retryMessageId != null) ? Arrays.copyOf(modemPayload, payload.length) : null;
 		pendingTxDestination = destination;
@@ -2212,7 +2212,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		modemTxBusy = true;
 		txDrainPending = false;
-		txFramesWritten = Integer.toUnsignedLong(audioTrack.getPlaybackHeadPosition());
+		txFramesWritten = (audioTrack.getPlaybackHeadPosition() & 0xFFFFFFFFL);
 		repeaterTransmissionActive = true;
 		stopListening();
 		configureEncoder(payload, stagedCall, carrierFrequency, noiseSymbols, fancyHeader);
@@ -2531,8 +2531,8 @@ public class MainActivity extends AppCompatActivity {
 		if (!txDrainPending || track == null) return false;
 		// Compare in wrapping unsigned 32-bit playback-head units. A single
 		// transmission is far shorter than half the counter range.
-		long current = Integer.toUnsignedLong(track.getPlaybackHeadPosition());
-		long target = Integer.toUnsignedLong((int) txFramesWritten);
+		long current = (track.getPlaybackHeadPosition() & 0xFFFFFFFFL);
+		long target = (((int) txFramesWritten) & 0xFFFFFFFFL);
 		long elapsed = (current - target) & 0xFFFFFFFFL;
 		return elapsed < 0x80000000L;
 	}
