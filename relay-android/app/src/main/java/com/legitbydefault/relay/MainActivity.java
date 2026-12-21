@@ -188,6 +188,16 @@ public class MainActivity extends AppCompatActivity {
 				if (device != null && usbPttController != null && usbPttController.getConnectedDevice() != null
 						&& device.getDeviceId() == usbPttController.getConnectedDevice().getDeviceId()) {
 					usbPttController.close(pttMode, pttActiveHigh);
+					if (modemTxBusy && audioTrack != null) abortModemTransmissionOnMainThread(audioTrack);
+					if (cwAudioTrack != null) {
+						cwManualPending = cwManualPending || cwActiveManual;
+						cwActiveManual = false;
+						try { cwAudioTrack.setPlaybackPositionUpdateListener(null); } catch (Exception ignored) { }
+						try { if (cwAudioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) cwAudioTrack.stop(); } catch (Exception ignored) { }
+						try { cwAudioTrack.release(); } catch (Exception ignored) { }
+						cwAudioTrack = null;
+						if (activityResumed) resumeListeningOrControl();
+					}
 					setStatus(getString(R.string.ptt_usb_disconnected), true);
 				}
 			} else if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)) {
@@ -844,7 +854,6 @@ public class MainActivity extends AppCompatActivity {
 		inputAudioRoute = route;
 		getPreferences(Context.MODE_PRIVATE).edit().putInt("inputAudioRoute", route).apply();
 		updateAudioRouteMenus();
-		updatePttMenus();
 		synchronized (recordListener) {
 			if (audioRecord != null) {
 				SpokenCallsignRuntime runtime = spokenRuntime;
@@ -1608,6 +1617,7 @@ public class MainActivity extends AppCompatActivity {
 		updateRecordChannelMenu();
 		updateAudioSourceMenu();
 		updateAudioRouteMenus();
+		updatePttMenus();
 		updateNoiseSymbolsMenu();
 		updateRepeaterDelayMenu();
 		updateRepeaterDebounceMenu();
@@ -2546,7 +2556,14 @@ public class MainActivity extends AppCompatActivity {
 			abortModemTransmissionOnMainThread(audioTrack);
 			return false;
 		}
-		audioTrack.play();
+		try {
+			audioTrack.play();
+		} catch (RuntimeException playbackFailure) {
+			releaseExternalPtt();
+			abortModemTransmissionOnMainThread(audioTrack);
+			setStatus(getString(R.string.ptt_audio_start_failed), true);
+			return false;
+		}
 		setStatus(getString(R.string.transmitting));
 		return true;
 	}
