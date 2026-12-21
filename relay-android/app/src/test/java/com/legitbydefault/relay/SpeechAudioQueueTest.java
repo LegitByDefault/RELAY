@@ -54,10 +54,42 @@ public class SpeechAudioQueueTest {
     @Test
     public void closeRejectsNewAudioAndWakesWaitingConsumer() throws Exception {
         SpeechAudioQueue queue = new SpeechAudioQueue(1);
+        final byte[][] result = new byte[1][];
+        final Throwable[] failure = new Throwable[1];
+        final java.util.concurrent.CountDownLatch enteredTake =
+                new java.util.concurrent.CountDownLatch(1);
+        Thread consumer = new Thread(() -> {
+            enteredTake.countDown();
+            try {
+                result[0] = queue.take();
+            } catch (Throwable error) {
+                failure[0] = error;
+            }
+        }, "speech-queue-close-test");
+        consumer.setDaemon(true);
+
+        consumer.start();
+        assertTrue("consumer did not start", enteredTake.await(1,
+                java.util.concurrent.TimeUnit.SECONDS));
+
+        long deadline = System.nanoTime()
+                + java.util.concurrent.TimeUnit.SECONDS.toNanos(1);
+        while (consumer.getState() != Thread.State.WAITING
+                && System.nanoTime() < deadline) {
+            Thread.yield();
+        }
+        boolean wasWaiting = consumer.getState() == Thread.State.WAITING;
+        // Always close before asserting, so a failed state check cannot leave
+        // a non-daemon test thread blocked in take() and hang the test JVM.
         queue.close();
+        consumer.join(1000);
+
+        assertTrue("consumer should be blocked inside take() before close", wasWaiting);
+        assertFalse("close() must wake the blocked consumer", consumer.isAlive());
+        assertNull(failure[0]);
+        assertNull(result[0]);
         assertTrue(queue.isClosed());
         assertFalse(queue.offer(new byte[] {1}));
-        assertNull(queue.take());
     }
 
     @Test
