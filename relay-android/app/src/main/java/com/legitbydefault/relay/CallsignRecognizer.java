@@ -5,7 +5,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Conservative format classifier for callsigns decoded from CW.
+ * Conservative format classifier for callsigns decoded from CW or speech.
  *
  * This class only recognizes shapes. It does not assert that a callsign is
  * assigned, active, or legally valid; those facts require a current registry.
