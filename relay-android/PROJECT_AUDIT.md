@@ -35,11 +35,13 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 14. Callsign lookup entry points to external lookup resources. Lookup availability and registry status are not asserted offline.
 
 ## Build verification
-- Latest CI-verified app source commit: `bb6e888a780c234bf0d9b948e0f927d3d43360b5`.
-- GitHub Actions run `50777636208` succeeded on 2026-12-21. The full JVM regression suite, Android debug APK build, and artifact upload all passed.
-- Artifact: `RELAY-debug-apk`, 6,461,878 bytes, artifact ID `17426942953`, expires 2027-01-04. It is a debug build, not release-signed.
-- Run: https://github.com/LegitByDefault/RELAY/actions/runs/50777636208
+- Latest CI-verified app source commit: `f2fddd7a5a7acc3c148234e02448ecf5833ebfab`.
+- GitHub Actions run `50875060635` succeeded on 2026-12-21. The full JVM regression suite, Android debug APK build, and artifact upload all passed.
+- Artifact: `RELAY-debug-apk`, 6,462,229 bytes, artifact ID `17470795632`, expires 2027-01-04. It is a debug build, not release-signed.
+- Run: https://github.com/LegitByDefault/RELAY/actions/runs/50875060635
 - The passing source includes durable ACK queueing, ACK/retry priority over scheduled CW IDs, queued manual-ID status, playback-marker lifecycle-race handling, CW countdown pause/resume, and the Android vibration permission.
+- Delivery retries are claimed separately from completed attempts. An attempt and its next response deadline are committed only after the full retry audio frame reaches the playback marker. Interrupted retries are rescheduled without consuming an attempt; a process-restarted in-flight retry is made due after a short recovery delay. Restore supports both the earlier five-field preference snapshot and the current six-field snapshot, and rejects malformed retry-state flags. Regression coverage includes retry timing, expiry, interrupted sends, process restart, and legacy preference migration.
+- CW ID playback now uses `AudioTrack.Builder` as well as the modem output path. Gradle DSL deprecation warnings for the module's CMake version and namespace assignments were removed; the explicit BuildConfig feature setting replaces the deprecated project-wide switch.
 - Modem TX completion uses an AudioTrack playback-position marker at the end of all successfully queued frames. The marker callback is marshalled to the main-thread handler before lifecycle and message-log changes. Incomplete writes take the interruption path rather than being logged as successful. Abort cleanup stops and flushes AudioTrack so queued audio from an interrupted/prebuffer-failed transmission is discarded.
 - The marker target uses wrapping unsigned 32-bit playback-frame arithmetic with minSdk-compatible Java. `AudioFrameMarkerTest` covers exact/after/before comparisons and counter wraparound. On Activity pause, RELAY checks both the callback flag and playback-head position so completed audio is not mislabeled interrupted while its callback is still queued.
 - If `setNotificationMarkerPosition()` rejects the marker, RELAY clears the drain-pending guard before entering the abort path. This prevents the abort guard from suppressing cleanup and leaving `modemTxBusy` stuck true.
