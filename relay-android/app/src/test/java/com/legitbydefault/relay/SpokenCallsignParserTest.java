@@ -19,6 +19,12 @@ public class SpokenCallsignParserTest {
         assertTrue(found.contains("SYKE452"));
     }
 
+    @Test public void combinesFourLetterPrefixWithSpokenDigits() {
+        Set<String> found = SpokenCallsignParser.extractCandidates(
+                "SYKE four five two", CallsignRecognizer.Mode.GMRS);
+        assertTrue(found.contains("SYKE452"));
+    }
+
     @Test public void acceptsSpelledCharactersAndDigitWords() {
         Set<String> found = SpokenCallsignParser.extractCandidates(
                 "S Y K E 4 5 2",
