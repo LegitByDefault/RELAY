@@ -94,6 +94,11 @@ final class SpeechAudioQueue {
         return result;
     }
 
+    /** Marks a discontinuity even when no queued block is currently pending. */
+    synchronized void markDiscontinuity() {
+        if (!closed) discontinuity = true;
+    }
+
     synchronized long getDroppedBlocks() {
         return droppedBlocks;
     }
