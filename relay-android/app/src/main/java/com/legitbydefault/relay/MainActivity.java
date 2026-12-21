@@ -602,6 +602,13 @@ public class MainActivity extends AppCompatActivity {
 
 	private void startListening() {
 		if (audioRecord != null) {
+			// Recreate only if the decoder was discarded during pause recovery;
+			// createDecoder() is a no-op when the configured decoder is healthy.
+			if (!createDecoder(recordRate)) {
+				setStatus(getString(R.string.heap_error));
+				return;
+			}
+			ultrasonicDecoder(ultrasonicEnabled);
 			audioRecord.startRecording();
 			if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
 				audioRecord.read(recordBuffer, 0, recordBuffer.length);
