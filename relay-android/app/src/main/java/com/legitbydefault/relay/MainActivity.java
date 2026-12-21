@@ -568,13 +568,13 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void stopListening() {
- synchronized (recordListener) {
-
-		if (audioRecord != null)
-			audioRecord.stop();
-	
- }
-}
+		synchronized (recordListener) {
+			if (audioRecord != null
+					&& audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+				audioRecord.stop();
+			}
+		}
+	}
 
 	private void initAudioRecord(boolean restart) {
  synchronized (recordListener) {
@@ -2149,7 +2149,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void repeatMessage() {
-		if (!repeaterMode) return;
+		if (!activityResumed || !repeaterMode) return;
 		if (modemTxBusy || decoderBusy) {
 			setAudioCallbackStatus(getString(R.string.radio_busy));
 			return;
@@ -2478,6 +2478,10 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onPause() {
 		activityResumed = false;
+		// Drain any in-flight AudioRecord callback before inspecting TX state.
+		// Otherwise a callback can start a Parrot repeat after the interruption
+		// checks below have already run.
+		stopListening();
 		if (deliveryRetryTimer != null) handler.removeCallbacks(deliveryRetryTimer);
 		// Location is only needed while the composer is active; don't retain an
 		// outstanding request when the app is backgrounded.
@@ -2548,7 +2552,6 @@ public class MainActivity extends AppCompatActivity {
 			try { cwAudioTrack.release(); } catch (IllegalStateException ignored) { }
 			cwAudioTrack = null;
 		}
-		stopListening();
 		storeSettings();
 		super.onPause();
 	}
