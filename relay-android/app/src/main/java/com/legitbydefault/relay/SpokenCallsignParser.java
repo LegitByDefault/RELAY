@@ -11,9 +11,10 @@ import java.util.regex.Pattern;
 /**
  * Extracts callsign-shaped candidates from speech-recognition transcripts.
  *
- * This is deliberately a candidate extractor, not an identity verifier. A
- * caller must corroborate candidates and perform a registry lookup before
- * treating a spoken identifier as confirmed.
+ * This is deliberately a candidate extractor, not an identity verifier. The
+ * runtime corroborates candidates across independent utterances. This checks
+ * callsign format only; FCC assignment and license status require a separate
+ * registry lookup and are not established by speech recognition.
  */
 final class SpokenCallsignParser {
     private static final Pattern TOKENS = Pattern.compile("[A-Z0-9]+(?:-[A-Z0-9]+)?");
