@@ -20,4 +20,12 @@ public class PttControlPolicyTest {
         assertTrue(PttControlPolicy.requiresUsbSerial(PttControlPolicy.USB_DTR));
         assertFalse(PttControlPolicy.requiresUsbSerial(99));
     }
+
+    @Test public void selectedUsbPttBlocksTransmitUntilDeviceIsConnected() {
+        assertTrue(PttControlPolicy.canTransmit(PttControlPolicy.OFF, false));
+        assertFalse(PttControlPolicy.canTransmit(PttControlPolicy.USB_RTS, false));
+        assertFalse(PttControlPolicy.canTransmit(PttControlPolicy.USB_DTR, false));
+        assertTrue(PttControlPolicy.canTransmit(PttControlPolicy.USB_RTS, true));
+        assertTrue(PttControlPolicy.canTransmit(PttControlPolicy.USB_DTR, true));
+    }
 }
