@@ -49,6 +49,23 @@ public class RelayDeliveryTrackerTest {
         assertFalse(tracker.isPending(ID));
     }
 
+    @Test public void duplicateMessageIdCannotReplaceAnExistingPendingPacket() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        byte[] first = packet();
+        tracker.track(PEER, ID, first, 0L);
+        byte[] replacement = RelayPacketCodec.encodeData(PEER, ID, true, "REPLACEMENT");
+        assertIllegal(() -> tracker.track(PEER, ID, replacement, 1L));
+        RelayDeliveryTracker.Retry retry = tracker.takeDueRetries(30_000L).get(0);
+        assertEquals("TEST", RelayPacketCodec.decode(retry.payload).message);
+    }
+
+    @Test public void rejectsTruncatedModemPayload() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        byte[] truncated = java.util.Arrays.copyOf(packet(), 100);
+        assertIllegal(() -> tracker.track(PEER, ID, truncated, 0L));
+        assertEquals(0, tracker.size());
+    }
+
     @Test public void retryPayloadIsDefensivelyCopied() {
         RelayDeliveryTracker tracker = new RelayDeliveryTracker();
         byte[] original = packet();

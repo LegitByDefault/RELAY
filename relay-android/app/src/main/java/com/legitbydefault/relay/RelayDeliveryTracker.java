@@ -16,6 +16,7 @@ import java.util.Map;
 final class RelayDeliveryTracker {
     static final int MAX_ATTEMPTS = 4; // initial transmission plus three retries
     static final long INITIAL_TIMEOUT_MS = 30_000L;
+    static final int MAX_PENDING = 128;
 
     static final class Retry {
         final String destination;
@@ -53,12 +54,17 @@ final class RelayDeliveryTracker {
             throw new IllegalArgumentException("Invalid destination");
         if (messageId == null || !messageId.matches("[A-Z2-7]{20}"))
             throw new IllegalArgumentException("Invalid message ID");
-        if (payload == null || !RelayPacketCodec.hasMagicPrefix(payload))
-            throw new IllegalArgumentException("A RELAY v1 packet is required");
+        if (payload == null || payload.length != RelayPacketCodec.MODEM_PAYLOAD_BYTES
+                || !RelayPacketCodec.hasMagicPrefix(payload))
+            throw new IllegalArgumentException("A fixed 170-byte RELAY v1 packet is required");
         RelayPacketCodec.Packet packet = RelayPacketCodec.decode(payload);
         if (packet == null || packet.acknowledgement || !packet.acknowledgementRequested
                 || !destination.equals(packet.destination) || !messageId.equals(packet.messageId))
             throw new IllegalArgumentException("Packet does not match an ACK-requesting direct message");
+        if (pending.containsKey(messageId))
+            throw new IllegalArgumentException("Message ID is already pending");
+        if (pending.size() >= MAX_PENDING)
+            throw new IllegalStateException("Too many pending deliveries");
         pending.put(messageId, new Pending(destination, messageId, payload, nowMillis));
     }
 
