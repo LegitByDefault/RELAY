@@ -638,6 +638,13 @@ public class MainActivity extends AppCompatActivity {
 			if (!rateChanged && !channelChanged && !sourceChanged)
 				return;
 			stopListening();
+			// An input-rate/channel/source change interrupts any partial modem
+			// frame. Discard that decoder state before the new input is opened.
+			// A completed Parrot frame already has a queued handoff and is kept.
+			if (decoderBusy && repeaterHandoff == null) {
+				destroyDecoder();
+				decoderBusy = false;
+			}
 			audioRecord.release();
 			audioRecord = null;
 		}
