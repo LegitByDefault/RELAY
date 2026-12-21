@@ -26,6 +26,14 @@ final class RepeaterDuplicateCache {
 
     synchronized boolean shouldForward(byte[] callsign, byte[] payload,
             long nowSeconds, long debounceSeconds) {
+        // The modem contract is a fixed 10-byte callsign and 170-byte
+        // payload. Short arrays are accepted for callers that omit zero
+        // padding; oversized or null arrays must never be silently truncated
+        // into a different packet identity.
+        if (callsign == null || payload == null
+                || callsign.length > CALLSIGN_BYTES || payload.length > PAYLOAD_BYTES) {
+            return false;
+        }
         if (debounceSeconds <= 0) {
             entries.clear();
             return true;
@@ -58,6 +66,8 @@ final class RepeaterDuplicateCache {
 
     /** Remove a packet that was accepted but never transmitted. */
     synchronized void forget(byte[] callsign, byte[] payload) {
+        if (callsign == null || payload == null
+                || callsign.length > CALLSIGN_BYTES || payload.length > PAYLOAD_BYTES) return;
         byte[] normalizedCallsign = Arrays.copyOf(callsign, CALLSIGN_BYTES);
         byte[] normalizedPayload = Arrays.copyOf(payload, PAYLOAD_BYTES);
         Iterator<Entry> iterator = entries.iterator();

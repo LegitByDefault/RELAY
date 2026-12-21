@@ -52,6 +52,18 @@ public class RepeaterDuplicateCacheTest {
         assertTrue(cache.shouldForward(call("K6GWE"), payload("TEST"), 101, 30));
     }
 
+    @Test public void rejectsNullAndOversizedProtocolFieldsWithoutCachingThem() {
+        RepeaterDuplicateCache cache = new RepeaterDuplicateCache();
+        assertFalse(cache.shouldForward(null, payload("TEST"), 100, 30));
+        assertFalse(cache.shouldForward(call("K6GWE"), null, 100, 30));
+        assertFalse(cache.shouldForward(new byte[11], payload("TEST"), 100, 30));
+        assertFalse(cache.shouldForward(call("K6GWE"), new byte[171], 100, 30));
+        assertEquals(0, cache.sizeForTesting());
+        cache.forget(null, payload("TEST"));
+        cache.forget(call("K6GWE"), new byte[171]);
+        assertEquals(0, cache.sizeForTesting());
+    }
+
     @Test public void cacheRemainsBoundedUnderUniqueTraffic() {
         RepeaterDuplicateCache cache = new RepeaterDuplicateCache();
         for (int i = 0; i < 200; i++) {
