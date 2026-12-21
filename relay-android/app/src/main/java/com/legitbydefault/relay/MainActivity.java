@@ -834,7 +834,7 @@ public class MainActivity extends AppCompatActivity {
 			if (item != null) {
 				String[] mesg = item.split("\n", 2);
 				if (mesg.length == 2)
-					composeMessage(mesg[1]);
+					composeMessage(mesg[1], replyDestinationFromLog(item));
 			}
 		});
 		binding.messages.setOnItemLongClickListener((adapterView, view, i, l) -> {
@@ -842,7 +842,9 @@ public class MainActivity extends AppCompatActivity {
 			if (item != null) {
 				String[] mesg = item.split("\n", 2);
 				if (mesg.length == 2)
-					transmitMessage(mesg[1]);
+					String target = replyDestinationFromLog(item);
+				if (target == null) transmitMessage(mesg[1]);
+				else transmitDirectMessage(target, mesg[1], true);
 			}
 			return true;
 		});
@@ -1621,7 +1623,21 @@ public class MainActivity extends AppCompatActivity {
 
 	private String callFromLog(String entry) {
 		String[] parts = entry.split(" - ", 3);
-		return parts.length >= 3 ? parts[1].trim() : "";
+		if (parts.length < 3) return "";
+		String info = parts[2].split("\\n", 2)[0].trim();
+		String directPrefix = getString(R.string.transmitted_to, "");
+		String waitingPrefix = getString(R.string.delivery_waiting, "");
+		if (info.startsWith(directPrefix))
+			return info.substring(directPrefix.length()).replaceFirst(":$", "").trim();
+		if (info.startsWith(waitingPrefix))
+			return info.substring(waitingPrefix.length()).trim();
+		return parts[1].trim();
+	}
+
+	private String replyDestinationFromLog(String entry) {
+		String peer = callFromLog(entry);
+		if (peer.isEmpty() || callSign == null || peer.equalsIgnoreCase(callSign.trim())) return null;
+		return peer;
 	}
 
 	private void showConversations() {
@@ -1661,8 +1677,10 @@ public class MainActivity extends AppCompatActivity {
 			.setAdapter(adapter, (dialog, which) -> {
 				String entry = chronological.get(which);
 				String[] parts = entry.split("\\n", 2);
-				if (parts.length == 2 && (parts[0].contains(getString(R.string.received)) || parts[0].contains(getString(R.string.transmitted))))
-					composeMessage(parts[1]);
+				String directPrefix = getString(R.string.transmitted_to, "");
+				if (parts.length == 2 && (parts[0].contains(getString(R.string.received))
+						|| parts[0].contains(getString(R.string.transmitted)) || parts[0].contains(directPrefix)))
+					composeMessage(parts[1], replyDestinationFromLog(entry));
 			})
 			.setPositiveButton(R.string.export_messages, (dialog, which) -> exportConversation(call, chronological))
 			.setNegativeButton(R.string.close, null).show();
@@ -1819,6 +1837,10 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void composeMessage(String temp) {
+		composeMessage(temp, null);
+	}
+
+	private void composeMessage(String temp, String initialDestination) {
 		View view = getLayoutInflater().inflate(R.layout.compose_message, null);
 		EditText edit = view.findViewById(R.id.message);
 		EditText destination = view.findViewById(R.id.destination);
@@ -1910,6 +1932,9 @@ public class MainActivity extends AppCompatActivity {
 			@Override public void onTextChanged(CharSequence s, int start, int before, int count) { refreshCapacity.run(); }
 			@Override public void afterTextChanged(Editable editable) { }
 		});
+		String replyTo = initialDestination;
+		if (replyTo != null && callSign != null && replyTo.equalsIgnoreCase(callSign.trim())) replyTo = null;
+		destination.setText(replyTo == null ? "" : replyTo);
 		edit.setText(temp == null ? draftText : temp);
 		refreshCapacity.run();
 	}
