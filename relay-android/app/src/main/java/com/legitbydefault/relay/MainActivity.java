@@ -865,11 +865,17 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
-	private boolean activeAudioTrackMatchesSelectedOutput() {
+	private boolean activeAudioTrackMatchesSelectedOutput(AudioDeviceInfo[] removedDevices) {
 		if (outputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT) return true;
 		AudioTrack active = cwAudioTrack != null ? cwAudioTrack : audioTrack;
 		if (active == null || active.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) return false;
-		return isAudioDeviceForOutputRoute(active.getRoutedDevice());
+		AudioDeviceInfo routed = active.getRoutedDevice();
+		if (!isAudioDeviceForOutputRoute(routed)) return false;
+		if (removedDevices != null) {
+			for (AudioDeviceInfo removed : removedDevices)
+				if (removed != null && removed.getId() == routed.getId()) return false;
+		}
+		return true;
 	}
 
 	private void abortCwForAudioOutputLoss() {
@@ -899,15 +905,18 @@ public class MainActivity extends AppCompatActivity {
 				if (device.isSink()) outputChanged = true;
 			}
 		}
+		boolean cwAborted = false;
 		synchronized (recordListener) {
 			if (inputChanged) markSpeechAudioDiscontinuity();
 			if (removed && outputChanged && outputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT
-					&& (modemTxBusy || cwAudioTrack != null) && !activeAudioTrackMatchesSelectedOutput()) {
+					&& (modemTxBusy || cwAudioTrack != null) && !activeAudioTrackMatchesSelectedOutput(changedDevices)) {
 				if (modemTxBusy && audioTrack != null) abortModemTransmissionOnMainThread(audioTrack);
+				cwAborted = cwAudioTrack != null;
 				abortCwForAudioOutputLoss();
 			}
 			applyAudioDeviceRoutes(true);
 		}
+		if (cwAborted && activityResumed) resumeListeningOrControl();
 		if (outputChanged) scheduleQueuedTransmissionsAfterRouteChange();
 	}
 
@@ -1581,7 +1590,7 @@ public class MainActivity extends AppCompatActivity {
 			if (usbPttVendorId >= 0 && usbPttProductId >= 0) reconnectSavedUsbPttDevice();
 			else showUsbPttDevicePicker();
 		}
-		scheduleQueuedTransmissionsAfterPttChange();
+		scheduleQueuedTransmissionsAfterRouteChange();
 	}
 
 	private void setPttPolarity(boolean activeHigh) {
