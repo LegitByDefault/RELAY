@@ -72,3 +72,16 @@ A normal text reply cannot identify the exact message, destination, or retry att
 ## Current safety boundary
 
 The codec and message-ID generator are tested Java foundations. Native mode support compiles and the Android debug workflow passes, but the codec is not wired into transmission or reception. No automatic ACKs are sent, and no UI claims delivery confirmation. Existing RELAY traffic remains unchanged until packet routing, receive filtering, and interoperability tests are complete.
+
+
+## Delivery-state foundation
+
+`RelayDeliveryTracker` now provides a tested in-memory state machine for explicitly ACK-requesting direct packets:
+
+- accepts only well-formed v1 data packets whose destination and ID match the tracked record;
+- matches ACKs only when the ACK destination is the local station and the modem sender is the intended peer;
+- retries the original immutable packet after 30, 60, and 120 second backoff intervals (four total transmissions);
+- expires an unacknowledged record after the final response window without reporting it delivered;
+- ignores duplicate, wrong-peer, and wrong-local-destination ACKs.
+
+This is a Java foundation only. It is not yet connected to the UI, modem transmit queue, persistent storage, or incoming ACK receive path. The app must not show delivery confirmation until those integrations are complete.
