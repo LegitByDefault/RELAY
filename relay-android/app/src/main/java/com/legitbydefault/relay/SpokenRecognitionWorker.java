@@ -18,6 +18,8 @@ final class SpokenRecognitionWorker implements Runnable {
         boolean acceptWaveform(byte[] pcm16) throws Exception;
         /** Return the final transcript corresponding to the last accepted block. */
         String getFinalTranscript() throws Exception;
+        /** Flush and return any final transcript remaining when input ends. */
+        String finish() throws Exception;
         /** Discard partial decoder state after an audio gap. */
         void reset() throws Exception;
         void close() throws Exception;
@@ -69,13 +71,24 @@ final class SpokenRecognitionWorker implements Runnable {
         return thread;
     }
 
-    /** Closing the queue wakes a worker blocked while waiting for audio. */
+    /** Stops capture input and drains already-queued audio before engine shutdown. */
     void stop() {
-        queue.close();
+        queue.finish();
     }
 
     boolean awaitStopped(long timeout, TimeUnit unit) throws InterruptedException {
         return stopped.await(timeout, unit);
+    }
+
+    private void publishFinalTranscript(String transcript) {
+        if (transcript == null || transcript.trim().isEmpty()) return;
+        if (nextUtteranceId == Long.MAX_VALUE) {
+            throw new IllegalStateException("Speech utterance ID space exhausted");
+        }
+        Set<String> confirmed = confirmation.observeFinalTranscript(
+                transcript, mode, clock.elapsedRealtimeMs(), nextUtteranceId++);
+        listener.onFinalTranscript(transcript,
+                Collections.unmodifiableSet(new HashSet<>(confirmed)));
     }
 
     @Override
@@ -94,16 +107,11 @@ final class SpokenRecognitionWorker implements Runnable {
                 }
 
                 if (engine.acceptWaveform(block.pcm)) {
-                    String transcript = engine.getFinalTranscript();
-                    if (transcript == null || transcript.trim().isEmpty()) continue;
-                    if (nextUtteranceId == Long.MAX_VALUE) {
-                        throw new IllegalStateException("Speech utterance ID space exhausted");
-                    }
-                    Set<String> confirmed = confirmation.observeFinalTranscript(
-                            transcript, mode, clock.elapsedRealtimeMs(), nextUtteranceId++);
-                    listener.onFinalTranscript(transcript,
-                            Collections.unmodifiableSet(new HashSet<>(confirmed)));
+                    publishFinalTranscript(engine.getFinalTranscript());
                 }
+            }
+            if (!Thread.currentThread().isInterrupted()) {
+                publishFinalTranscript(engine.finish());
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
