@@ -107,7 +107,7 @@ public class RelayDeliveryTrackerTest {
 
         RelayDeliveryTracker restored = RelayDeliveryTracker.restore(original.serialize(), 31_000L);
         assertEquals(1, restored.size());
-        assertEquals(1, restored.takeDueRetries(31_999L).size() == 0 ? 0 : 1);
+        assertTrue(restored.takeDueRetries(31_999L).isEmpty());
         RelayDeliveryTracker.Retry retry = restored.takeDueRetries(32_000L).get(0);
         assertEquals(2, retry.attempt);
         restored.retryTransmissionCompleted(ID, 32_000L);
