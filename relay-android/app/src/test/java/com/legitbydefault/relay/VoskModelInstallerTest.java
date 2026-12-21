@@ -39,7 +39,7 @@ public class VoskModelInstallerTest {
                     new File(temporaryFolder.getRoot(), "stage"));
             fail("Unsafe archive path must be rejected");
         } catch (IOException expected) {
-            assertTrue(expected.getMessage().contains("unsafe")
+            assertTrue(expected.getMessage().contains("traversal")
                     || expected.getMessage().contains("escape"));
         }
     }
