@@ -40,7 +40,7 @@ public class CwContactBookTest {
     }
 
     @Test public void discardsMalformedStoredRows() {
-        CwContactBook book = new CwContactBook("K6GWE|1000\\nBAD|oops\\n|2000\\nRGUE582|3000");
+        CwContactBook book = new CwContactBook("K6GWE|1000\nBAD|oops\n|2000\nRGUE582|3000");
         assertEquals(2, book.size());
         assertEquals(3000, book.getLastHeard("RGUE582"));
     }
