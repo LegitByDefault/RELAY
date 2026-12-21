@@ -8,6 +8,7 @@ public class AudioRoutePolicyTest {
     private static final int WIRED_HEADPHONES = 2;
     private static final int USB_DEVICE = 3;
     private static final int USB_HEADSET = 4;
+    private static final int USB_ACCESSORY = 6;
     private static final int BUILTIN = 5;
 
     @Test public void systemDefaultDoesNotForceADevice() {
