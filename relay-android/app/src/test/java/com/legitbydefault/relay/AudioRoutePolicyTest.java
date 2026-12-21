@@ -1,0 +1,45 @@
+package com.legitbydefault.relay;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class AudioRoutePolicyTest {
+    private static final int WIRED_HEADSET = 1;
+    private static final int WIRED_HEADPHONES = 2;
+    private static final int USB_DEVICE = 3;
+    private static final int USB_HEADSET = 4;
+    private static final int BUILTIN = 5;
+
+    @Test public void systemDefaultDoesNotForceADevice() {
+        assertEquals(-1, AudioRoutePolicy.findDeviceIndex(
+                new int[]{WIRED_HEADSET, USB_DEVICE}, AudioRoutePolicy.SYSTEM_DEFAULT,
+                WIRED_HEADSET, WIRED_HEADPHONES, USB_DEVICE, USB_HEADSET, BUILTIN));
+    }
+
+    @Test public void selectsWiredHeadsetOrHeadphones() {
+        assertEquals(1, AudioRoutePolicy.findDeviceIndex(
+                new int[]{BUILTIN, WIRED_HEADSET}, AudioRoutePolicy.WIRED_HEADSET,
+                WIRED_HEADSET, WIRED_HEADPHONES, USB_DEVICE, USB_HEADSET, BUILTIN));
+        assertEquals(0, AudioRoutePolicy.findDeviceIndex(
+                new int[]{WIRED_HEADPHONES}, AudioRoutePolicy.WIRED_HEADSET,
+                WIRED_HEADSET, WIRED_HEADPHONES, USB_DEVICE, USB_HEADSET, BUILTIN));
+    }
+
+    @Test public void selectsUsbAndBuiltInDevices() {
+        assertEquals(1, AudioRoutePolicy.findDeviceIndex(
+                new int[]{BUILTIN, USB_HEADSET}, AudioRoutePolicy.USB_AUDIO,
+                WIRED_HEADSET, WIRED_HEADPHONES, USB_DEVICE, USB_HEADSET, BUILTIN));
+        assertEquals(0, AudioRoutePolicy.findDeviceIndex(
+                new int[]{BUILTIN, USB_DEVICE}, AudioRoutePolicy.PHONE_BUILT_IN,
+                WIRED_HEADSET, WIRED_HEADPHONES, USB_DEVICE, USB_HEADSET, BUILTIN));
+    }
+
+    @Test public void missingOrUnknownRouteFallsBackToSystemRouting() {
+        assertEquals(-1, AudioRoutePolicy.findDeviceIndex(
+                new int[]{BUILTIN}, AudioRoutePolicy.WIRED_HEADSET,
+                WIRED_HEADSET, WIRED_HEADPHONES, USB_DEVICE, USB_HEADSET, BUILTIN));
+        assertEquals(-1, AudioRoutePolicy.findDeviceIndex(
+                new int[]{WIRED_HEADSET}, 99,
+                WIRED_HEADSET, WIRED_HEADPHONES, USB_DEVICE, USB_HEADSET, BUILTIN));
+    }
+}
