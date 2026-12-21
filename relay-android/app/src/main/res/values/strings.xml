@@ -237,4 +237,22 @@ Spoken callsign recognition is optional. When enabled, RELAY processes the same 
 	<string name="audio_route_unavailable">Selected audio device is not connected; Android system routing is being used.</string>
 	<string name="audio_route_changed">Audio device routing updated.</string>
 	<string name="audio_route_busy">Change output device after the current transmission finishes.</string>
+	<string name="ptt_control">Radio Push-To-Talk Control</string>
+	<string name="ptt_off">No app-controlled PTT (manual or interface VOX)</string>
+	<string name="ptt_usb_rts">USB Serial RTS</string>
+	<string name="ptt_usb_dtr">USB Serial DTR</string>
+	<string name="ptt_select_usb">Select USB Serial Device</string>
+	<string name="ptt_invert">Invert PTT line polarity (active low)</string>
+	<string name="ptt_usb_select_title">Select USB PTT Interface</string>
+	<string name="ptt_usb_no_devices">No supported USB serial devices found. Connect a compatible interface using a USB OTG/data adapter.</string>
+	<string name="ptt_usb_permission_request">Waiting for Android USB device permission.</string>
+	<string name="ptt_usb_permission_denied">USB device permission was denied.</string>
+	<string name="ptt_usb_connected">USB serial PTT interface connected.</string>
+	<string name="ptt_usb_disconnected">USB PTT interface disconnected. Transmission is blocked until it reconnects.</string>
+	<string name="ptt_usb_not_connected">USB PTT interface is not connected. Select or reconnect the interface before transmitting.</string>
+	<string name="ptt_usb_multiple_matches">More than one matching USB serial device is connected. Select the intended interface.</string>
+	<string name="ptt_usb_connect_failed">Could not connect USB PTT interface: %1$s</string>
+	<string name="ptt_usb_line_error">Could not control the USB PTT line. Transmission was stopped.</string>
+	<string name="ptt_change_after_transmit">Change PTT settings after the current transmission finishes.</string>
+	<string name="ptt_disabled">App-controlled PTT disabled. Manual PTT or interface VOX may be used.</string>
 </resources>
