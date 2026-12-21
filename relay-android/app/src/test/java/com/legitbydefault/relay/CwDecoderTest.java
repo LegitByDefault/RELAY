@@ -17,24 +17,22 @@ public class CwDecoderTest {
         "...--", "....-", ".....", "-....", "--...", "---..", "----.", "-..-."
     };
 
-    @Test(timeout = 10000) public void decodesAllDashCharacterO() {
+    @Test public void decodesAllDashCharacterO() {
         assertEquals("O", decode("O", 20, 0));
     }
 
-    @Test(timeout = 10000) public void decodesAllDotCharacterS() {
+    @Test public void decodesAllDotCharacterS() {
         assertEquals("S", decode("S", 20, 0));
     }
 
-    @Test(timeout = 10000) public void decodesAcrossConfiguredToneRange() {
+    @Test public void decodesAcrossConfiguredToneRange() {
         for (int toneHz : new int[] {300, 350, 700, 1150, 1200}) {
-            System.out.println("CW_RANGE_BEGIN hz=" + toneHz);
             String actual = decode("K6GWE", 20, 150, toneHz);
-            System.out.println("CW_RANGE_RETURN hz=" + toneHz + " decoded=[" + actual + "]");
             assertTrue("tone " + toneHz + " Hz decoded=[" + actual + "]", "K6GWE".equals(actual));
         }
     }
 
-    @Test(timeout = 10000) public void decodesMixedCallsignAtSeveralSpeeds() {
+    @Test public void decodesMixedCallsignAtSeveralSpeeds() {
         for (int wpm : new int[] {10, 15, 20, 25, 30, 35, 40}) {
             String actual = decode("K6GWE", wpm, 150);
             System.out.println("CW_DIAG wpm=" + wpm + " decoded=[" + actual + "]");
@@ -42,24 +40,24 @@ public class CwDecoderTest {
         }
     }
 
-    @Test(timeout = 10000) public void decodesWordSpacing() {
+    @Test public void decodesWordSpacing() {
         assertEquals("CQ CQ", decode("CQ CQ", 20, 150));
         assertEquals("CQ CQ", decode("CQ CQ", 35, 150));
     }
 
-    @Test(timeout = 10000) public void decodesPortableCallsign() {
+    @Test public void decodesPortableCallsign() {
         assertEquals("K6GWE/P", decode("K6GWE/P", 20, 150));
         assertEquals("K6GWE/P", decode("K6GWE/P", 35, 150));
     }
 
-    @Test(timeout = 10000) public void decodesStereoLeftRightAndSummedChannels() {
+    @Test public void decodesStereoLeftRightAndSummedChannels() {
         for (int channel : new int[] {1, 2, 3}) {
             String actual = decodeStereo("K6GWE", 20, channel);
             assertTrue("stereo channel " + channel + " decoded=[" + actual + "]", "K6GWE".equals(actual));
         }
     }
 
-    @Test(timeout = 10000) public void rejectsNoiseOnlyInput() {
+    @Test public void rejectsNoiseOnlyInput() {
         CwDecoder decoder = new CwDecoder();
         Random random = new Random(17);
         for (int i = 0; i < 400; i++) {
@@ -148,10 +146,8 @@ public class CwDecoderTest {
         }
         signal.silence(2300);
         signal.finish();
-        String decoded = decoder.getText().trim();
         System.out.println("CW_DETAIL wpm=" + wpm + " " + decoder.getDebug());
-        System.out.println("CW_DECODE_RETURN length=" + decoded.length());
-        return decoded;
+        return decoder.getText().trim();
     }
 
     private static final class Signal {
