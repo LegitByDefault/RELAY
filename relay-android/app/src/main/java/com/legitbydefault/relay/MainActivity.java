@@ -104,6 +104,7 @@ public class MainActivity extends AppCompatActivity {
 	private TextView cwDecoded;
 	private CwDecoder cwDecoder;
 	private CwContactBook cwContacts;
+	private RelayDeliveryTracker deliveryTracker;
 	private volatile String lastCwDecodedText = "";
 	private String lastCwContactScanText = "";
 	private boolean cwAutoRetainContacts;
@@ -640,6 +641,12 @@ public class MainActivity extends AppCompatActivity {
 		super.onSaveInstanceState(state);
 	}
 
+	private void persistDeliveryTracker() {
+		if (deliveryTracker != null)
+			getPreferences(Context.MODE_PRIVATE).edit()
+				.putString("pendingDeliveries", deliveryTracker.serialize()).apply();
+	}
+
 	private void storeSettings() {
 		SharedPreferences pref = getPreferences(Context.MODE_PRIVATE);
 		SharedPreferences.Editor edit = pref.edit();
@@ -658,6 +665,7 @@ public class MainActivity extends AppCompatActivity {
 		edit.putString("draftText", draftText);
 		edit.putBoolean("fancyHeader", fancyHeader);
 		edit.putBoolean("repeaterMode", repeaterMode);
+		if (deliveryTracker != null) edit.putString("pendingDeliveries", deliveryTracker.serialize());
 		for (int i = 0; i < messages.getCount(); ++i)
 			edit.putString("m" + i, messages.getItem(i));
 		edit.apply();
@@ -741,6 +749,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 		SharedPreferences cwPrefs = getPreferences(Context.MODE_PRIVATE);
+		deliveryTracker = RelayDeliveryTracker.restore(cwPrefs.getString("pendingDeliveries", ""));
 		cwCallSign = cwPrefs.getString("cwCallSign", state == null ? callSign : state.getString("cwCallSign", callSign));
 		cwSpeed = cwPrefs.getInt("cwSpeed", 20);
 		cwTone = cwPrefs.getInt("cwTone", 700);

@@ -118,7 +118,7 @@ final class RelayDeliveryTracker {
         return saved.toString();
     }
 
-    /** Restore only fully validated records; malformed or stale entries are ignored. */
+    /** Restore only fully validated records; malformed entries are ignored. */
     static RelayDeliveryTracker restore(String saved) {
         RelayDeliveryTracker tracker = new RelayDeliveryTracker();
         if (saved == null || saved.isEmpty()) return tracker;
