@@ -39,13 +39,13 @@ public class RelayReceiveDedupCacheTest {
     }
 
     @Test public void restoreDropsExpiredAndMalformedEntries() {
-        String saved = "W1AW," + ID + ",1000\\n"
-                + "K1ABC," + ID + ",90000000\\n"
-                + "BAD CALL," + ID + ",1000\\n"
-                + "W1AW,INVALID,1000";
-        RelayReceiveDedupCache restored = RelayReceiveDedupCache.restore(saved, 2000L);
+        String saved = "W1AW," + ID + ",89999000\\n"
+                + "K1ABC," + ID + ",1000\\n"
+                + "BAD CALL," + ID + ",89999000\\n"
+                + "W1AW,INVALID,89999000";
+        RelayReceiveDedupCache restored = RelayReceiveDedupCache.restore(saved, 90000000L);
         assertEquals(1, restored.size());
-        assertTrue(restored.isDuplicateOrRemember("W1AW", ID, 2001L));
+        assertTrue(restored.isDuplicateOrRemember("W1AW", ID, 90000001L));
     }
 
     @Test public void boundsCacheSize() {
