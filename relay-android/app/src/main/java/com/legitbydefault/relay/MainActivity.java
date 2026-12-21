@@ -299,6 +299,12 @@ public class MainActivity extends AppCompatActivity {
 				setStatus(getString(R.string.delivery_tracking_unavailable), true);
 			}
 		}
+		if (pendingTxRetryId != null) {
+			// A retry counts only after the complete modem frame reaches the
+			// AudioTrack playback marker. A crash before this point restores it.
+			deliveryTracker.retryTransmissionCompleted(pendingTxRetryId, System.currentTimeMillis());
+			persistDeliveryTracker();
+		}
 		modemTxBusy = false;
 		repeaterTransmissionActive = false;
 		pendingTxText = null;
