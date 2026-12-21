@@ -1,6 +1,6 @@
 # RELAY delivery acknowledgement protocol — design and codec foundation
 
-Status: **Java envelope codec implemented and tested; modem integration and over-the-air ACKs are not implemented**
+Status: **Java envelope codec implemented and tested; native modes 17–19 now added, pending CI verification; Java packet routing and over-the-air ACKs are not implemented**
 
 ## Existing modem findings
 
@@ -56,8 +56,8 @@ The 20-character Base32 field has a 100-bit namespace. Message IDs must be gener
 ## Implementation sequence
 
 1. **Completed:** Java envelope codec, including strict field validation, UTF-8 validation, CRC checking, fixed-width zero-padding, and proposed mode selection.
-2. Add native encoder support for modes 17–19; preserve modes 14–16 byte-for-byte.
-3. Add native decoder support for modes 17–19 and expose operation mode to Java.
+2. **Implemented, pending CI:** native encoder support for modes 17–19; preserve modes 14–16 selection and coding unchanged.
+3. **Implemented, pending CI:** native decoder accepts modes 17–19 and uses the matching 85/128/170-byte polar-code configurations; operation mode was already exposed to Java.
 4. Parse and filter v1 packets before legacy text display and repeater paths. Invalid v1 frames must not fall through as ordinary text.
 5. Add secure message-ID generation, outgoing pending-delivery records, bounded retries, and duplicate receive storage.
 6. Add ACK generation and correlation, with explicit loop prevention.

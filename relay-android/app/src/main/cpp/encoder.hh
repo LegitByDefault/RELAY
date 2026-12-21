@@ -277,17 +277,44 @@ public:
 	}
 
 	void configure(const uint8_t *payload, const int8_t *call_sign, int carrier_frequency, int noise_symbols, bool fancy_header) final {
+		// RELAY v1 packets carry their own byte length in the fixed-width
+		// envelope. Keep the legacy text length/mode selection unchanged.
+		bool relay_v1 = payload[0] == 'R' && payload[1] == 'L' &&
+			payload[2] == 'Y' && payload[3] == '1';
 		int len = 0;
-		while (len <= 128 && payload[len])
-			++len;
-		if (!len)
-			operation_mode = 0;
-		else if (len <= 85)
-			operation_mode = 16;
-		else if (len <= 128)
-			operation_mode = 15;
-		else
-			operation_mode = 14;
+		if (relay_v1) {
+			int body_len = 0;
+			bool valid_length = true;
+			for (int i = 35; i < 38; ++i) {
+				if (payload[i] < '0' || payload[i] > '9') {
+					valid_length = false;
+					break;
+				}
+				body_len = body_len * 10 + payload[i] - '0';
+			}
+			if (!valid_length || body_len > 128) {
+				operation_mode = 0;
+				return;
+			}
+			len = 42 + body_len;
+			if (len <= 85)
+				operation_mode = 17;
+			else if (len <= 128)
+				operation_mode = 18;
+			else
+				operation_mode = 19;
+		} else {
+			while (len <= 128 && payload[len])
+				++len;
+			if (!len)
+				operation_mode = 0;
+			else if (len <= 85)
+				operation_mode = 16;
+			else if (len <= 128)
+				operation_mode = 15;
+			else
+				operation_mode = 14;
+		}
 		carrier_offset = (carrier_frequency * symbol_length) / RATE;
 		meta_data = (base37(call_sign) << 8) | operation_mode;
 		for (int i = 0; i < 9; ++i)
@@ -312,8 +339,17 @@ public:
 				frozen_bits = frozen_2048_1056;
 				break;
 			case 16:
+			case 17:
 				data_bits = 680;
 				frozen_bits = frozen_2048_712;
+				break;
+			case 18:
+				data_bits = 1024;
+				frozen_bits = frozen_2048_1056;
+				break;
+			case 19:
+				data_bits = 1360;
+				frozen_bits = frozen_2048_1392;
 				break;
 			default:
 				return;

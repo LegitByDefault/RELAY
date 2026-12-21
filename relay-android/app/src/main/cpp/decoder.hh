@@ -287,7 +287,7 @@ class Decoder : public DecoderInterface {
 			return STATUS_FAIL;
 		staged_mode = md & 255;
 		staged_call = md >> 8;
-		if (staged_mode && (staged_mode < 14 || staged_mode > 16))
+		if (staged_mode && (staged_mode < 14 || staged_mode > 19))
 			return STATUS_NOPE;
 		if (staged_call == 0 || staged_call >= 129961739795077L) {
 			staged_call = 0;
@@ -349,8 +349,17 @@ public:
 				frozen_bits = frozen_2048_1056;
 				break;
 			case 16:
+			case 17:
 				data_bits = 680;
 				frozen_bits = frozen_2048_712;
+				break;
+			case 18:
+				data_bits = 1024;
+				frozen_bits = frozen_2048_1056;
+				break;
+			case 19:
+				data_bits = 1360;
+				frozen_bits = frozen_2048_1392;
 				break;
 			default:
 				return -1;
