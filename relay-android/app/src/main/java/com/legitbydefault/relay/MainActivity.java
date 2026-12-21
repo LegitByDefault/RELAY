@@ -276,6 +276,13 @@ public class MainActivity extends AppCompatActivity {
 				addMessage(callSign.trim(), sentInfo, pendingTxText);
 			}
 		}
+		if (pendingTxControl) {
+			// Keep the ACK at the queue head until its complete audio frame has
+			// played. A crash or interruption before this point must not lose it.
+			pendingControlPackets.pollFirst();
+			if (pendingControlPackets.isEmpty()) controlPacketsReadyAt = 0L;
+			persistControlPacketQueue();
+		}
 		if (pendingTxRequestAck && pendingTxPacket != null) {
 			try {
 				deliveryTracker.track(pendingTxDestination, pendingTxMessageId, pendingTxPacket, System.currentTimeMillis());
@@ -2052,15 +2059,12 @@ public class MainActivity extends AppCompatActivity {
 				handler.postDelayed(() -> pumpControlPackets(), wait);
 				return true;
 			}
-			byte[] packet = pendingControlPackets.pollFirst();
-			if (pendingControlPackets.isEmpty()) controlPacketsReadyAt = 0L;
-			persistControlPacketQueue();
+			// Peek rather than dequeue: the durable ACK remains queued until the
+			// playback marker confirms that the entire transmission completed.
+			byte[] packet = pendingControlPackets.peekFirst();
 			boolean started = startModemTransmission(packet, null, null, null, false, true, null);
-			if (!started && !modemTxBusy) {
-				pendingControlPackets.offerFirst(packet);
-				persistControlPacketQueue();
+			if (!started && !modemTxBusy)
 				scheduleDeliveryRetryCheck(1000L);
-			}
 			return true;
 		}
 		while (!pendingRetries.isEmpty()) {
