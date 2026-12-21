@@ -66,7 +66,19 @@ final class SpokenCallsignParser {
         while (matcher.find()) tokens.add(matcher.group());
 
         // First accept compact callsigns that appear as individual transcript tokens.
-        for (String token : tokens) addIfRecognized(found, token, mode);
+        for (int i = 0; i < tokens.size(); i++) {
+            String token = tokens.get(i);
+            addIfRecognized(found, token, mode);
+
+            // Speech engines sometimes separate a four-letter GMRS prefix from
+            // its three-digit suffix, or insert a hyphen between the two.
+            if (token.matches("[A-Z]{4}-[0-9]{3}")) {
+                addIfRecognized(found, token.replace("-", ""), mode);
+            } else if (token.matches("[A-Z]{4}") && i + 1 < tokens.size()
+                    && tokens.get(i + 1).matches("[0-9]{3}")) {
+                addIfRecognized(found, token + tokens.get(i + 1), mode);
+            }
+        }
 
         // Then decode runs of phonetic words, individual letters and digits.
         // Unknown ordinary words break a run rather than being guessed as letters.
