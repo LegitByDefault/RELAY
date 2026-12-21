@@ -1,6 +1,16 @@
 name: Android debug build
 
 on:
+  pull_request:
+    paths:
+      - "relay-android/app/**"
+      - "relay-android/build.gradle"
+      - "relay-android/settings.gradle"
+      - "relay-android/gradle/**"
+      - "relay-android/gradle.properties"
+      - "relay-android/gradlew"
+      - "relay-android/gradlew.bat"
+      - ".github/workflows/android-build.yml"
   push:
     branches: [main]
     paths:
