@@ -27,6 +27,8 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
@@ -149,6 +151,11 @@ public class MainActivity extends AppCompatActivity {
 	private int recordChannel;
 	private int outputChannel;
 	private int audioSource;
+	private int inputAudioRoute = AudioRoutePolicy.SYSTEM_DEFAULT;
+	private int outputAudioRoute = AudioRoutePolicy.SYSTEM_DEFAULT;
+	private AudioManager audioManager;
+	private AudioDeviceCallback audioDeviceCallback;
+	private boolean audioDeviceCallbackRegistered;
 	private int carrierFrequency;
 	private int recordCount;
 	private short[] recordBuffer;
@@ -374,6 +381,7 @@ public class MainActivity extends AppCompatActivity {
 			.setBufferSizeInBytes(bufferSize)
 			.setTransferMode(AudioTrack.MODE_STREAM)
 			.build();
+		applyAudioOutputRoute(false);
 		outputBuffer = new short[extendedLength * channelCount];
 		audioTrack.setPlaybackPositionUpdateListener(outputListener);
 		audioTrack.setPositionNotificationPeriod(extendedLength);
@@ -680,6 +688,7 @@ public class MainActivity extends AppCompatActivity {
 		try {
 			AudioRecord testAudioRecord = new AudioRecord(audioSource, recordRate, channelConfig, audioFormat, bufferSize);
 			if (testAudioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
+				applyAudioInputRoute(testAudioRecord, false);
 				if (createDecoder(recordRate)) {
 					ultrasonicDecoder(ultrasonicEnabled);
 					audioRecord = testAudioRecord;
@@ -729,12 +738,83 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private AudioDeviceInfo findAudioDevice(boolean input, int route) {
+		if (audioManager == null || route == AudioRoutePolicy.SYSTEM_DEFAULT) return null;
+		AudioDeviceInfo[] devices = audioManager.getDevices(input ? AudioManager.GET_DEVICES_INPUTS : AudioManager.GET_DEVICES_OUTPUTS);
+		int[] types = new int[devices.length];
+		for (int i = 0; i < devices.length; i++) types[i] = devices[i].getType();
+		int index = input
+				? AudioRoutePolicy.findDeviceIndex(types, route, AudioDeviceInfo.TYPE_WIRED_HEADSET, -1,
+					AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BUILTIN_MIC)
+				: AudioRoutePolicy.findDeviceIndex(types, route, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
+					AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
+		return index >= 0 ? devices[index] : null;
+	}
+
+	private boolean applyAudioInputRoute(AudioRecord record, boolean reportMissing) {
+		if (record == null || audioManager == null) return false;
+		AudioDeviceInfo selected = findAudioDevice(true, inputAudioRoute);
+		boolean applied = record.setPreferredDevice(selected);
+		if (reportMissing && inputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT && selected == null)
+			setStatus(getString(R.string.audio_route_unavailable), true);
+		return applied;
+	}
+
+	private boolean applyAudioOutputRoute(boolean reportMissing) {
+		if (audioTrack == null || audioManager == null) return false;
+		AudioDeviceInfo selected = findAudioDevice(false, outputAudioRoute);
+		boolean applied = audioTrack.setPreferredDevice(selected);
+		if (reportMissing && outputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT && selected == null)
+			setStatus(getString(R.string.audio_route_unavailable), true);
+		return applied;
+	}
+
+	private void applyAudioDeviceRoutes(boolean reportMissing) {
+		applyAudioInputRoute(audioRecord, reportMissing);
+		if (!modemTxBusy && cwAudioTrack == null) applyAudioOutputRoute(reportMissing);
+	}
+
+	private void registerAudioDeviceCallback() {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && audioManager != null && !audioDeviceCallbackRegistered) {
+			audioManager.registerAudioDeviceCallback(audioDeviceCallback, handler);
+			audioDeviceCallbackRegistered = true;
+		}
+	}
+
+	private void unregisterAudioDeviceCallback() {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && audioManager != null && audioDeviceCallbackRegistered) {
+			audioManager.unregisterAudioDeviceCallback(audioDeviceCallback);
+			audioDeviceCallbackRegistered = false;
+		}
+	}
+
+	private void setInputAudioRoute(int route) {
+		inputAudioRoute = route;
+		getPreferences(Context.MODE_PRIVATE).edit().putInt("inputAudioRoute", route).apply();
+		updateAudioRouteMenus();
+		synchronized (recordListener) {
+			if (audioRecord != null) applyAudioInputRoute(audioRecord, true);
+		}
+	}
+
+	private void setOutputAudioRoute(int route) {
+		if (modemTxBusy || cwAudioTrack != null || (audioTrack != null && audioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)) {
+			setStatus(getString(R.string.audio_route_busy), true);
+			return;
+		}
+		outputAudioRoute = route;
+		getPreferences(Context.MODE_PRIVATE).edit().putInt("outputAudioRoute", route).apply();
+		updateAudioRouteMenus();
+		applyAudioOutputRoute(true);
+	}
+
 	private void setAudioSource(int newAudioSource) {
 		synchronized (recordListener) {
 			if (audioSource == newAudioSource)
 				return;
 			audioSource = newAudioSource;
 			updateAudioSourceMenu();
+		updateAudioRouteMenus();
 			initAudioRecord(true);
 		}
 	}
@@ -768,6 +848,8 @@ public class MainActivity extends AppCompatActivity {
 		state.putInt("recordRate", recordRate);
 		state.putInt("recordChannel", recordChannel);
 		state.putInt("audioSource", audioSource);
+		state.putInt("inputAudioRoute", inputAudioRoute);
+		state.putInt("outputAudioRoute", outputAudioRoute);
 		state.putInt("carrierFrequency", carrierFrequency);
 		state.putInt("noiseSymbols", noiseSymbols);
 		state.putInt("repeaterDelay", repeaterDelay);
@@ -811,6 +893,8 @@ public class MainActivity extends AppCompatActivity {
 		edit.putInt("recordRate", recordRate);
 		edit.putInt("recordChannel", recordChannel);
 		edit.putInt("audioSource", audioSource);
+		edit.putInt("inputAudioRoute", inputAudioRoute);
+		edit.putInt("outputAudioRoute", outputAudioRoute);
 		edit.putInt("carrierFrequency", carrierFrequency);
 		edit.putInt("noiseSymbols", noiseSymbols);
 		edit.putInt("repeaterDelay", repeaterDelay);
@@ -850,6 +934,8 @@ public class MainActivity extends AppCompatActivity {
 			recordRate = pref.getInt("recordRate", defaultSampleRate);
 			recordChannel = pref.getInt("recordChannel", defaultChannelSelect);
 			audioSource = pref.getInt("audioSource", defaultAudioSource);
+			inputAudioRoute = pref.getInt("inputAudioRoute", AudioRoutePolicy.SYSTEM_DEFAULT);
+			outputAudioRoute = pref.getInt("outputAudioRoute", AudioRoutePolicy.SYSTEM_DEFAULT);
 			carrierFrequency = pref.getInt("carrierFrequency", defaultCarrierFrequency);
 			noiseSymbols = pref.getInt("noiseSymbols", defaultNoiseSymbols);
 			repeaterDelay = pref.getInt("repeaterDelay", defaultRepeaterDelay);
@@ -871,6 +957,8 @@ public class MainActivity extends AppCompatActivity {
 			recordRate = state.getInt("recordRate", defaultSampleRate);
 			recordChannel = state.getInt("recordChannel", defaultChannelSelect);
 			audioSource = state.getInt("audioSource", defaultAudioSource);
+			inputAudioRoute = state.getInt("inputAudioRoute", AudioRoutePolicy.SYSTEM_DEFAULT);
+			outputAudioRoute = state.getInt("outputAudioRoute", AudioRoutePolicy.SYSTEM_DEFAULT);
 			carrierFrequency = state.getInt("carrierFrequency", defaultCarrierFrequency);
 			noiseSymbols = state.getInt("noiseSymbols", defaultNoiseSymbols);
 			repeaterDelay = state.getInt("repeaterDelay", defaultRepeaterDelay);
@@ -893,6 +981,15 @@ public class MainActivity extends AppCompatActivity {
 		ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
 		status = binding.status;
 		handler = new Handler(getMainLooper());
+		audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+		audioDeviceCallback = new AudioDeviceCallback() {
+			@Override public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+				if (handler != null) handler.post(() -> applyAudioDeviceRoutes(true));
+			}
+			@Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+				if (handler != null) handler.post(() -> applyAudioDeviceRoutes(true));
+			}
+		};
 		exportDocumentLauncher = registerForActivityResult(new ActivityResultContracts.CreateDocument("text/plain"), uri -> {
 			if (uri == null) { pendingExportText = null; return; }
 			try (java.io.OutputStream output = getContentResolver().openOutputStream(uri)) {
@@ -1201,6 +1298,18 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private void updateAudioRouteMenus() {
+		if (menu == null) return;
+		int inputId = inputAudioRoute == AudioRoutePolicy.WIRED_HEADSET ? R.id.action_input_route_wired
+				: inputAudioRoute == AudioRoutePolicy.USB_AUDIO ? R.id.action_input_route_usb
+				: inputAudioRoute == AudioRoutePolicy.PHONE_BUILT_IN ? R.id.action_input_route_builtin : R.id.action_input_route_auto;
+		int outputId = outputAudioRoute == AudioRoutePolicy.WIRED_HEADSET ? R.id.action_output_route_wired
+				: outputAudioRoute == AudioRoutePolicy.USB_AUDIO ? R.id.action_output_route_usb
+				: outputAudioRoute == AudioRoutePolicy.PHONE_BUILT_IN ? R.id.action_output_route_builtin : R.id.action_output_route_auto;
+		menu.findItem(inputId).setChecked(true);
+		menu.findItem(outputId).setChecked(true);
+	}
+
 	private void updateAudioSourceMenu() {
 		switch (audioSource) {
 			case MediaRecorder.AudioSource.DEFAULT:
@@ -1444,6 +1553,14 @@ public class MainActivity extends AppCompatActivity {
 			setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION);
 			return true;
 		}
+		if (id == R.id.action_input_route_auto) { setInputAudioRoute(AudioRoutePolicy.SYSTEM_DEFAULT); return true; }
+		if (id == R.id.action_input_route_wired) { setInputAudioRoute(AudioRoutePolicy.WIRED_HEADSET); return true; }
+		if (id == R.id.action_input_route_usb) { setInputAudioRoute(AudioRoutePolicy.USB_AUDIO); return true; }
+		if (id == R.id.action_input_route_builtin) { setInputAudioRoute(AudioRoutePolicy.PHONE_BUILT_IN); return true; }
+		if (id == R.id.action_output_route_auto) { setOutputAudioRoute(AudioRoutePolicy.SYSTEM_DEFAULT); return true; }
+		if (id == R.id.action_output_route_wired) { setOutputAudioRoute(AudioRoutePolicy.WIRED_HEADSET); return true; }
+		if (id == R.id.action_output_route_usb) { setOutputAudioRoute(AudioRoutePolicy.USB_AUDIO); return true; }
+		if (id == R.id.action_output_route_builtin) { setOutputAudioRoute(AudioRoutePolicy.PHONE_BUILT_IN); return true; }
 		if (id == R.id.action_set_source_unprocessed) {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 				setAudioSource(MediaRecorder.AudioSource.UNPROCESSED);
@@ -2804,6 +2921,8 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onResume() {
 		activityResumed = true;
+		registerAudioDeviceCallback();
+		applyAudioDeviceRoutes(false);
 		if (cwTimer != null) {
 			handler.removeCallbacks(cwTimer);
 			handler.post(cwTimer);
@@ -2824,6 +2943,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onPause() {
 		activityResumed = false;
+		unregisterAudioDeviceCallback();
 		// Drain any in-flight AudioRecord callback before inspecting TX state.
 		// Otherwise a callback can start a Parrot repeat after the interruption
 		// checks below have already run.
