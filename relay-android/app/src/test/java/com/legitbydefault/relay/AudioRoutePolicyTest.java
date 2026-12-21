@@ -13,7 +13,7 @@ public class AudioRoutePolicyTest {
     @Test public void systemDefaultDoesNotForceADevice() {
         assertEquals(-1, AudioRoutePolicy.findDeviceIndex(
                 new int[]{WIRED_HEADSET, USB_DEVICE}, AudioRoutePolicy.SYSTEM_DEFAULT,
-                WIRED_HEADSET, WIRED_HEADPHONES, USB_DEVICE, USB_HEADSET, BUILTIN));
+                WIRED_HEADSET, WIRED_HEADPHONES, USB_DEVICE, USB_HEADSET, -1, BUILTIN));
     }
 
     @Test public void selectsWiredHeadsetOrHeadphones() {
