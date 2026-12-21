@@ -66,6 +66,7 @@ public class SpeechAudioQueueTest {
                 failure[0] = error;
             }
         }, "speech-queue-close-test");
+        consumer.setDaemon(true);
 
         consumer.start();
         assertTrue("consumer did not start", enteredTake.await(1,
@@ -77,12 +78,13 @@ public class SpeechAudioQueueTest {
                 && System.nanoTime() < deadline) {
             Thread.yield();
         }
-        assertEquals("consumer should be blocked inside take()",
-                Thread.State.WAITING, consumer.getState());
-
+        boolean wasWaiting = consumer.getState() == Thread.State.WAITING;
+        // Always close before asserting, so a failed state check cannot leave
+        // a non-daemon test thread blocked in take() and hang the test JVM.
         queue.close();
         consumer.join(1000);
 
+        assertTrue("consumer should be blocked inside take() before close", wasWaiting);
         assertFalse("close() must wake the blocked consumer", consumer.isAlive());
         assertNull(failure[0]);
         assertNull(result[0]);
