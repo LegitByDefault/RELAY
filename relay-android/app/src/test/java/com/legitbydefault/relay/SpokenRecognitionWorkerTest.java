@@ -17,13 +17,14 @@ public class SpokenRecognitionWorkerTest {
         final List<byte[]> received = new ArrayList<>();
         int resetCount;
         boolean closed;
+        String finishTranscript;
 
         @Override public boolean acceptWaveform(byte[] pcm) {
             received.add(pcm);
             return !finals.isEmpty();
         }
         @Override public String getFinalTranscript() { return finals.removeFirst(); }
-        @Override public String finish() { return null; }
+        @Override public String finish() { return finishTranscript; }
         @Override public void reset() { resetCount++; }
         @Override public void close() { closed = true; }
     }
@@ -96,6 +97,34 @@ public class SpokenRecognitionWorkerTest {
         assertTrue(worker.awaitStopped(2, TimeUnit.SECONDS));
         assertEquals(1, engine.resetCount);
         assertArrayEquals(new byte[] {2}, engine.received.get(0));
+        assertTrue(engine.closed);
+    }
+
+    @Test
+    public void stopDrainsQueuedAudioAndPublishesRecognizerFinalResult() throws Exception {
+        SpeechAudioQueue queue = new SpeechAudioQueue(2);
+        FakeEngine engine = new FakeEngine();
+        engine.finishTranscript = "SYKE452";
+        CountDownLatch delivered = new CountDownLatch(1);
+        SpokenRecognitionWorker worker = new SpokenRecognitionWorker(queue, engine,
+                CallsignRecognizer.Mode.GMRS,
+                new SpokenCallsignConfirmation(2, 30000L), new FixedClock(),
+                new SpokenRecognitionWorker.Listener() {
+                    @Override public void onFinalTranscript(String transcript, Set<String> confirmed) {
+                        assertEquals("SYKE452", transcript);
+                        delivered.countDown();
+                    }
+                    @Override public void onFailure(Exception failure) {
+                        throw new AssertionError(failure);
+                    }
+                });
+        queue.offer(new byte[] {7, 0});
+        worker.start();
+        worker.stop();
+
+        assertTrue(delivered.await(2, TimeUnit.SECONDS));
+        assertTrue(worker.awaitStopped(2, TimeUnit.SECONDS));
+        assertEquals(1, engine.received.size());
         assertTrue(engine.closed);
     }
 
