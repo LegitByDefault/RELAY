@@ -244,6 +244,7 @@
 			</group>
 		</menu>
 	</item>
+	<item android:id="@+id/action_callsign_lookup" android:title="@string/callsign_lookup" />
 	<item
 		android:id="@+id/action_conversations"
 		android:title="@string/conversations" />

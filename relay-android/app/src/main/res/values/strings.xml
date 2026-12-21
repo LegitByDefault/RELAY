@@ -7,6 +7,13 @@
 	<string name="export_messages">Export Message Log</string>
 	<string name="quick_messages">Quick Messages</string>
 	<string name="conversations">Conversations</string>
+	<string name="callsign_lookup">Callsign Lookup</string>
+	<string name="callsign_lookup_hint">Enter callsign</string>
+	<string name="callsign_lookup_description">Search FCC Amateur and GMRS license records through OpenCallbook. Its FCC data is refreshed weekly and may lag current FCC records by up to a week. Use the official FCC ULS search to verify current licensing status. The lookup opens an external website; RELAY does not save your search.</string>
+	<string name="callsign_lookup_search">Search OpenCallbook</string>
+	<string name="callsign_lookup_fcc">Official FCC ULS</string>
+	<string name="callsign_lookup_required">Enter a callsign to search.</string>
+	<string name="callsign_lookup_no_browser">No browser is available to open the lookup.</string>
 	<string name="notification_settings">Incoming Notifications</string>
 	<string name="cw_decoder_settings">CW Decoder</string>
 	<string name="cw_decoder_enable">Enable CW decoding</string>

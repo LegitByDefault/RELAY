@@ -1088,6 +1088,7 @@ public class MainActivity extends AppCompatActivity {
 			return true;
 		}
 		if (id == R.id.action_cw_contacts_show) { showCwContacts(); return true; }
+		if (id == R.id.action_callsign_lookup) { showCallsignLookup(); return true; }
 		if (id == R.id.action_cw_id_settings) { showCwIdSettings(); return true; }
 		if (id == R.id.action_cw_id_now) { cwManualPending = true; if (!modemTxBusy && cwAudioTrack == null) startCwIdNow(); else setStatus(getString(R.string.cw_id_queued), true); return true; }
 		if (id == R.id.action_ping) {
@@ -1349,6 +1350,51 @@ public class MainActivity extends AppCompatActivity {
 		return super.onOptionsItemSelected(item);
 	}
 
+
+
+	private void showCallsignLookup() {
+		EditText callsignInput = new EditText(this);
+		callsignInput.setSingleLine(true);
+		callsignInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+		callsignInput.setHint(R.string.callsign_lookup_hint);
+		int padding = (int) (20 * getResources().getDisplayMetrics().density);
+		callsignInput.setPadding(padding, padding, padding, padding);
+		AlertDialog dialog = new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.callsign_lookup)
+			.setMessage(R.string.callsign_lookup_description)
+			.setView(callsignInput)
+			.setPositiveButton(R.string.callsign_lookup_search, null)
+			.setNeutralButton(R.string.callsign_lookup_fcc, null)
+			.setNegativeButton(R.string.cancel, null)
+			.create();
+		dialog.setOnShowListener(ignored -> {
+			dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+				String callsign = callsignInput.getText().toString().trim().toUpperCase(Locale.US);
+				if (callsign.isEmpty()) {
+					callsignInput.setError(getString(R.string.callsign_lookup_required));
+					return;
+				}
+				Intent lookup = new Intent(Intent.ACTION_VIEW,
+					Uri.parse("https://opencallbook.com/search?q=" + Uri.encode(callsign)));
+				try {
+					startActivity(lookup);
+					dialog.dismiss();
+				} catch (android.content.ActivityNotFoundException e) {
+					callsignInput.setError(getString(R.string.callsign_lookup_no_browser));
+				}
+			});
+			dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> {
+				try {
+					startActivity(new Intent(Intent.ACTION_VIEW,
+						Uri.parse("https://wireless2.fcc.gov/UlsApp/UlsSearch/searchLicense.jsp")));
+					dialog.dismiss();
+				} catch (android.content.ActivityNotFoundException e) {
+					callsignInput.setError(getString(R.string.callsign_lookup_no_browser));
+				}
+			});
+		});
+		dialog.show();
+	}
 
 	private void exportMessages() {
 		if (messages.getCount() == 0) {
