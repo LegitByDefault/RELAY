@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.Test;
 
 public class RelayPacketCodecTest {
-    private static final String ID = "0123456789ABCDEFGHJK";
+    private static final String ID = "ABCDEFGHIJKLMNOPQRST";
 
     @Test public void dataRoundTripsUtf8AndAckRequest() {
         byte[] bytes = RelayPacketCodec.encodeData("K6GWE", ID, true, "HELLO – RELAY");
@@ -50,12 +50,20 @@ public class RelayPacketCodecTest {
         assertNull(RelayPacketCodec.decode(bytes));
     }
 
-    @Test public void rejectsBadFlagsAndMalformedUtf8() {
+    @Test public void rejectsBadFlags() {
         byte[] bytes = RelayPacketCodec.encodeData("K6GWE", ID, false, "TEST");
         bytes[5] = '2';
         assertNull(RelayPacketCodec.decode(bytes));
-        bytes = RelayPacketCodec.encodeData("K6GWE", ID, false, "TEST");
+    }
+
+    @Test public void rejectsMalformedUtf8EvenWithValidCrc() {
+        byte[] bytes = RelayPacketCodec.encodeData("K6GWE", ID, false, "TEST");
         bytes[38] = (byte) 0xFF;
+        int packetLength = countNonZero(bytes);
+        int crc = crc16(bytes, 0, packetLength - 4);
+        byte[] hex = String.format(java.util.Locale.US, "%04X", crc)
+                .getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(hex, 0, bytes, packetLength - 4, 4);
         assertNull(RelayPacketCodec.decode(bytes));
     }
 
@@ -81,5 +89,16 @@ public class RelayPacketCodecTest {
         int n = 0;
         for (byte b : bytes) if (b != 0) n++;
         return n;
+    }
+
+    private static int crc16(byte[] bytes, int offset, int length) {
+        int crc = 0xFFFF;
+        for (int i = offset; i < offset + length; i++) {
+            crc ^= (bytes[i] & 0xFF) << 8;
+            for (int bit = 0; bit < 8; bit++)
+                crc = (crc & 0x8000) != 0 ? ((crc << 1) ^ 0x1021) & 0xFFFF
+                        : (crc << 1) & 0xFFFF;
+        }
+        return crc;
     }
 }
