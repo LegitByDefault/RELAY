@@ -32,6 +32,11 @@ public class SpokenCallsignParserTest {
                 "station SYKE-452", CallsignRecognizer.Mode.GMRS).contains("SYKE452"));
     }
 
+    @Test public void avoidsTreatingCommonSentenceWordAsGmrsPrefix() {
+        assertFalse(SpokenCallsignParser.extractCandidates(
+                "please call 452", CallsignRecognizer.Mode.GMRS).contains("CALL452"));
+    }
+
     @Test public void acceptsSpelledCharactersAndDigitWords() {
         Set<String> found = SpokenCallsignParser.extractCandidates(
                 "S Y K E 4 5 2",
