@@ -2573,8 +2573,10 @@ public class MainActivity extends AppCompatActivity {
 		// Drain any in-flight AudioRecord callback before inspecting TX state.
 		// Otherwise a callback can start a Parrot repeat after the interruption
 		// checks below have already run.
-		boolean interruptedDecode = decoderBusy;
 		stopListening();
+		// Read decoder state only after stopListening() drains the callback lock;
+		// the final callback may have entered STATUS_SYNC while pause was waiting.
+		boolean interruptedDecode = decoderBusy;
 		// The decoder callback may have completed and queued its main-thread
 		// handoff immediately before stopListening() acquired the callback lock.
 		// Cancel that handoff as well as the later delayed-repeat stage.
