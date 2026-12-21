@@ -18,7 +18,7 @@ final class SpokenCallsignConfirmation {
     private static final class Observation {
         int matches;
         long lastSeenAt;
-        String lastTranscript;
+        long lastUtteranceId = Long.MIN_VALUE;
     }
 
     private final int requiredMatches;
@@ -41,13 +41,11 @@ final class SpokenCallsignConfirmation {
      * candidate twice, protecting against duplicate ASR callbacks.
      */
     synchronized Set<String> observeFinalTranscript(String transcript,
-            CallsignRecognizer.Mode mode, long observedAtMs) {
+            CallsignRecognizer.Mode mode, long observedAtMs, long utteranceId) {
         expire(observedAtMs);
         Set<String> newlyConfirmed = new HashSet<>();
         if (transcript == null || transcript.trim().isEmpty()) return newlyConfirmed;
 
-        String normalizedTranscript = transcript.trim().toUpperCase(Locale.US)
-                .replaceAll("\\s+", " ");
         Set<String> candidates = SpokenCallsignParser.extractCandidates(transcript, mode);
         for (String candidate : candidates) {
             if (alreadyConfirmed.contains(candidate)) continue;
@@ -56,7 +54,10 @@ final class SpokenCallsignConfirmation {
                 observation = new Observation();
                 observations.put(candidate, observation);
             }
-            if (normalizedTranscript.equals(observation.lastTranscript)) continue;
+            // A duplicate callback for the same finalized utterance must not
+            // count twice. Identical words in a later, separate transmission
+            // are valid independent observations and must count.
+            if (observation.lastUtteranceId == utteranceId) continue;
 
             if (observation.matches == 0
                     || observedAtMs - observation.lastSeenAt > confirmationWindowMs
@@ -65,7 +66,7 @@ final class SpokenCallsignConfirmation {
             }
             observation.matches++;
             observation.lastSeenAt = observedAtMs;
-            observation.lastTranscript = normalizedTranscript;
+            observation.lastUtteranceId = utteranceId;
 
             if (observation.matches >= requiredMatches) {
                 newlyConfirmed.add(candidate);
