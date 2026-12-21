@@ -1,0 +1,128 @@
+package com.legitbydefault.relay;
+
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Consumes queued mono PCM on a dedicated thread and promotes only repeated,
+ * independently finalized callsign transcripts. The engine is deliberately
+ * injected: the worker never opens a microphone or depends on a particular
+ * speech-recognition vendor.
+ */
+final class SpokenRecognitionWorker implements Runnable {
+    interface Engine {
+        /** Feed one PCM16 little-endian block; true means a final result is ready. */
+        boolean acceptWaveform(byte[] pcm16) throws Exception;
+        /** Return the final transcript corresponding to the last accepted block. */
+        String getFinalTranscript() throws Exception;
+        /** Discard partial decoder state after an audio gap. */
+        void reset() throws Exception;
+        void close() throws Exception;
+    }
+
+    interface Clock {
+        long elapsedRealtimeMs();
+    }
+
+    interface Listener {
+        /** Called on the worker thread. The confirmed set is immutable. */
+        void onFinalTranscript(String transcript, Set<String> newlyConfirmed);
+        void onFailure(Exception failure);
+    }
+
+    private final SpeechAudioQueue queue;
+    private final Engine engine;
+    private final CallsignRecognizer.Mode mode;
+    private final SpokenCallsignConfirmation confirmation;
+    private final Clock clock;
+    private final Listener listener;
+    private final CountDownLatch stopped = new CountDownLatch(1);
+    private Thread thread;
+    private boolean started;
+    private long nextUtteranceId = 1L;
+
+    SpokenRecognitionWorker(SpeechAudioQueue queue, Engine engine,
+            CallsignRecognizer.Mode mode, SpokenCallsignConfirmation confirmation,
+            Clock clock, Listener listener) {
+        if (queue == null || engine == null || mode == null || confirmation == null
+                || clock == null || listener == null) {
+            throw new IllegalArgumentException("Worker dependencies are required");
+        }
+        this.queue = queue;
+        this.engine = engine;
+        this.mode = mode;
+        this.confirmation = confirmation;
+        this.clock = clock;
+        this.listener = listener;
+    }
+
+    /** Starts the worker once. The returned thread is useful for lifecycle tests. */
+    synchronized Thread start() {
+        if (started) throw new IllegalStateException("Worker already started");
+        started = true;
+        thread = new Thread(this, "RELAY-spoken-recognition");
+        thread.setDaemon(true);
+        thread.start();
+        return thread;
+    }
+
+    /** Closing the queue wakes a worker blocked while waiting for audio. */
+    void stop() {
+        queue.close();
+    }
+
+    boolean awaitStopped(long timeout, TimeUnit unit) throws InterruptedException {
+        return stopped.await(timeout, unit);
+    }
+
+    @Override
+    public void run() {
+        try {
+            while (!Thread.currentThread().isInterrupted()) {
+                byte[] pcm = queue.take();
+                if (pcm == null) break;
+
+                // Never allow the recognizer to stitch words across audio
+                // dropped by the bounded queue. Pending confirmations are
+                // discarded too, but already-confirmed callsigns stay known.
+                if (queue.consumeDiscontinuity()) {
+                    engine.reset();
+                    confirmation.resetPendingObservations();
+                }
+
+                if (engine.acceptWaveform(pcm)) {
+                    String transcript = engine.getFinalTranscript();
+                    if (transcript == null || transcript.trim().isEmpty()) continue;
+                    if (nextUtteranceId == Long.MAX_VALUE) {
+                        throw new IllegalStateException("Speech utterance ID space exhausted");
+                    }
+                    Set<String> confirmed = confirmation.observeFinalTranscript(
+                            transcript, mode, clock.elapsedRealtimeMs(), nextUtteranceId++);
+                    listener.onFinalTranscript(transcript,
+                            Collections.unmodifiableSet(new HashSet<>(confirmed)));
+                }
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (Exception failure) {
+            try {
+                listener.onFailure(failure);
+            } catch (RuntimeException ignored) {
+                // A UI/listener failure must not prevent engine cleanup.
+            }
+        } finally {
+            queue.close();
+            try {
+                engine.close();
+            } catch (Exception closeFailure) {
+                try {
+                    listener.onFailure(closeFailure);
+                } catch (RuntimeException ignored) { }
+            }
+            stopped.countDown();
+        }
+    }
+}
