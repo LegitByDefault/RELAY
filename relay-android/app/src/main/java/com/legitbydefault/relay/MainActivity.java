@@ -109,6 +109,7 @@ public class MainActivity extends AppCompatActivity {
 	private RelayDeliveryTracker deliveryTracker;
 	private RelayReceiveDedupCache receiveDedupCache = new RelayReceiveDedupCache();
 	private final ArrayDeque<byte[]> pendingControlPackets = new ArrayDeque<>();
+	private long controlPacketsReadyAt;
 	private final ArrayDeque<RelayDeliveryTracker.Retry> pendingRetries = new ArrayDeque<>();
 	private Runnable deliveryRetryTimer;
 	private String pendingTxRetryId;
@@ -2021,9 +2022,11 @@ public class MainActivity extends AppCompatActivity {
 				setStatus(getString(R.string.delivery_queue_full), true);
 				return;
 			}
+			if (pendingControlPackets.isEmpty())
+				controlPacketsReadyAt = System.currentTimeMillis() + ACK_TURNAROUND_DELAY_MS;
 			pendingControlPackets.addLast(ack);
-			// Give the sender time to switch from TX back to RX before the ACK
-			// preamble begins. Its TX completion path reopens the receiver after 1s.
+			// The queue's readiness deadline is also enforced by pumpControlPackets(),
+			// so another completion/retry callback cannot bypass the turnaround delay.
 			handler.postDelayed(() -> pumpControlPackets(), ACK_TURNAROUND_DELAY_MS);
 		} catch (IllegalArgumentException invalid) {
 			setStatus(getString(R.string.delivery_ack_failed), true);
@@ -2033,7 +2036,13 @@ public class MainActivity extends AppCompatActivity {
 	private boolean pumpControlPackets() {
 		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return false;
 		if (!pendingControlPackets.isEmpty()) {
+			long wait = controlPacketsReadyAt - System.currentTimeMillis();
+			if (wait > 0) {
+				handler.postDelayed(() -> pumpControlPackets(), wait);
+				return true;
+			}
 			byte[] packet = pendingControlPackets.removeFirst();
+			if (pendingControlPackets.isEmpty()) controlPacketsReadyAt = 0L;
 			boolean started = startModemTransmission(packet, null, null, null, false, true, null);
 			if (!started && !modemTxBusy) {
 				pendingControlPackets.addFirst(packet);
