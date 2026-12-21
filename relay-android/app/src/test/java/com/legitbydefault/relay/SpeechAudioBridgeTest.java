@@ -15,9 +15,26 @@ public class SpeechAudioBridgeTest {
     @Test public void downmixesStereoBeforeResampling() {
         SpeechAudioBridge bridge = new SpeechAudioBridge(16000, 2, 16000);
         byte[] bytes = bridge.process(new short[] {1000, 3000, -2000, 2000}, 4);
-        short[] actual = new short[2];
-        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(actual);
+        short[] actual = decode(bytes);
         assertArrayEquals(new short[] {2000, 0}, actual);
+    }
+
+    @Test public void selectsLeftStereoChannelWhenConfigured() {
+        SpeechAudioBridge bridge = new SpeechAudioBridge(16000, 2, 16000, 1);
+        byte[] bytes = bridge.process(new short[] {1200, -9000, -3400, 7000}, 4);
+        assertArrayEquals(new short[] {1200, -3400}, decode(bytes));
+    }
+
+    @Test public void selectsRightStereoChannelWhenConfigured() {
+        SpeechAudioBridge bridge = new SpeechAudioBridge(16000, 2, 16000, 2);
+        byte[] bytes = bridge.process(new short[] {1200, -9000, -3400, 7000}, 4);
+        assertArrayEquals(new short[] {-9000, 7000}, decode(bytes));
+    }
+
+    @Test public void summationSelectionUsesClippingSafeStereoDownmix() {
+        SpeechAudioBridge bridge = new SpeechAudioBridge(16000, 2, 16000, 3);
+        byte[] bytes = bridge.process(new short[] {30000, 30000, -30000, 30000}, 4);
+        assertArrayEquals(new short[] {30000, 0}, decode(bytes));
     }
 
     @Test public void converts44100StereoFramesTo16000MonoFrames() {
@@ -29,8 +46,8 @@ public class SpeechAudioBridgeTest {
         }
         byte[] bytes = bridge.process(stereo, stereo.length);
         assertEquals(1600 * 2, bytes.length);
-        short[] output = new short[1600];
-        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(output);
+        short[] output = decode(bytes);
+        assertEquals(1600, output.length);
         for (short sample : output) assertEquals(6000, sample);
     }
 
@@ -40,5 +57,22 @@ public class SpeechAudioBridgeTest {
             bridge.process(new short[] {1, 2, 3}, 3);
             fail("Expected incomplete frame rejection");
         } catch (IllegalArgumentException expected) { }
+    }
+
+    @Test public void rejectsAnalyticAndInvalidChannelSelections() {
+        try {
+            new SpeechAudioBridge(48000, 2, 16000, 4);
+            fail("Analytic input cannot be converted to speech audio");
+        } catch (IllegalArgumentException expected) { }
+        try {
+            new SpeechAudioBridge(48000, 1, 16000, 1);
+            fail("A mono input has no independently selectable channel");
+        } catch (IllegalArgumentException expected) { }
+    }
+
+    private static short[] decode(byte[] bytes) {
+        short[] samples = new short[bytes.length / 2];
+        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);
+        return samples;
     }
 }
