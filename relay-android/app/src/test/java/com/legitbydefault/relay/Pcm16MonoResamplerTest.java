@@ -40,6 +40,23 @@ public class Pcm16MonoResamplerTest {
         assertEquals(10000, output[0]);
     }
 
+
+    @Test public void supportsUpsamplingForNarrowbandInput() {
+        Pcm16MonoResampler converter = new Pcm16MonoResampler(8000, 16000);
+        short[] input = new short[] {1000, -2000, 3000, -4000};
+        short[] output = converter.process(input, input.length);
+        assertEquals(8, output.length);
+        assertArrayEquals(new short[] {1000, 1000, -2000, -2000,
+                3000, 3000, -4000, -4000}, output);
+    }
+
+    @Test public void emptyChunkDoesNotAdvanceConversionState() {
+        Pcm16MonoResampler converter = new Pcm16MonoResampler(44100, 16000);
+        assertEquals(0, converter.process(new short[0], 0).length);
+        short[] output = converter.process(new short[441], 441);
+        assertEquals(160, output.length);
+    }
+
     @Test public void rejectsInvalidRatesAndLengths() {
         try {
             new Pcm16MonoResampler(0, 16000);
