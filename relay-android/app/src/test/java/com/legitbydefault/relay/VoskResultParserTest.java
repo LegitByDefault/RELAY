@@ -19,6 +19,13 @@ public class VoskResultParserTest {
     }
 
     @Test
+    public void decodesJsonEscapes() {
+        assertEquals("alpha \"bravo\" charlie",
+                VoskResultParser.extractText("{\"text\":\"alpha \\\"bravo\\\" charlie\"}"));
+        assertEquals("sierra", VoskResultParser.extractText("{\"text\":\"\\u0073ierra\"}"));
+    }
+
+    @Test
     public void malformedJsonIsRejected() {
         try {
             VoskResultParser.extractText("{not-json");
