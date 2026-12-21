@@ -59,8 +59,8 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 - Any queue/expiry change must preserve receive/transmit arbitration and be tested for loops, duplicate handling, and recovery to listening.
 
 ## Remaining implementation order
-1. Finish Parrot Mode source review and regression coverage. Keep its single-message half-duplex behavior explicit; do not add a queue that cannot actually receive while transmitting. A compatible hop counter requires a protocol change and loop testing.
-2. Continue source-level lifecycle, scheduler, and persistence review for direct messages, ACKs, CW, and modem TX.
+1. Parrot Mode source review is complete for the current implementation, including the decoder-to-transmitter arbitration handoff. Keep its single-message half-duplex behavior explicit; do not add a queue that cannot actually receive while transmitting. A compatible hop counter requires a protocol change and loop testing.
+2. Continue source-level lifecycle, scheduler, and persistence review for direct messages, ACKs, CW, and modem TX; current review has covered the principal arbitration, retry, ACK-queue, and Activity pause/resume paths, but further edge-case review remains.
 3. Complete the full code-level regression/build pass before asking for phone/radio testing.
 4. After code-level completion, perform the user's two-radio over-the-air verification of the RELAY v1 direct-message → ACK → delivered sequence. This is still unverified.
 5. Release signing and comprehensive user documentation remain final delivery work after device testing. UI cleanup follows the user's device-test findings.
