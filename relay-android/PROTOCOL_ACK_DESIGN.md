@@ -49,7 +49,7 @@ The 20-character Base32 field has a 100-bit namespace. `RelayMessageId` generate
 - The original immutable packet is retransmitted after 30, 60, and 120 seconds: four total transmissions including the initial send.
 - A retry interrupted by app pause or audio failure does not consume an attempt; its next attempt is rescheduled promptly.
 - After the final retry's 120-second response window, the record expires and RELAY reports that confirmation was not received. It never marks an unacknowledged message delivered.
-- ACK replies take priority over scheduled retries.
+- ACK replies take priority over scheduled retries. Queued ACKs and already-due retries also take priority over scheduled CW IDs, so station identification does not hold up delivery control traffic.
 - The receive duplicate cache is bounded to 512 entries with a six-hour in-memory retention window.
 
 ## Validation and limitations
