@@ -71,8 +71,6 @@ import android.widget.NumberPicker;
 import android.widget.TextView;
 
 import com.legitbydefault.relay.databinding.ActivityMainBinding;
-import com.hoho.android.usbserial.driver.UsbSerialPort;
-
 import java.io.IOException;
 
 import java.nio.charset.StandardCharsets;
@@ -1419,7 +1417,11 @@ public class MainActivity extends AppCompatActivity {
 				getPreferences(Context.MODE_PRIVATE).edit()
 					.putInt("usbPttVendorId", usbPttVendorId)
 					.putInt("usbPttProductId", usbPttProductId).apply();
-				if (pttMode == PTT_MODE_OFF) setPttMode(PTT_MODE_RTS);
+				if (pttMode == PTT_MODE_OFF) {
+					pttMode = PTT_MODE_RTS;
+					getPreferences(Context.MODE_PRIVATE).edit().putInt("pttMode", pttMode).apply();
+					updatePttMenus();
+				}
 				if (usbPttController.hasPermission(device)) connectUsbPttDevice(device);
 				else requestUsbPttPermission(device);
 			})
@@ -1454,14 +1456,16 @@ public class MainActivity extends AppCompatActivity {
 			setStatus(getString(R.string.ptt_change_after_transmit), true);
 			return;
 		}
+		if (pttMode != mode) {
+			releaseExternalPtt();
+			if (usbPttController != null) usbPttController.close(pttMode, pttActiveHigh);
+		}
 		pttMode = mode;
 		getPreferences(Context.MODE_PRIVATE).edit().putInt("pttMode", pttMode).apply();
 		updatePttMenus();
 		if (mode == PTT_MODE_OFF) {
-			releaseExternalPtt();
-			if (usbPttController != null) usbPttController.close(mode, pttActiveHigh);
 			setStatus(getString(R.string.ptt_disabled), true);
-		} else if (!usbPttController.isConnected()) {
+		} else if (usbPttController != null && !usbPttController.isConnected()) {
 			if (usbPttVendorId >= 0 && usbPttProductId >= 0) reconnectSavedUsbPttDevice();
 			else showUsbPttDevicePicker();
 		}
