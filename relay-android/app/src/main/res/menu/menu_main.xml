@@ -178,6 +178,17 @@
 					<item android:id="@+id/action_output_route_builtin" android:title="@string/audio_route_builtin_output" />
 				</group></menu>
 			</item>
+			<item android:title="@string/ptt_control">
+				<menu>
+					<group android:checkableBehavior="single">
+						<item android:id="@+id/action_ptt_off" android:title="@string/ptt_off" />
+						<item android:id="@+id/action_ptt_usb_rts" android:title="@string/ptt_usb_rts" />
+						<item android:id="@+id/action_ptt_usb_dtr" android:title="@string/ptt_usb_dtr" />
+					</group>
+					<item android:id="@+id/action_ptt_select_usb" android:title="@string/ptt_select_usb" />
+					<item android:id="@+id/action_ptt_invert" android:checkable="true" android:title="@string/ptt_invert" />
+				</menu>
+			</item>
 			<item
 				android:id="@+id/action_show_spectrum"
 				android:title="@string/spectrum_analyzer" />
