@@ -20,6 +20,10 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import android.Manifest;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -67,6 +71,7 @@ import android.widget.NumberPicker;
 import android.widget.TextView;
 
 import com.legitbydefault.relay.databinding.ActivityMainBinding;
+import java.io.IOException;
 
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -157,6 +162,59 @@ public class MainActivity extends AppCompatActivity {
 	private AudioManager audioManager;
 	private AudioDeviceCallback audioDeviceCallback;
 	private boolean audioDeviceCallbackRegistered;
+	private static final String ACTION_USB_PTT_PERMISSION = "com.legitbydefault.relay.USB_PTT_PERMISSION";
+	private static final int PTT_MODE_OFF = PttControlPolicy.OFF;
+	private static final int PTT_MODE_RTS = PttControlPolicy.USB_RTS;
+	private static final int PTT_MODE_DTR = PttControlPolicy.USB_DTR;
+	private int pttMode = PTT_MODE_OFF;
+	private boolean pttActiveHigh = true;
+	private int usbPttVendorId = -1;
+	private int usbPttProductId = -1;
+	private UsbSerialPttController usbPttController;
+	private boolean usbPttReceiverRegistered;
+	private int pendingUsbPttDeviceId = -1;
+	private final BroadcastReceiver usbPttReceiver = new BroadcastReceiver() {
+		@Override public void onReceive(Context context, Intent intent) {
+			if (intent == null) return;
+			String action = intent.getAction();
+			UsbDevice device;
+			if (Build.VERSION.SDK_INT >= 33)
+				device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice.class);
+			else {
+				@SuppressWarnings("deprecation") UsbDevice legacy = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+				device = legacy;
+			}
+			if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {
+				if (device != null && usbPttController != null && usbPttController.getConnectedDevice() != null
+						&& device.getDeviceId() == usbPttController.getConnectedDevice().getDeviceId()) {
+					usbPttController.close(pttMode, pttActiveHigh);
+					if (modemTxBusy && audioTrack != null) abortModemTransmissionOnMainThread(audioTrack);
+					if (cwAudioTrack != null) {
+						cwManualPending = cwManualPending || cwActiveManual;
+						cwActiveManual = false;
+						try { cwAudioTrack.setPlaybackPositionUpdateListener(null); } catch (Exception ignored) { }
+						try { if (cwAudioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) cwAudioTrack.stop(); } catch (Exception ignored) { }
+						try { cwAudioTrack.release(); } catch (Exception ignored) { }
+						cwAudioTrack = null;
+						if (activityResumed) resumeListeningOrControl();
+					}
+					setStatus(getString(R.string.ptt_usb_disconnected), true);
+				}
+			} else if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)) {
+				if (device != null && device.getVendorId() == usbPttVendorId && device.getProductId() == usbPttProductId
+						&& PttControlPolicy.requiresUsbSerial(pttMode)) {
+					if (usbPttController.hasPermission(device)) connectUsbPttDevice(device);
+					else requestUsbPttPermission(device);
+				}
+			} else if (ACTION_USB_PTT_PERMISSION.equals(action)) {
+				boolean granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false);
+				if (granted && device != null && device.getDeviceId() == pendingUsbPttDeviceId)
+					connectUsbPttDevice(device);
+				else setStatus(getString(R.string.ptt_usb_permission_denied), true);
+				pendingUsbPttDeviceId = -1;
+			}
+		}
+	};
 	private int carrierFrequency;
 	private int recordCount;
 	private short[] recordBuffer;
@@ -244,6 +302,7 @@ public class MainActivity extends AppCompatActivity {
 	private void abortModemTransmissionOnMainThread(AudioTrack track) {
 		if (!modemTxBusy || track != audioTrack) return;
 		track.setNotificationMarkerPosition(0);
+		releaseExternalPtt();
 		try {
 			if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.stop();
 			// A failed prebuffer write can abort before play() starts. Stop alone
@@ -282,6 +341,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void finishModemTransmission() {
+		releaseExternalPtt();
 		txDrainPending = false;
 		txMarkerReached = false;
 		// Log only after the final queued audio period has played.
@@ -855,6 +915,10 @@ public class MainActivity extends AppCompatActivity {
 		state.putInt("audioSource", audioSource);
 		state.putInt("inputAudioRoute", inputAudioRoute);
 		state.putInt("outputAudioRoute", outputAudioRoute);
+		state.putInt("pttMode", pttMode);
+		state.putBoolean("pttActiveHigh", pttActiveHigh);
+		state.putInt("usbPttVendorId", usbPttVendorId);
+		state.putInt("usbPttProductId", usbPttProductId);
 		state.putInt("carrierFrequency", carrierFrequency);
 		state.putInt("noiseSymbols", noiseSymbols);
 		state.putInt("repeaterDelay", repeaterDelay);
@@ -898,6 +962,10 @@ public class MainActivity extends AppCompatActivity {
 		edit.putInt("recordRate", recordRate);
 		edit.putInt("recordChannel", recordChannel);
 		edit.putInt("audioSource", audioSource);
+		edit.putInt("pttMode", pttMode);
+		edit.putBoolean("pttActiveHigh", pttActiveHigh);
+		edit.putInt("usbPttVendorId", usbPttVendorId);
+		edit.putInt("usbPttProductId", usbPttProductId);
 		edit.putInt("inputAudioRoute", inputAudioRoute);
 		edit.putInt("outputAudioRoute", outputAudioRoute);
 		edit.putInt("carrierFrequency", carrierFrequency);
@@ -939,6 +1007,10 @@ public class MainActivity extends AppCompatActivity {
 			recordRate = pref.getInt("recordRate", defaultSampleRate);
 			recordChannel = pref.getInt("recordChannel", defaultChannelSelect);
 			audioSource = pref.getInt("audioSource", defaultAudioSource);
+			pttMode = pref.getInt("pttMode", PTT_MODE_OFF);
+			pttActiveHigh = pref.getBoolean("pttActiveHigh", true);
+			usbPttVendorId = pref.getInt("usbPttVendorId", -1);
+			usbPttProductId = pref.getInt("usbPttProductId", -1);
 			inputAudioRoute = pref.getInt("inputAudioRoute", AudioRoutePolicy.SYSTEM_DEFAULT);
 			outputAudioRoute = pref.getInt("outputAudioRoute", AudioRoutePolicy.SYSTEM_DEFAULT);
 			carrierFrequency = pref.getInt("carrierFrequency", defaultCarrierFrequency);
@@ -962,6 +1034,10 @@ public class MainActivity extends AppCompatActivity {
 			recordRate = state.getInt("recordRate", defaultSampleRate);
 			recordChannel = state.getInt("recordChannel", defaultChannelSelect);
 			audioSource = state.getInt("audioSource", defaultAudioSource);
+			pttMode = state.getInt("pttMode", PTT_MODE_OFF);
+			pttActiveHigh = state.getBoolean("pttActiveHigh", true);
+			usbPttVendorId = state.getInt("usbPttVendorId", -1);
+			usbPttProductId = state.getInt("usbPttProductId", -1);
 			inputAudioRoute = state.getInt("inputAudioRoute", AudioRoutePolicy.SYSTEM_DEFAULT);
 			outputAudioRoute = state.getInt("outputAudioRoute", AudioRoutePolicy.SYSTEM_DEFAULT);
 			carrierFrequency = state.getInt("carrierFrequency", defaultCarrierFrequency);
@@ -987,6 +1063,7 @@ public class MainActivity extends AppCompatActivity {
 		status = binding.status;
 		handler = new Handler(getMainLooper());
 		audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+		usbPttController = new UsbSerialPttController(this);
 		audioDeviceCallback = new AudioDeviceCallback() {
 			@Override public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
 				if (handler != null) handler.post(() -> applyAudioDeviceRoutes(true));
@@ -1303,6 +1380,166 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+
+	private void registerUsbPttReceiver() {
+		if (usbPttReceiverRegistered) return;
+		IntentFilter filter = new IntentFilter(ACTION_USB_PTT_PERMISSION);
+		filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+		filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+		ContextCompat.registerReceiver(this, usbPttReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
+		usbPttReceiverRegistered = true;
+	}
+
+	private void unregisterUsbPttReceiver() {
+		if (!usbPttReceiverRegistered) return;
+		try { unregisterReceiver(usbPttReceiver); } catch (IllegalArgumentException ignored) { }
+		usbPttReceiverRegistered = false;
+	}
+
+	private void requestUsbPttPermission(UsbDevice device) {
+		if (device == null || usbPttController == null) return;
+		pendingUsbPttDeviceId = device.getDeviceId();
+		Intent intent = new Intent(ACTION_USB_PTT_PERMISSION).setPackage(getPackageName());
+		int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags |= PendingIntent.FLAG_MUTABLE;
+		PendingIntent permissionIntent = PendingIntent.getBroadcast(this, device.getDeviceId(), intent, flags);
+		usbPttController.requestPermission(device, permissionIntent);
+		setStatus(getString(R.string.ptt_usb_permission_request), true);
+	}
+
+	private void connectUsbPttDevice(UsbDevice device) {
+		if (usbPttController == null || device == null || !PttControlPolicy.requiresUsbSerial(pttMode)) return;
+		try {
+			usbPttController.connect(device, pttMode, pttActiveHigh);
+			usbPttVendorId = device.getVendorId();
+			usbPttProductId = device.getProductId();
+			getPreferences(Context.MODE_PRIVATE).edit()
+				.putInt("usbPttVendorId", usbPttVendorId)
+				.putInt("usbPttProductId", usbPttProductId).apply();
+			setStatus(getString(R.string.ptt_usb_connected), true);
+		} catch (IOException | RuntimeException failure) {
+			usbPttController.close(pttMode, pttActiveHigh);
+			setStatus(getString(R.string.ptt_usb_connect_failed, failure.getMessage()), true);
+		}
+	}
+
+	private void showUsbPttDevicePicker() {
+		if (usbPttController == null) return;
+		List<UsbSerialPttController.DeviceChoice> devices = usbPttController.discover();
+		if (devices.isEmpty()) {
+			setStatus(getString(R.string.ptt_usb_no_devices), true);
+			return;
+		}
+		String[] labels = new String[devices.size()];
+		for (int i = 0; i < devices.size(); i++) labels[i] = devices.get(i).label;
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.ptt_usb_select_title)
+			.setItems(labels, (dialog, which) -> {
+				UsbDevice device = devices.get(which).device;
+				usbPttVendorId = device.getVendorId();
+				usbPttProductId = device.getProductId();
+				getPreferences(Context.MODE_PRIVATE).edit()
+					.putInt("usbPttVendorId", usbPttVendorId)
+					.putInt("usbPttProductId", usbPttProductId).apply();
+				if (pttMode == PTT_MODE_OFF) {
+					pttMode = PTT_MODE_RTS;
+					getPreferences(Context.MODE_PRIVATE).edit().putInt("pttMode", pttMode).apply();
+					updatePttMenus();
+				}
+				if (usbPttController.hasPermission(device)) connectUsbPttDevice(device);
+				else requestUsbPttPermission(device);
+			})
+			.setNegativeButton(R.string.cancel, null)
+			.show();
+	}
+
+	private void reconnectSavedUsbPttDevice() {
+		if (!PttControlPolicy.requiresUsbSerial(pttMode) || usbPttController == null || usbPttController.isConnected()) return;
+		if (usbPttVendorId < 0 || usbPttProductId < 0) return;
+		UsbDevice match = null;
+		for (UsbSerialPttController.DeviceChoice choice : usbPttController.discover()) {
+			UsbDevice device = choice.device;
+			if (device.getVendorId() == usbPttVendorId && device.getProductId() == usbPttProductId) {
+				if (match != null) {
+					setStatus(getString(R.string.ptt_usb_multiple_matches), true);
+					return;
+				}
+				match = device;
+			}
+		}
+		if (match == null) {
+			setStatus(getString(R.string.ptt_usb_not_connected), true);
+			return;
+		}
+		if (usbPttController.hasPermission(match)) connectUsbPttDevice(match);
+		else requestUsbPttPermission(match);
+	}
+
+	private void setPttMode(int mode) {
+		if (modemTxBusy || cwAudioTrack != null) {
+			setStatus(getString(R.string.ptt_change_after_transmit), true);
+			return;
+		}
+		if (pttMode != mode) {
+			releaseExternalPtt();
+			if (usbPttController != null) usbPttController.close(pttMode, pttActiveHigh);
+		}
+		pttMode = mode;
+		getPreferences(Context.MODE_PRIVATE).edit().putInt("pttMode", pttMode).apply();
+		updatePttMenus();
+		if (mode == PTT_MODE_OFF) {
+			setStatus(getString(R.string.ptt_disabled), true);
+		} else if (usbPttController != null && !usbPttController.isConnected()) {
+			if (usbPttVendorId >= 0 && usbPttProductId >= 0) reconnectSavedUsbPttDevice();
+			else showUsbPttDevicePicker();
+		}
+	}
+
+	private void setPttPolarity(boolean activeHigh) {
+		if (modemTxBusy || cwAudioTrack != null) {
+			setStatus(getString(R.string.ptt_change_after_transmit), true);
+			return;
+		}
+		pttActiveHigh = activeHigh;
+		getPreferences(Context.MODE_PRIVATE).edit().putBoolean("pttActiveHigh", activeHigh).apply();
+		if (usbPttController != null && usbPttController.isConnected()) {
+			try { usbPttController.setTransmit(false, pttMode, pttActiveHigh); }
+			catch (IOException | RuntimeException failure) { setStatus(getString(R.string.ptt_usb_line_error), true); }
+		}
+		updatePttMenus();
+	}
+
+	private boolean beginExternalPtt() {
+		if (pttMode == PTT_MODE_OFF) return true;
+		if (usbPttController == null || !usbPttController.isConnected()) {
+			setStatus(getString(R.string.ptt_usb_not_connected), true);
+			return false;
+		}
+		try {
+			if (!usbPttController.setTransmit(true, pttMode, pttActiveHigh)) {
+				setStatus(getString(R.string.ptt_usb_line_error), true);
+				return false;
+			}
+			// Give the radio/interface a short key-up interval before the first modem or CW sample.
+			SystemClock.sleep(120L);
+			return true;
+		} catch (IOException | RuntimeException failure) {
+			setStatus(getString(R.string.ptt_usb_line_error), true);
+			usbPttController.close(pttMode, pttActiveHigh);
+			return false;
+		}
+	}
+
+	private void releaseExternalPtt() {
+		if (pttMode == PTT_MODE_OFF || usbPttController == null || !usbPttController.isConnected()) return;
+		try {
+			usbPttController.setTransmit(false, pttMode, pttActiveHigh);
+		} catch (IOException | RuntimeException failure) {
+			usbPttController.close(pttMode, pttActiveHigh);
+			if (activityResumed) setStatus(getString(R.string.ptt_usb_line_error), true);
+		}
+	}
+
 	private void updateAudioRouteMenus() {
 		if (menu == null) return;
 		int inputId = inputAudioRoute == AudioRoutePolicy.WIRED_HEADSET ? R.id.action_input_route_wired
@@ -1313,6 +1550,14 @@ public class MainActivity extends AppCompatActivity {
 				: outputAudioRoute == AudioRoutePolicy.PHONE_BUILT_IN ? R.id.action_output_route_builtin : R.id.action_output_route_auto;
 		menu.findItem(inputId).setChecked(true);
 		menu.findItem(outputId).setChecked(true);
+	}
+
+	private void updatePttMenus() {
+		if (menu == null) return;
+		int checked = pttMode == PTT_MODE_RTS ? R.id.action_ptt_usb_rts
+				: pttMode == PTT_MODE_DTR ? R.id.action_ptt_usb_dtr : R.id.action_ptt_off;
+		menu.findItem(checked).setChecked(true);
+		menu.findItem(R.id.action_ptt_invert).setChecked(!pttActiveHigh);
 	}
 
 	private void updateAudioSourceMenu() {
@@ -1374,6 +1619,7 @@ public class MainActivity extends AppCompatActivity {
 		updateRecordChannelMenu();
 		updateAudioSourceMenu();
 		updateAudioRouteMenus();
+		updatePttMenus();
 		updateNoiseSymbolsMenu();
 		updateRepeaterDelayMenu();
 		updateRepeaterDebounceMenu();
@@ -1559,6 +1805,11 @@ public class MainActivity extends AppCompatActivity {
 			setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION);
 			return true;
 		}
+		if (id == R.id.action_ptt_off) { setPttMode(PTT_MODE_OFF); return true; }
+		if (id == R.id.action_ptt_usb_rts) { setPttMode(PTT_MODE_RTS); return true; }
+		if (id == R.id.action_ptt_usb_dtr) { setPttMode(PTT_MODE_DTR); return true; }
+		if (id == R.id.action_ptt_select_usb) { showUsbPttDevicePicker(); return true; }
+		if (id == R.id.action_ptt_invert) { setPttPolarity(!pttActiveHigh); return true; }
 		if (id == R.id.action_input_route_auto) { setInputAudioRoute(AudioRoutePolicy.SYSTEM_DEFAULT); return true; }
 		if (id == R.id.action_input_route_wired) { setInputAudioRoute(AudioRoutePolicy.WIRED_HEADSET); return true; }
 		if (id == R.id.action_input_route_usb) { setInputAudioRoute(AudioRoutePolicy.USB_AUDIO); return true; }
@@ -2303,7 +2554,18 @@ public class MainActivity extends AppCompatActivity {
 			if (written != outputBuffer.length) { abortModemTransmission(audioTrack); return false; }
 			txFramesWritten += written / (outputChannel == 0 ? 1 : 2);
 		}
-		audioTrack.play();
+		if (!beginExternalPtt()) {
+			abortModemTransmissionOnMainThread(audioTrack);
+			return false;
+		}
+		try {
+			audioTrack.play();
+		} catch (RuntimeException playbackFailure) {
+			releaseExternalPtt();
+			abortModemTransmissionOnMainThread(audioTrack);
+			setStatus(getString(R.string.ptt_audio_start_failed), true);
+			return false;
+		}
 		setStatus(getString(R.string.transmitting));
 		return true;
 	}
@@ -2592,6 +2854,7 @@ public class MainActivity extends AppCompatActivity {
 						// A marker callback can be queued just before onPause() releases
 						// this track. Never let that stale callback release a newer CW ID.
 						if (cwAudioTrack != track) return;
+						releaseExternalPtt();
 						try { track.stop(); } catch (IllegalStateException ignored) { }
 						try { track.release(); } catch (IllegalStateException ignored) { }
 						cwAudioTrack = null;
@@ -2611,10 +2874,13 @@ public class MainActivity extends AppCompatActivity {
 				}
 				@Override public void onPeriodicNotification(AudioTrack track) { }
 			});
+			if (!beginExternalPtt()) throw new IllegalStateException("External PTT is unavailable");
 			cwAudioTrack.play();
 			setStatus(getString(R.string.cw_id_transmitting), true);
 		} catch (Exception e) {
+			releaseExternalPtt();
 			if (cwAudioTrack != null) { try { cwAudioTrack.release(); } catch (Exception ignored) { } cwAudioTrack = null; }
+			cwManualPending = cwManualPending || cwActiveManual;
 			cwActiveManual = false;
 			setStatus(getString(R.string.cw_id_audio_error), true);
 			resumeListeningOrControl();
@@ -2930,6 +3196,8 @@ public class MainActivity extends AppCompatActivity {
 	protected void onResume() {
 		activityResumed = true;
 		registerAudioDeviceCallback();
+		registerUsbPttReceiver();
+		reconnectSavedUsbPttDevice();
 		applyAudioDeviceRoutes(false);
 		if (cwTimer != null) {
 			handler.removeCallbacks(cwTimer);
@@ -2951,6 +3219,9 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onPause() {
 		activityResumed = false;
+		releaseExternalPtt();
+		if (usbPttController != null) usbPttController.close(pttMode, pttActiveHigh);
+		unregisterUsbPttReceiver();
 		unregisterAudioDeviceCallback();
 		// Drain any in-flight AudioRecord callback before inspecting TX state.
 		// Otherwise a callback can start a Parrot repeat after the interruption
@@ -3003,6 +3274,7 @@ public class MainActivity extends AppCompatActivity {
 		// Stop any modem transmission when leaving the foreground, not just a
 		// delayed Parrot start. A partially sent repeat must be eligible again.
 		if (modemTxBusy) {
+			releaseExternalPtt();
 			if (repeaterTransmissionActive) {
 				repeaterDuplicateCache.forget(stagedCall, payload);
 				addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
@@ -3049,6 +3321,7 @@ public class MainActivity extends AppCompatActivity {
 		// Preserve a manual request for the next resume. An automatic ID remains
 		// due because its next-run time is advanced only after a completed ID.
 		if (cwAudioTrack != null) {
+			releaseExternalPtt();
 			// Only re-queue an interrupted manual request. An automatic ID is
 			// already represented by its still-due nextCwIdAt timestamp.
 			cwManualPending = cwManualPending || cwActiveManual;
@@ -3067,6 +3340,9 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		releaseExternalPtt();
+		if (usbPttController != null) usbPttController.close(pttMode, pttActiveHigh);
+		unregisterUsbPttReceiver();
  synchronized (recordListener) {
 
 		if (handler != null) {
