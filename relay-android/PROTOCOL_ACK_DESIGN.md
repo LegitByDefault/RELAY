@@ -47,7 +47,9 @@ The 20-character Base32 field has a 100-bit namespace. `RelayMessageId` generate
 - Pending sender-side delivery records and receiver-side ACK control frames are stored in SharedPreferences and restored when RELAY starts. Restored ACKs observe a fresh two-second turnaround delay before transmission.
 - The tracker is bounded to 128 pending messages and rejects duplicate message IDs rather than replacing existing records.
 - The original immutable packet is retransmitted after 30, 60, and 120 seconds: four total transmissions including the initial send.
-- A retry interrupted by app pause or audio failure does not consume an attempt; its next attempt is rescheduled promptly.
+- A retry is marked in-flight when claimed, but the attempt count and next response deadline are committed only after the AudioTrack playback marker confirms the complete retry frame.
+- If app pause or audio failure interrupts the retry, the in-flight claim is cleared and the retry is rescheduled promptly without consuming an attempt. If the process dies while a retry is claimed, restore recognizes the in-flight snapshot and makes it due after a short recovery delay. This deliberately favors a possible duplicate over silently skipping a retry; receiver-side message-ID deduplication suppresses duplicate display/notification.
+- The tracker continues to read the earlier five-field preference format and the current six-field format, so the retry-state addition does not discard pending deliveries from an older installed build.
 - After the final retry's 120-second response window, the record expires and RELAY reports that confirmation was not received. It never marks an unacknowledged message delivered.
 - ACK replies take priority over scheduled retries. Queued ACKs and already-due retries also take priority over scheduled CW IDs, so station identification does not hold up delivery control traffic.
 - The receive duplicate cache is bounded to 512 entries with a six-hour in-memory retention window.
