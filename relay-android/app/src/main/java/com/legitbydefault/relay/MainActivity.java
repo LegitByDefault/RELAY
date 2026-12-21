@@ -496,6 +496,7 @@ public class MainActivity extends AppCompatActivity {
 					byte[] speechPcm = speechBridge.process(recordBuffer, samplesRead);
 					if (speechPcm.length > 0) speech.offerPcm16(speechPcm);
 				} catch (RuntimeException invalidAudioBlock) {
+					speechBridge.reset();
 					speech.markDiscontinuity();
 				}
 			}
@@ -836,6 +837,22 @@ public class MainActivity extends AppCompatActivity {
 		if (!modemTxBusy && cwAudioTrack == null) applyAudioOutputRoute(reportMissing);
 	}
 
+	private void handleAudioDevicesChanged(AudioDeviceInfo[] changedDevices) {
+		boolean inputChanged = false;
+		if (changedDevices != null) {
+			for (AudioDeviceInfo device : changedDevices) {
+				if (device != null && device.isSource()) {
+					inputChanged = true;
+					break;
+				}
+			}
+		}
+		synchronized (recordListener) {
+			if (inputChanged) markSpeechAudioDiscontinuity();
+			applyAudioDeviceRoutes(true);
+		}
+	}
+
 	private void registerAudioDeviceCallback() {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && audioManager != null && !audioDeviceCallbackRegistered) {
 			audioManager.registerAudioDeviceCallback(audioDeviceCallback, handler);
@@ -855,11 +872,8 @@ public class MainActivity extends AppCompatActivity {
 		getPreferences(Context.MODE_PRIVATE).edit().putInt("inputAudioRoute", route).apply();
 		updateAudioRouteMenus();
 		synchronized (recordListener) {
-			if (audioRecord != null) {
-				SpokenCallsignRuntime runtime = spokenRuntime;
-				if (runtime != null) runtime.markDiscontinuity();
-				applyAudioInputRoute(audioRecord, true);
-			}
+			markSpeechAudioDiscontinuity();
+			if (audioRecord != null) applyAudioInputRoute(audioRecord, true);
 		}
 	}
 
@@ -1066,10 +1080,10 @@ public class MainActivity extends AppCompatActivity {
 		usbPttController = new UsbSerialPttController(this);
 		audioDeviceCallback = new AudioDeviceCallback() {
 			@Override public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
-				if (handler != null) handler.post(() -> applyAudioDeviceRoutes(true));
+				if (handler != null) handler.post(() -> handleAudioDevicesChanged(addedDevices));
 			}
 			@Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
-				if (handler != null) handler.post(() -> applyAudioDeviceRoutes(true));
+				if (handler != null) handler.post(() -> handleAudioDevicesChanged(removedDevices));
 			}
 		};
 		exportDocumentLauncher = registerForActivityResult(new ActivityResultContracts.CreateDocument("text/plain"), uri -> {
@@ -3058,6 +3072,13 @@ public class MainActivity extends AppCompatActivity {
 		});
 	}
 
+	private void markSpeechAudioDiscontinuity() {
+		SpeechAudioBridge bridge = speechAudioBridge;
+		if (bridge != null) bridge.reset();
+		SpokenCallsignRuntime runtime = spokenRuntime;
+		if (runtime != null) runtime.markDiscontinuity();
+	}
+
 	private void updateSpeechAudioBridge() {
 		if (!spokenCallsignEnabled || spokenRuntime == null || recordChannel == 4) {
 			speechAudioBridge = null;
@@ -3223,8 +3244,7 @@ public class MainActivity extends AppCompatActivity {
 			handler.removeCallbacks(cwTimer);
 			handler.post(cwTimer);
 		}
-		SpokenCallsignRuntime speechAtResume = spokenRuntime;
-		if (speechAtResume != null) speechAtResume.markDiscontinuity();
+		markSpeechAudioDiscontinuity();
 		if (!modemTxBusy && cwAudioTrack == null) resumeListeningOrControl();
 		scheduleDeliveryRetryCheck(1000L);
 		super.onResume();
@@ -3247,8 +3267,7 @@ public class MainActivity extends AppCompatActivity {
 		// Otherwise a callback can start a Parrot repeat after the interruption
 		// checks below have already run.
 		stopListening();
-		SpokenCallsignRuntime speechAtPause = spokenRuntime;
-		if (speechAtPause != null) speechAtPause.markDiscontinuity();
+		markSpeechAudioDiscontinuity();
 		// Read decoder state only after stopListening() drains the callback lock;
 		// the final callback may have entered STATUS_SYNC while pause was waiting.
 		boolean interruptedDecode = decoderBusy;
