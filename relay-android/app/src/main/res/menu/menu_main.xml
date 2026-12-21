@@ -162,6 +162,22 @@
 					</group>
 				</menu>
 			</item>
+			<item android:title="@string/audio_input_device">
+				<menu><group android:checkableBehavior="single">
+					<item android:id="@+id/action_input_route_auto" android:title="@string/audio_route_auto" />
+					<item android:id="@+id/action_input_route_wired" android:title="@string/audio_route_wired" />
+					<item android:id="@+id/action_input_route_usb" android:title="@string/audio_route_usb" />
+					<item android:id="@+id/action_input_route_builtin" android:title="@string/audio_route_builtin_input" />
+				</group></menu>
+			</item>
+			<item android:title="@string/audio_output_device">
+				<menu><group android:checkableBehavior="single">
+					<item android:id="@+id/action_output_route_auto" android:title="@string/audio_route_auto" />
+					<item android:id="@+id/action_output_route_wired" android:title="@string/audio_route_wired" />
+					<item android:id="@+id/action_output_route_usb" android:title="@string/audio_route_usb" />
+					<item android:id="@+id/action_output_route_builtin" android:title="@string/audio_route_builtin_output" />
+				</group></menu>
+			</item>
 			<item
 				android:id="@+id/action_show_spectrum"
 				android:title="@string/spectrum_analyzer" />
