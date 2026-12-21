@@ -17,13 +17,8 @@
 	<string name="notification_settings">Incoming Notifications</string>
 	<string name="spoken_callsign_title">Spoken Callsign Recognition</string>
 	<string name="spoken_callsign_enable">Enable spoken callsign recognition</string>
-	<string name="spoken_callsign_enable_description">Uses the existing microphone stream and an offline speech model to listen for callsigns. Audio is processed on this device and is not uploaded or saved. Recognition requires the downloaded model and additional memory.</string>
-	<string name="spoken_callsign_download_description">RELAY needs to download the small US-English offline speech model (approximately 40 MB). It is stored privately on this device and used offline afterward. Audio is processed locally and is not uploaded or saved. Download now?</string>
-	<string name="spoken_callsign_download_enable">Download and enable</string>
+	<string name="spoken_callsign_enable_description">Uses the existing microphone stream and the speech model included in RELAY to listen for callsigns. The model is installed locally from the app package; no internet connection or separate download is required. Audio is processed on this device and is not uploaded or saved. Speech recognition uses additional memory.</string>
 	<string name="spoken_callsign_preparing">Preparing offline speech recognition…</string>
-	<string name="spoken_callsign_downloading">Downloading model: %1$s of %2$s</string>
-	<string name="spoken_callsign_downloading_unknown">Downloading model: %1$s</string>
-	<string name="spoken_callsign_model_missing">Offline speech model is not installed.</string>
 	<string name="spoken_callsign_ready">Spoken callsign recognition enabled (offline).</string>
 	<string name="spoken_callsign_disabled">Spoken callsign recognition disabled.</string>
 	<string name="spoken_callsign_analytic_unavailable">Spoken callsign recognition is unavailable in Analytic input mode.</string>
@@ -201,7 +196,7 @@ The data recorded from the microphone is used to feed the COFDMTV decoder and sp
 RELAY uses a small temporary buffer in volatile memory and constantly overwrites that buffer with new data from the microphone.
 The resulting text message from the COFDMTV decoder is stored in persistent storage on your device.
 
-Spoken callsign recognition is optional. When enabled, RELAY processes the same microphone stream locally using an offline speech model that you choose to download. Audio is not uploaded or stored. The model download is the only network access required for this feature; after installation, recognition works offline. Confirmed callsigns may be retained in your local contacts when automatic callsign retention is enabled.</string>
+Spoken callsign recognition is optional. When enabled, RELAY processes the same microphone stream locally using an offline speech model that you choose to download. Audio is not uploaded or stored. The speech model is bundled with the app and installed locally on first use; no network access is required for recognition. Confirmed callsigns may be retained in your local contacts when automatic callsign retention is enabled.</string>
 	<string name="about">About RELAY</string>
 	<string name="about_text">RELAY %1$s\nDeveloper: LegitByDefault\nOriginal modem implementation copyright 2022 Ahmet Inan, aicodix GmbH
 \n\nPlease read DISCLAIMER at the bottom of this page.
