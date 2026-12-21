@@ -174,6 +174,34 @@ final class RelayDeliveryTracker {
         return pending.containsKey(messageId);
     }
 
+    /** Restore an interrupted retry to a short retry window without counting it as sent. */
+    synchronized void retryTransmissionFailed(String messageId, long nowMillis) {
+        Pending item = pending.get(messageId);
+        if (item == null) return;
+        if (item.attempts > 1) item.attempts--;
+        item.nextAttemptAt = nowMillis + 1000L;
+    }
+
+    /** Remove entries whose final response window has elapsed, without claiming delivery. */
+    synchronized List<String> takeExpired(long nowMillis) {
+        ArrayList<String> expired = new ArrayList<>();
+        Iterator<Map.Entry<String, Pending>> iterator = pending.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Pending item = iterator.next().getValue();
+            if (item.attempts >= MAX_ATTEMPTS && nowMillis >= item.nextAttemptAt) {
+                expired.add(item.messageId);
+                iterator.remove();
+            }
+        }
+        return expired;
+    }
+
+    synchronized long nextAttemptAt() {
+        long next = Long.MAX_VALUE;
+        for (Pending item : pending.values()) next = Math.min(next, item.nextAttemptAt);
+        return next;
+    }
+
     synchronized int size() {
         return pending.size();
     }

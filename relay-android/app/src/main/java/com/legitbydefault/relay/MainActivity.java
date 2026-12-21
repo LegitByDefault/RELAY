@@ -108,6 +108,9 @@ public class MainActivity extends AppCompatActivity {
 	private RelayDeliveryTracker deliveryTracker;
 	private final RelayReceiveDedupCache receiveDedupCache = new RelayReceiveDedupCache();
 	private final ArrayDeque<byte[]> pendingControlPackets = new ArrayDeque<>();
+	private final ArrayDeque<RelayDeliveryTracker.Retry> pendingRetries = new ArrayDeque<>();
+	private Runnable deliveryRetryTimer;
+	private String pendingTxRetryId;
 	private byte[] pendingTxPacket;
 	private String pendingTxDestination;
 	private String pendingTxMessageId;
@@ -230,6 +233,9 @@ public class MainActivity extends AppCompatActivity {
 		if (repeaterTransmissionActive) {
 			repeaterDuplicateCache.forget(stagedCall, payload);
 			addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
+		} else if (pendingTxRetryId != null) {
+			deliveryTracker.retryTransmissionFailed(pendingTxRetryId, System.currentTimeMillis());
+			persistDeliveryTracker();
 		} else if (pendingTxControl && pendingTxPacket != null) {
 			pendingControlPackets.addFirst(Arrays.copyOf(pendingTxPacket, pendingTxPacket.length));
 		} else {
@@ -245,7 +251,11 @@ public class MainActivity extends AppCompatActivity {
 		pendingTxMessageId = null;
 		pendingTxRequestAck = false;
 		pendingTxControl = false;
-		resumeListeningOrControl();
+		pendingTxRetryId = null;
+		if (activityResumed) handler.postDelayed(() -> {
+			resumeListeningOrControl();
+			scheduleDeliveryRetryCheck(1000L);
+		}, 1000L);
 	}
 
 	private void finishModemTransmission() {
@@ -256,8 +266,12 @@ public class MainActivity extends AppCompatActivity {
 		} else if (pendingTxText != null) {
 			if (pendingTxText.isEmpty())
 				addLine(callSign.trim(), getString(R.string.sent_ping));
-			else
-				addMessage(callSign.trim(), getString(R.string.transmitted), pendingTxText);
+			else {
+				String sentInfo = pendingTxDestination == null
+						? getString(R.string.transmitted)
+						: getString(R.string.transmitted_to, pendingTxDestination);
+				addMessage(callSign.trim(), sentInfo, pendingTxText);
+			}
 		}
 		if (pendingTxRequestAck && pendingTxPacket != null) {
 			try {
@@ -276,10 +290,12 @@ public class MainActivity extends AppCompatActivity {
 		pendingTxMessageId = null;
 		pendingTxRequestAck = false;
 		pendingTxControl = false;
+		pendingTxRetryId = null;
 		handler.postDelayed(() -> {
 			if (!activityResumed) return;
 			if (cwManualPending || (cwAutoEnabled && nextCwIdAt > 0 && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
 			else resumeListeningOrControl();
+			scheduleDeliveryRetryCheck(1000L);
 		}, 1000);
 	}
 
@@ -460,7 +476,11 @@ public class MainActivity extends AppCompatActivity {
 								if (packet != null && packet.acknowledgement) {
 									if (deliveryTracker.acknowledge(sender, callSign, packet)) {
 										persistDeliveryTracker();
-										handler.post(() -> addLine(sender, getString(R.string.delivery_confirmed)));
+										handler.post(() -> {
+											addLine(sender, getString(R.string.delivery_confirmed));
+											pumpControlPackets();
+											scheduleDeliveryRetryCheck(1000L);
+										});
 									}
 								} else if (packet != null && packet.destination.equals(callSign.trim().toUpperCase(Locale.US))) {
 									final String receivedText = packet.message;
@@ -1824,9 +1844,7 @@ public class MainActivity extends AppCompatActivity {
 		dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
 			String text = edit.getText().toString();
 			String target = destination.getText().toString().trim().toUpperCase(Locale.US);
-			if (target.isEmpty()) {
-				transmitMessage(text);
-			} else {
+			if (!target.isEmpty()) {
 				if (!CallsignPolicy.isValid(target, callSignOpenMode)) {
 					destination.setError(getString(callSignOpenMode ? R.string.callsign_policy_invalid_open : R.string.callsign_policy_invalid_fcc));
 					return;
@@ -1835,9 +1853,10 @@ public class MainActivity extends AppCompatActivity {
 					edit.setError(getString(R.string.direct_message_too_long));
 					return;
 				}
-				transmitDirectMessage(target, text, requestAck.isChecked());
 			}
 			if (temp == null) draftText = "";
+			if (target.isEmpty()) transmitMessage(text);
+			else transmitDirectMessage(target, text, requestAck.isChecked());
 			dialog.dismiss();
 		});
 		dialog.setOnDismissListener(d -> {
@@ -1899,7 +1918,7 @@ public class MainActivity extends AppCompatActivity {
 		try {
 			String id = RelayMessageId.generate();
 			byte[] packet = RelayPacketCodec.encodeData(destination, id, requestAck, message);
-			startModemTransmission(packet, message, destination, id, requestAck, false);
+			startModemTransmission(packet, message, destination, id, requestAck, false, null);
 		} catch (IllegalArgumentException invalid) {
 			setStatus(getString(R.string.direct_message_invalid), true);
 		}
@@ -1907,11 +1926,11 @@ public class MainActivity extends AppCompatActivity {
 
 	private void transmitMessage(String message) {
 		byte[] mesg = Arrays.copyOf(message.getBytes(StandardCharsets.UTF_8), payload.length);
-		startModemTransmission(mesg, message, null, null, false, false);
+		startModemTransmission(mesg, message, null, null, false, false, null);
 	}
 
 	private boolean startModemTransmission(byte[] modemPayload, String message, String destination,
-			String messageId, boolean requestAck, boolean control) {
+			String messageId, boolean requestAck, boolean control, String retryMessageId) {
 		if (cwAudioTrack != null) {
 			if (!control && message != null && !message.isEmpty()) draftText = message;
 			setStatus(getString(R.string.cw_id_busy), true);
@@ -1926,11 +1945,12 @@ public class MainActivity extends AppCompatActivity {
 		txDrainPending = false;
 		txFramesWritten = Integer.toUnsignedLong(audioTrack.getPlaybackHeadPosition());
 		pendingTxText = control ? null : message;
-		pendingTxPacket = (control || requestAck) ? Arrays.copyOf(modemPayload, payload.length) : null;
+		pendingTxPacket = (control || requestAck || retryMessageId != null) ? Arrays.copyOf(modemPayload, payload.length) : null;
 		pendingTxDestination = destination;
 		pendingTxMessageId = messageId;
 		pendingTxRequestAck = requestAck;
 		pendingTxControl = control;
+		pendingTxRetryId = retryMessageId;
 		stopListening();
 		configureEncoder(Arrays.copyOf(modemPayload, payload.length), callTerm(), carrierFrequency, noiseSymbols, fancyHeader);
 		for (int i = 0; i < 5; ++i) {
@@ -1959,17 +1979,64 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void pumpControlPackets() {
-		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null || pendingControlPackets.isEmpty())
+		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return;
+		if (!pendingControlPackets.isEmpty()) {
+			byte[] packet = pendingControlPackets.removeFirst();
+			startModemTransmission(packet, null, null, null, false, true, null);
 			return;
-		byte[] packet = pendingControlPackets.removeFirst();
-		if (!startModemTransmission(packet, null, null, null, false, true))
-			pendingControlPackets.addFirst(packet);
+		}
+		while (!pendingRetries.isEmpty()) {
+			RelayDeliveryTracker.Retry retry = pendingRetries.removeFirst();
+			if (!deliveryTracker.isPending(retry.messageId)) continue;
+			startModemTransmission(retry.payload, null, retry.destination, retry.messageId,
+					false, false, retry.messageId);
+			return;
+		}
 	}
 
 	private void resumeListeningOrControl() {
 		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return;
-		if (!pendingControlPackets.isEmpty()) pumpControlPackets();
+		if (!pendingControlPackets.isEmpty() || !pendingRetries.isEmpty()) pumpControlPackets();
 		else startListening();
+	}
+
+	private void scheduleDeliveryRetryCheck(long delayMillis) {
+		if (handler == null || !activityResumed) return;
+		if (deliveryRetryTimer == null) deliveryRetryTimer = () -> {
+			deliveryRetryTimer = null;
+			runDeliveryRetryCheck();
+		};
+		handler.removeCallbacks(deliveryRetryTimer);
+		handler.postDelayed(deliveryRetryTimer, Math.max(250L, delayMillis));
+	}
+
+	private void runDeliveryRetryCheck() {
+		if (!activityResumed) return;
+		if (modemTxBusy || decoderBusy || cwAudioTrack != null) {
+			scheduleDeliveryRetryCheck(1000L);
+			return;
+		}
+		if (!pendingControlPackets.isEmpty() || !pendingRetries.isEmpty()) {
+			pumpControlPackets();
+			return;
+		}
+		long now = System.currentTimeMillis();
+		List<String> expired = deliveryTracker.takeExpired(now);
+		List<RelayDeliveryTracker.Retry> due = deliveryTracker.takeDueRetries(now);
+		if (!expired.isEmpty()) {
+			persistDeliveryTracker();
+			for (String id : expired)
+				addLine(callSign.trim(), getString(R.string.delivery_expired, id));
+		}
+		if (!due.isEmpty()) {
+			pendingRetries.addAll(due);
+			persistDeliveryTracker();
+			pumpControlPackets();
+			return;
+		}
+		long next = deliveryTracker.nextAttemptAt();
+		if (next != Long.MAX_VALUE)
+			scheduleDeliveryRetryCheck(Math.max(1000L, Math.min(60_000L, next - now)));
 	}
 	private Set<String> getBlockedRepeaterCallsigns() {
 		String saved = getPreferences(Context.MODE_PRIVATE).getString("repeaterBlockedCallsigns", "");
@@ -2336,12 +2403,14 @@ public class MainActivity extends AppCompatActivity {
 	protected void onResume() {
 		activityResumed = true;
 		if (!modemTxBusy && cwAudioTrack == null) resumeListeningOrControl();
+		scheduleDeliveryRetryCheck(1000L);
 		super.onResume();
 	}
 
 	@Override
 	protected void onPause() {
 		activityResumed = false;
+		if (deliveryRetryTimer != null) handler.removeCallbacks(deliveryRetryTimer);
 		// Location is only needed while the composer is active; don't retain an
 		// outstanding request when the app is backgrounded.
 		if (locationListener != null) {
@@ -2368,11 +2437,16 @@ public class MainActivity extends AppCompatActivity {
 				addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
 			}
 			pendingTxText = null;
+			if (pendingTxRetryId != null) {
+				deliveryTracker.retryTransmissionFailed(pendingTxRetryId, System.currentTimeMillis());
+				persistDeliveryTracker();
+			}
 			pendingTxPacket = null;
 			pendingTxDestination = null;
 			pendingTxMessageId = null;
 			pendingTxRequestAck = false;
 			pendingTxControl = false;
+			pendingTxRetryId = null;
 			txDrainPending = false;
 			repeaterTransmissionActive = false;
 			modemTxBusy = false;
@@ -2384,6 +2458,12 @@ public class MainActivity extends AppCompatActivity {
 				} catch (IllegalStateException ignored) { }
 			}
 		}
+		// Retry records that were due but not yet transmitted must not consume an attempt.
+		while (!pendingRetries.isEmpty()) {
+			RelayDeliveryTracker.Retry retry = pendingRetries.removeFirst();
+			deliveryTracker.retryTransmissionFailed(retry.messageId, System.currentTimeMillis());
+		}
+		persistDeliveryTracker();
 		// A CW ID is a transmission too: stop it when leaving the foreground.
 		// Preserve a manual request for the next resume. An automatic ID remains
 		// due because its next-run time is advanced only after a completed ID.
@@ -2412,6 +2492,7 @@ public class MainActivity extends AppCompatActivity {
 		if (handler != null) {
 			if (statusTimer != null) handler.removeCallbacks(statusTimer);
 			if (cwTimer != null) handler.removeCallbacks(cwTimer);
+			if (deliveryRetryTimer != null) handler.removeCallbacks(deliveryRetryTimer);
 			if (repeaterStart != null) handler.removeCallbacks(repeaterStart);
 		}
 		repeaterStart = null;

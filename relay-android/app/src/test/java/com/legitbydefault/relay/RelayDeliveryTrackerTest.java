@@ -109,6 +109,36 @@ public class RelayDeliveryTrackerTest {
         assertEquals(0, tracker.size());
     }
 
+    @Test public void interruptedRetryDoesNotConsumeAnAttempt() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        tracker.track(PEER, ID, packet(), 0L);
+        RelayDeliveryTracker.Retry retry = tracker.takeDueRetries(30_000L).get(0);
+        assertEquals(2, retry.attempt);
+        tracker.retryTransmissionFailed(ID, 30_000L);
+        assertTrue(tracker.takeDueRetries(30_999L).isEmpty());
+        List<RelayDeliveryTracker.Retry> resumed = tracker.takeDueRetries(31_000L);
+        assertEquals(1, resumed.size());
+        assertEquals(2, resumed.get(0).attempt);
+    }
+
+    @Test public void expiresAfterFinalResponseWindowWithoutCallingItDelivered() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        tracker.track(PEER, ID, packet(), 0L);
+        tracker.takeDueRetries(30_000L);
+        tracker.takeDueRetries(90_000L);
+        tracker.takeDueRetries(210_000L);
+        assertTrue(tracker.takeExpired(329_999L).isEmpty());
+        assertEquals(java.util.Collections.singletonList(ID), tracker.takeExpired(330_000L));
+        assertFalse(tracker.isPending(ID));
+    }
+
+    @Test public void reportsEarliestPendingDeadline() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        assertEquals(Long.MAX_VALUE, tracker.nextAttemptAt());
+        tracker.track(PEER, ID, packet(), 5_000L);
+        assertEquals(35_000L, tracker.nextAttemptAt());
+    }
+
     private static byte[] packet() {
         return RelayPacketCodec.encodeData(PEER, ID, true, "TEST");
     }

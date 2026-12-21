@@ -118,6 +118,8 @@
 	<string name="direct_message_invalid">Could not create direct message packet.</string>
 	<string name="delivery_waiting">Awaiting delivery confirmation from %1$s</string>
 	<string name="delivery_confirmed">Delivery confirmed</string>
+	<string name="delivery_expired">No delivery confirmation received for message %1$s after three retries.</string>
+	<string name="transmitted_to">Sent direct to %1$s</string>
 	<string name="delivery_tracking_unavailable">Message sent, but delivery tracking could not be started.</string>
 	<string name="delivery_queue_full">ACK queue is full; confirmation reply was not queued.</string>
 	<string name="delivery_ack_failed">Could not create acknowledgement packet.</string>
