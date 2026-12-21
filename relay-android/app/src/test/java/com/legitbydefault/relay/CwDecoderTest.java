@@ -17,22 +17,22 @@ public class CwDecoderTest {
         "...--", "....-", ".....", "-....", "--...", "---..", "----.", "-..-."
     };
 
-    @Test public void decodesAllDashCharacterO() {
+    @Test(timeout = 10000) public void decodesAllDashCharacterO() {
         assertEquals("O", decode("O", 20, 0));
     }
 
-    @Test public void decodesAllDotCharacterS() {
+    @Test(timeout = 10000) public void decodesAllDotCharacterS() {
         assertEquals("S", decode("S", 20, 0));
     }
 
-    @Test public void decodesAcrossConfiguredToneRange() {
+    @Test(timeout = 10000) public void decodesAcrossConfiguredToneRange() {
         for (int toneHz : new int[] {300, 350, 700, 1150, 1200}) {
             String actual = decode("K6GWE", 20, 150, toneHz);
             assertTrue("tone " + toneHz + " Hz decoded=[" + actual + "]", "K6GWE".equals(actual));
         }
     }
 
-    @Test public void decodesMixedCallsignAtSeveralSpeeds() {
+    @Test(timeout = 10000) public void decodesMixedCallsignAtSeveralSpeeds() {
         for (int wpm : new int[] {10, 15, 20, 25, 30, 35, 40}) {
             String actual = decode("K6GWE", wpm, 150);
             System.out.println("CW_DIAG wpm=" + wpm + " decoded=[" + actual + "]");
@@ -40,24 +40,24 @@ public class CwDecoderTest {
         }
     }
 
-    @Test public void decodesWordSpacing() {
+    @Test(timeout = 10000) public void decodesWordSpacing() {
         assertEquals("CQ CQ", decode("CQ CQ", 20, 150));
         assertEquals("CQ CQ", decode("CQ CQ", 35, 150));
     }
 
-    @Test public void decodesPortableCallsign() {
+    @Test(timeout = 10000) public void decodesPortableCallsign() {
         assertEquals("K6GWE/P", decode("K6GWE/P", 20, 150));
         assertEquals("K6GWE/P", decode("K6GWE/P", 35, 150));
     }
 
-    @Test public void decodesStereoLeftRightAndSummedChannels() {
+    @Test(timeout = 10000) public void decodesStereoLeftRightAndSummedChannels() {
         for (int channel : new int[] {1, 2, 3}) {
             String actual = decodeStereo("K6GWE", 20, channel);
             assertTrue("stereo channel " + channel + " decoded=[" + actual + "]", "K6GWE".equals(actual));
         }
     }
 
-    @Test public void rejectsNoiseOnlyInput() {
+    @Test(timeout = 10000) public void rejectsNoiseOnlyInput() {
         CwDecoder decoder = new CwDecoder();
         Random random = new Random(17);
         for (int i = 0; i < 400; i++) {
