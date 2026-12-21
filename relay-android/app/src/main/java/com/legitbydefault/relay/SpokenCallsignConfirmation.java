@@ -77,6 +77,11 @@ final class SpokenCallsignConfirmation {
         return newlyConfirmed;
     }
 
+    /** Clears incomplete observations after an audio gap, retaining known callsigns. */
+    synchronized void resetPendingObservations() {
+        observations.clear();
+    }
+
     synchronized void reset() {
         observations.clear();
         alreadyConfirmed.clear();

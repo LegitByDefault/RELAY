@@ -36,6 +36,22 @@ public class SpeechAudioQueueTest {
     }
 
     @Test
+    public void overflowAfterTakeMarksFollowingBlockNotPreviousBlock() throws Exception {
+        SpeechAudioQueue queue = new SpeechAudioQueue(1);
+        assertTrue(queue.offer(new byte[] {1}));
+        SpeechAudioQueue.AudioBlock first = queue.takeBlock();
+        assertArrayEquals(new byte[] {1}, first.pcm);
+        assertFalse(first.discontinuity);
+
+        assertTrue(queue.offer(new byte[] {2}));
+        assertFalse(queue.offer(new byte[] {3}));
+        SpeechAudioQueue.AudioBlock afterGap = queue.takeBlock();
+        assertArrayEquals(new byte[] {3}, afterGap.pcm);
+        assertTrue(afterGap.discontinuity);
+        queue.close();
+    }
+
+    @Test
     public void clearMarksGapOnlyWhenAudioWasPending() throws Exception {
         SpeechAudioQueue queue = new SpeechAudioQueue(2);
         queue.clear();

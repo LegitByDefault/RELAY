@@ -53,11 +53,35 @@ final class SpeechAudioQueue {
     /**
      * Waits for the next block. Returns null after close and queue drain.
      */
-    synchronized byte[] take() throws InterruptedException {
+    static final class AudioBlock {
+        final byte[] pcm;
+        final boolean discontinuity;
+
+        AudioBlock(byte[] pcm, boolean discontinuity) {
+            this.pcm = pcm;
+            this.discontinuity = discontinuity;
+        }
+    }
+
+    /**
+     * Atomically associates any pending audio-gap marker with the next block.
+     * This avoids a race where a producer drops audio after take() but before
+     * a separate consumeDiscontinuity() call.
+     */
+    synchronized AudioBlock takeBlock() throws InterruptedException {
         while (blocks.isEmpty() && !closed) {
             wait();
         }
-        return blocks.pollFirst();
+        byte[] pcm = blocks.pollFirst();
+        if (pcm == null) return null;
+        boolean hadDiscontinuity = discontinuity;
+        discontinuity = false;
+        return new AudioBlock(pcm, hadDiscontinuity);
+    }
+
+    synchronized byte[] take() throws InterruptedException {
+        AudioBlock block = takeBlock();
+        return block == null ? null : block.pcm;
     }
 
     /**
@@ -90,9 +114,17 @@ final class SpeechAudioQueue {
         notifyAll();
     }
 
+    /** Stops accepting input but lets the consumer process queued audio. */
+    synchronized void finish() {
+        closed = true;
+        notifyAll();
+    }
+
+    /** Aborts immediately and discards queued audio. */
     synchronized void close() {
         closed = true;
         blocks.clear();
+        discontinuity = false;
         notifyAll();
     }
 
