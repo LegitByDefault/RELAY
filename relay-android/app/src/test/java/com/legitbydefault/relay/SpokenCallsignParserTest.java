@@ -35,6 +35,8 @@ public class SpokenCallsignParserTest {
     @Test public void avoidsTreatingCommonSentenceWordAsGmrsPrefix() {
         assertFalse(SpokenCallsignParser.extractCandidates(
                 "please call 452", CallsignRecognizer.Mode.GMRS).contains("CALL452"));
+        assertFalse(SpokenCallsignParser.extractCandidates(
+                "please call four five two", CallsignRecognizer.Mode.GMRS).contains("CALL452"));
     }
 
     @Test public void acceptsSpelledCharactersAndDigitWords() {
