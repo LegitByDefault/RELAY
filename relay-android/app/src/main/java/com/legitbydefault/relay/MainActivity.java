@@ -190,6 +190,12 @@ public class MainActivity extends AppCompatActivity {
 					usbPttController.close(pttMode, pttActiveHigh);
 					setStatus(getString(R.string.ptt_usb_disconnected), true);
 				}
+			} else if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)) {
+				if (device != null && device.getVendorId() == usbPttVendorId && device.getProductId() == usbPttProductId
+						&& PttControlPolicy.requiresUsbSerial(pttMode)) {
+					if (usbPttController.hasPermission(device)) connectUsbPttDevice(device);
+					else requestUsbPttPermission(device);
+				}
 			} else if (ACTION_USB_PTT_PERMISSION.equals(action)) {
 				boolean granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false);
 				if (granted && device != null && device.getDeviceId() == pendingUsbPttDeviceId)
@@ -900,6 +906,10 @@ public class MainActivity extends AppCompatActivity {
 		state.putInt("audioSource", audioSource);
 		state.putInt("inputAudioRoute", inputAudioRoute);
 		state.putInt("outputAudioRoute", outputAudioRoute);
+		state.putInt("pttMode", pttMode);
+		state.putBoolean("pttActiveHigh", pttActiveHigh);
+		state.putInt("usbPttVendorId", usbPttVendorId);
+		state.putInt("usbPttProductId", usbPttProductId);
 		state.putInt("carrierFrequency", carrierFrequency);
 		state.putInt("noiseSymbols", noiseSymbols);
 		state.putInt("repeaterDelay", repeaterDelay);
@@ -1015,6 +1025,10 @@ public class MainActivity extends AppCompatActivity {
 			recordRate = state.getInt("recordRate", defaultSampleRate);
 			recordChannel = state.getInt("recordChannel", defaultChannelSelect);
 			audioSource = state.getInt("audioSource", defaultAudioSource);
+			pttMode = state.getInt("pttMode", PTT_MODE_OFF);
+			pttActiveHigh = state.getBoolean("pttActiveHigh", true);
+			usbPttVendorId = state.getInt("usbPttVendorId", -1);
+			usbPttProductId = state.getInt("usbPttProductId", -1);
 			inputAudioRoute = state.getInt("inputAudioRoute", AudioRoutePolicy.SYSTEM_DEFAULT);
 			outputAudioRoute = state.getInt("outputAudioRoute", AudioRoutePolicy.SYSTEM_DEFAULT);
 			carrierFrequency = state.getInt("carrierFrequency", defaultCarrierFrequency);
@@ -1362,6 +1376,7 @@ public class MainActivity extends AppCompatActivity {
 		if (usbPttReceiverRegistered) return;
 		IntentFilter filter = new IntentFilter(ACTION_USB_PTT_PERMISSION);
 		filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+		filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
 		ContextCompat.registerReceiver(this, usbPttReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
 		usbPttReceiverRegistered = true;
 	}
@@ -3305,6 +3320,9 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		releaseExternalPtt();
+		if (usbPttController != null) usbPttController.close(pttMode, pttActiveHigh);
+		unregisterUsbPttReceiver();
  synchronized (recordListener) {
 
 		if (handler != null) {
