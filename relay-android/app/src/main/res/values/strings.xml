@@ -196,7 +196,7 @@ The data recorded from the microphone is used to feed the COFDMTV decoder and sp
 RELAY uses a small temporary buffer in volatile memory and constantly overwrites that buffer with new data from the microphone.
 The resulting text message from the COFDMTV decoder is stored in persistent storage on your device.
 
-Spoken callsign recognition is optional. When enabled, RELAY processes the same microphone stream locally using an offline speech model that you choose to download. Audio is not uploaded or stored. The speech model is bundled with the app and installed locally on first use; no network access is required for recognition. Confirmed callsigns may be retained in your local contacts when automatic callsign retention is enabled.</string>
+Spoken callsign recognition is optional. When enabled, RELAY processes the same microphone stream locally using the offline speech model bundled with RELAY. Audio is not uploaded or stored. The speech model is bundled with the app and installed locally on first use; no network access is required for recognition. Confirmed callsigns may be retained in your local contacts when automatic callsign retention is enabled.</string>
 	<string name="about">About RELAY</string>
 	<string name="about_text">RELAY %1$s\nDeveloper: LegitByDefault\nOriginal modem implementation copyright 2022 Ahmet Inan, aicodix GmbH
 \n\nPlease read DISCLAIMER at the bottom of this page.
