@@ -2573,6 +2573,7 @@ public class MainActivity extends AppCompatActivity {
 		// Drain any in-flight AudioRecord callback before inspecting TX state.
 		// Otherwise a callback can start a Parrot repeat after the interruption
 		// checks below have already run.
+		boolean interruptedDecode = decoderBusy;
 		stopListening();
 		// The decoder callback may have completed and queued its main-thread
 		// handoff immediately before stopListening() acquired the callback lock.
@@ -2581,8 +2582,14 @@ public class MainActivity extends AppCompatActivity {
 			handler.removeCallbacks(repeaterHandoff);
 			repeaterHandoff = null;
 		}
-		// A backgrounded decoder cannot finish its frame. Release any partial
-		// decode reservation so onResume can restart receive normally.
+		// A backgrounded decoder cannot finish its frame. Recreate its native
+		// state if a frame was in progress so stale symbols cannot leak into the
+		// next receive session.
+		if (interruptedDecode) {
+			destroyDecoder();
+			if (createDecoder(recordRate)) ultrasonicDecoder(ultrasonicEnabled);
+			else setStatus(getString(R.string.heap_error));
+		}
 		decoderBusy = false;
 		if (deliveryRetryTimer != null) handler.removeCallbacks(deliveryRetryTimer);
 		if (cwTimer != null) handler.removeCallbacks(cwTimer);
