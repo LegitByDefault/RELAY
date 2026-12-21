@@ -107,7 +107,7 @@ public class MainActivity extends AppCompatActivity {
 	private CwDecoder cwDecoder;
 	private CwContactBook cwContacts;
 	private RelayDeliveryTracker deliveryTracker;
-	private final RelayReceiveDedupCache receiveDedupCache = new RelayReceiveDedupCache();
+	private RelayReceiveDedupCache receiveDedupCache = new RelayReceiveDedupCache();
 	private final ArrayDeque<byte[]> pendingControlPackets = new ArrayDeque<>();
 	private final ArrayDeque<RelayDeliveryTracker.Retry> pendingRetries = new ArrayDeque<>();
 	private Runnable deliveryRetryTimer;
@@ -490,8 +490,9 @@ public class MainActivity extends AppCompatActivity {
 										handler.post(() -> enqueueAcknowledgement(sender, receivedId));
 									if (!receiveDedupCache.isDuplicateOrRemember(sender, receivedId, System.currentTimeMillis())) {
 										handler.post(() -> {
+											persistReceiveDedupCache();
 											addMessage(sender, getString(R.string.received), receivedText);
-											notifyIncomingMessage(sender, receivedText);
+												notifyIncomingMessage(sender, receivedText);
 										});
 									}
 								}
@@ -699,6 +700,12 @@ public class MainActivity extends AppCompatActivity {
 		super.onSaveInstanceState(state);
 	}
 
+	private void persistReceiveDedupCache() {
+		if (receiveDedupCache != null)
+			getPreferences(Context.MODE_PRIVATE).edit()
+				.putString("receivedPacketIds", receiveDedupCache.serialize()).apply();
+	}
+
 	private void persistDeliveryTracker() {
 		if (deliveryTracker != null)
 			getPreferences(Context.MODE_PRIVATE).edit()
@@ -724,6 +731,7 @@ public class MainActivity extends AppCompatActivity {
 		edit.putBoolean("fancyHeader", fancyHeader);
 		edit.putBoolean("repeaterMode", repeaterMode);
 		if (deliveryTracker != null) edit.putString("pendingDeliveries", deliveryTracker.serialize());
+		if (receiveDedupCache != null) edit.putString("receivedPacketIds", receiveDedupCache.serialize());
 		for (int i = 0; i < messages.getCount(); ++i)
 			edit.putString("m" + i, messages.getItem(i));
 		edit.apply();
@@ -808,6 +816,7 @@ public class MainActivity extends AppCompatActivity {
 		});
 		SharedPreferences cwPrefs = getPreferences(Context.MODE_PRIVATE);
 		deliveryTracker = RelayDeliveryTracker.restore(cwPrefs.getString("pendingDeliveries", ""));
+		receiveDedupCache = RelayReceiveDedupCache.restore(cwPrefs.getString("receivedPacketIds", ""), System.currentTimeMillis());
 		cwCallSign = cwPrefs.getString("cwCallSign", state == null ? callSign : state.getString("cwCallSign", callSign));
 		cwSpeed = cwPrefs.getInt("cwSpeed", 20);
 		cwTone = cwPrefs.getInt("cwTone", 700);

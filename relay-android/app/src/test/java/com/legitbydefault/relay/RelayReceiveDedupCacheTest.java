@@ -29,6 +29,25 @@ public class RelayReceiveDedupCacheTest {
         assertFalse(cache.isDuplicateOrRemember("W1AW", ID, 1000L + RelayReceiveDedupCache.RETENTION_MS));
     }
 
+
+    @Test public void duplicateSuppressionSurvivesSnapshotRestore() {
+        RelayReceiveDedupCache original = new RelayReceiveDedupCache();
+        assertFalse(original.isDuplicateOrRemember("W1AW", ID, 10_000L));
+        RelayReceiveDedupCache restored = RelayReceiveDedupCache.restore(original.serialize(), 11_000L);
+        assertTrue(restored.isDuplicateOrRemember("w1aw", ID, 11_000L));
+        assertEquals(1, restored.size());
+    }
+
+    @Test public void restoreDropsExpiredAndMalformedEntries() {
+        String saved = "W1AW," + ID + ",1000\\n"
+                + "K1ABC," + ID + ",90000000\\n"
+                + "BAD CALL," + ID + ",1000\\n"
+                + "W1AW,INVALID,1000";
+        RelayReceiveDedupCache restored = RelayReceiveDedupCache.restore(saved, 2000L);
+        assertEquals(1, restored.size());
+        assertTrue(restored.isDuplicateOrRemember("W1AW", ID, 2001L));
+    }
+
     @Test public void boundsCacheSize() {
         RelayReceiveDedupCache cache = new RelayReceiveDedupCache();
         String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
