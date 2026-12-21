@@ -15,7 +15,7 @@ final class AudioRoutePolicy {
      */
     static int findDeviceIndex(int[] deviceTypes, int route,
             int wiredPrimary, int wiredSecondary,
-            int usbPrimary, int usbSecondary, int builtInType) {
+            int usbPrimary, int usbSecondary, int usbTertiary, int builtInType) {
         if (deviceTypes == null || route == SYSTEM_DEFAULT) return -1;
         int first = -1, second = -1;
         switch (route) {
@@ -34,7 +34,8 @@ final class AudioRoutePolicy {
                 return -1;
         }
         for (int i = 0; i < deviceTypes.length; i++) {
-            if (deviceTypes[i] == first || (second >= 0 && deviceTypes[i] == second)) return i;
+            if (deviceTypes[i] == first || (second >= 0 && deviceTypes[i] == second)
+                    || (route == USB_AUDIO && deviceTypes[i] == usbTertiary)) return i;
         }
         return -1;
     }
