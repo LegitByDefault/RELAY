@@ -505,14 +505,6 @@ public class MainActivity extends AppCompatActivity {
 							// This callback owns the recordListener monitor. Stop input here,
 							// retain decoderBusy as the TX reservation, then hand off to UI.
 							stopListening();
-		// The decoder callback may have completed and queued its main-thread
-		// handoff immediately before stopListening() acquired the callback lock.
-		// Cancel that handoff as well as the later delayed-repeat stage.
-		if (repeaterHandoff != null) {
-			handler.removeCallbacks(repeaterHandoff);
-			repeaterHandoff = null;
-			decoderBusy = false;
-		}
 							repeaterHandoff = () -> {
 								repeaterHandoff = null;
 								decoderBusy = false;
@@ -2582,6 +2574,14 @@ public class MainActivity extends AppCompatActivity {
 		// Otherwise a callback can start a Parrot repeat after the interruption
 		// checks below have already run.
 		stopListening();
+		// The decoder callback may have completed and queued its main-thread
+		// handoff immediately before stopListening() acquired the callback lock.
+		// Cancel that handoff as well as the later delayed-repeat stage.
+		if (repeaterHandoff != null) {
+			handler.removeCallbacks(repeaterHandoff);
+			repeaterHandoff = null;
+			decoderBusy = false;
+		}
 		if (deliveryRetryTimer != null) handler.removeCallbacks(deliveryRetryTimer);
 		if (cwTimer != null) handler.removeCallbacks(cwTimer);
 		// Location is only needed while the composer is active; don't retain an
