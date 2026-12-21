@@ -22,7 +22,7 @@ public class RelayDeliveryTrackerTest {
         assertFalse(tracker.acknowledge(PEER, LOCAL, ack));
     }
 
-    @Test public void retriesUseBoundedExponentialBackoff() {
+    @Test public void retriesUseBoundedBackoffOnlyAfterPlaybackCompletes() {
         RelayDeliveryTracker tracker = new RelayDeliveryTracker();
         tracker.track(PEER, ID, packet(), 0L);
         assertTrue(tracker.takeDueRetries(29_999L).isEmpty());
@@ -32,27 +32,37 @@ public class RelayDeliveryTrackerTest {
         assertEquals(2, first.get(0).attempt);
         assertEquals(PEER, first.get(0).destination);
         assertEquals(ID, first.get(0).messageId);
+        assertEquals(Long.MAX_VALUE, tracker.nextAttemptAt());
+        assertTrue(tracker.takeDueRetries(30_001L).isEmpty());
 
+        tracker.retryTransmissionCompleted(ID, 30_000L);
+        assertEquals(90_000L, tracker.nextAttemptAt());
         assertTrue(tracker.takeDueRetries(89_999L).isEmpty());
         List<RelayDeliveryTracker.Retry> second = tracker.takeDueRetries(90_000L);
         assertEquals(1, second.size());
         assertEquals(3, second.get(0).attempt);
+        tracker.retryTransmissionCompleted(ID, 90_000L);
 
+        assertEquals(210_000L, tracker.nextAttemptAt());
         assertTrue(tracker.takeDueRetries(209_999L).isEmpty());
         List<RelayDeliveryTracker.Retry> third = tracker.takeDueRetries(210_000L);
         assertEquals(1, third.size());
         assertEquals(4, third.get(0).attempt);
+        tracker.retryTransmissionCompleted(ID, 210_000L);
         assertTrue(tracker.isPending(ID));
 
         assertTrue(tracker.takeDueRetries(329_999L).isEmpty());
-        assertTrue(tracker.takeDueRetries(330_000L).isEmpty());
+        assertTrue(tracker.takeExpired(329_999L).isEmpty());
+        List<RelayDeliveryTracker.Expired> expired = tracker.takeExpired(330_000L);
+        assertEquals(1, expired.size());
+        assertEquals(PEER, expired.get(0).destination);
+        assertEquals(ID, expired.get(0).messageId);
         assertFalse(tracker.isPending(ID));
     }
 
     @Test public void duplicateMessageIdCannotReplaceAnExistingPendingPacket() {
         RelayDeliveryTracker tracker = new RelayDeliveryTracker();
-        byte[] first = packet();
-        tracker.track(PEER, ID, first, 0L);
+        tracker.track(PEER, ID, packet(), 0L);
         byte[] replacement = RelayPacketCodec.encodeData(PEER, ID, true, "REPLACEMENT");
         assertIllegal(() -> tracker.track(PEER, ID, replacement, 1L));
         RelayDeliveryTracker.Retry retry = tracker.takeDueRetries(30_000L).get(0);
@@ -74,6 +84,7 @@ public class RelayDeliveryTrackerTest {
         RelayDeliveryTracker.Retry retry = tracker.takeDueRetries(30_000L).get(0);
         assertEquals('R', retry.payload[0]);
         retry.payload[0] = 'X';
+        tracker.retryTransmissionCompleted(ID, 30_000L);
         assertEquals('R', tracker.takeDueRetries(90_000L).get(0).payload[0]);
     }
 
@@ -81,22 +92,49 @@ public class RelayDeliveryTrackerTest {
         RelayDeliveryTracker original = new RelayDeliveryTracker();
         original.track(PEER, ID, packet(), 10_000L);
         String saved = original.serialize();
-        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(saved);
+        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(saved, 11_000L);
         assertEquals(1, restored.size());
         assertTrue(restored.isPending(ID));
         assertTrue(restored.takeDueRetries(39_999L).isEmpty());
         assertEquals(1, restored.takeDueRetries(40_000L).size());
     }
 
+    @Test public void interruptedRetryClaimSurvivesProcessRestartWithoutConsumingAttempt() {
+        RelayDeliveryTracker original = new RelayDeliveryTracker();
+        original.track(PEER, ID, packet(), 0L);
+        assertEquals(1, original.takeDueRetries(30_000L).size());
+        assertEquals(Long.MAX_VALUE, original.nextAttemptAt());
+
+        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(original.serialize(), 31_000L);
+        assertEquals(1, restored.size());
+        assertEquals(1, restored.takeDueRetries(31_999L).size() == 0 ? 0 : 1);
+        RelayDeliveryTracker.Retry retry = restored.takeDueRetries(32_000L).get(0);
+        assertEquals(2, retry.attempt);
+        restored.retryTransmissionCompleted(ID, 32_000L);
+        assertEquals(92_000L, restored.nextAttemptAt());
+    }
+
+    @Test public void restoresLegacyFiveFieldPendingDeliverySnapshots() {
+        RelayDeliveryTracker original = new RelayDeliveryTracker();
+        original.track(PEER, ID, packet(), 0L);
+        String[] fields = original.serialize().split(",", 6);
+        String legacy = fields[0] + "," + fields[1] + "," + fields[2] + ","
+                + fields[3] + "," + fields[5];
+        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(legacy, 1_000L);
+        assertTrue(restored.isPending(ID));
+        assertEquals(30_000L, restored.nextAttemptAt());
+    }
+
     @Test public void restoreSkipsMalformedRecordsAndRejectsCorruptPacketBytes() {
         RelayDeliveryTracker original = new RelayDeliveryTracker();
         original.track(PEER, ID, packet(), 0L);
         String good = original.serialize();
-        String hex = good.substring(good.lastIndexOf(',') + 1);
-        String badAttempts = PEER + "," + ID + ",9,30000," + hex;
-        String badPacket = PEER + "," + ID + ",1,30000,!" + hex.substring(1);
+        String[] fields = good.split(",", 6);
+        String hex = fields[5];
+        String badAttempts = PEER + "," + ID + ",9,30000,0," + hex;
+        String badPacket = PEER + "," + ID + ",1,30000,0,!" + hex.substring(1);
         RelayDeliveryTracker restored = RelayDeliveryTracker.restore(
-                badAttempts + "\n" + badPacket + "\nnot,a,valid,record");
+                badAttempts + "\n" + badPacket + "\nnot,a,valid,record", 1_000L);
         assertEquals(0, restored.size());
     }
 
@@ -115,6 +153,7 @@ public class RelayDeliveryTrackerTest {
         RelayDeliveryTracker.Retry retry = tracker.takeDueRetries(30_000L).get(0);
         assertEquals(2, retry.attempt);
         tracker.retryTransmissionFailed(ID, 30_000L);
+        assertEquals(31_000L, tracker.nextAttemptAt());
         assertTrue(tracker.takeDueRetries(30_999L).isEmpty());
         List<RelayDeliveryTracker.Retry> resumed = tracker.takeDueRetries(31_000L);
         assertEquals(1, resumed.size());
@@ -125,8 +164,11 @@ public class RelayDeliveryTrackerTest {
         RelayDeliveryTracker tracker = new RelayDeliveryTracker();
         tracker.track(PEER, ID, packet(), 0L);
         tracker.takeDueRetries(30_000L);
+        tracker.retryTransmissionCompleted(ID, 30_000L);
         tracker.takeDueRetries(90_000L);
+        tracker.retryTransmissionCompleted(ID, 90_000L);
         tracker.takeDueRetries(210_000L);
+        tracker.retryTransmissionCompleted(ID, 210_000L);
         assertTrue(tracker.takeExpired(329_999L).isEmpty());
         List<RelayDeliveryTracker.Expired> expired = tracker.takeExpired(330_000L);
         assertEquals(1, expired.size());
