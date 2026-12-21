@@ -420,15 +420,29 @@ public class MainActivity extends AppCompatActivity {
 					} else {
 						final int correctedBits = result;
 						handler.post(() -> setStatus(getResources().getQuantityString(R.plurals.bits_flipped, correctedBits, correctedBits), true));
-						if (repeaterMode)
+						if (repeaterMode) {
 							repeatMessage();
-						else {
+						} else {
 							final String sender = new String(stagedCall).trim();
-							final String receivedText = new String(payload).trim();
-							handler.post(() -> {
-								addMessage(sender, getString(R.string.received), receivedText);
-								notifyIncomingMessage(sender, receivedText);
-							});
+							if (RelayPacketCodec.hasMagicPrefix(payload)) {
+								// Never expose malformed v1 control data as ordinary chat text.
+								RelayPacketCodec.Packet packet = RelayPacketCodec.decode(payload);
+								if (packet != null && !packet.acknowledgement
+										&& packet.destination.equals(callSign.trim().toUpperCase(Locale.US))) {
+									final String receivedText = packet.message;
+									handler.post(() -> {
+										addMessage(sender, getString(R.string.received), receivedText);
+										notifyIncomingMessage(sender, receivedText);
+									});
+								}
+								// ACK correlation is added with the pending-delivery queue.
+							} else {
+								final String receivedText = new String(payload).trim();
+								handler.post(() -> {
+									addMessage(sender, getString(R.string.received), receivedText);
+									notifyIncomingMessage(sender, receivedText);
+								});
+							}
 						}
 					}
 					break;
@@ -1889,6 +1903,10 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		String sender = new String(stagedCall).trim().toUpperCase(Locale.US);
+		if (RelayPacketCodec.hasMagicPrefix(payload) && RelayPacketCodec.decode(payload) == null) {
+			setAudioCallbackStatus(getString(R.string.ignoring));
+			return;
+		}
 		if (getBlockedRepeaterCallsigns().contains(sender)) {
 			setAudioCallbackStatus(getString(R.string.repeater_filtered, sender));
 			return;

@@ -1,6 +1,6 @@
 # RELAY delivery acknowledgement protocol — design and codec foundation
 
-Status: **Java envelope codec and secure message-ID generator implemented; native modes 17–19 build-verified; Java packet routing and over-the-air ACKs are not implemented**
+Status: **Java envelope codec, secure message-ID generator, and initial receive filtering implemented; native modes 17–19 build-verified; ACK generation/correlation and over-the-air delivery remain unimplemented**
 
 ## Existing modem findings
 
@@ -59,7 +59,8 @@ The 20-character Base32 field has a 100-bit namespace. `RelayMessageId` generate
 2. **Build-verified:** native encoder support for modes 17–19; preserve modes 14–16 selection and coding unchanged.
 3. **Build-verified:** native decoder accepts modes 17–19 and uses the matching 85/128/170-byte polar-code configurations; operation mode was already exposed to Java.
 4. **Completed:** cryptographically random 100-bit message-ID generation and exact mode-capacity boundary tests.
-5. Parse and filter v1 packets before legacy text display and repeater paths. Invalid v1 frames must not fall through as ordinary text.
+5. **Completed:** initial receive-path v1 discrimination and destination filtering; malformed v1 frames are dropped by the repeater rather than forwarded.
+5. **Initial receive filtering implemented:** v1 data is shown only when addressed to the local callsign; ACK control frames and misaddressed packets are not shown as chat; malformed `RLY1` frames are not allowed to fall through as legacy text. Transparent repeaters validate v1 frames and forward the original payload unchanged.
 6. Add outgoing pending-delivery records, bounded retries, and duplicate receive storage.
 7. Add ACK generation and correlation, with explicit loop prevention.
 8. Add native round-trip and multi-node/repeater tests before enabling ACKs.

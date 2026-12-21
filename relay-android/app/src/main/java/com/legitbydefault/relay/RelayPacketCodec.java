@@ -68,6 +68,11 @@ final class RelayPacketCodec {
         return result;
     }
 
+    /** Identifies a v1 frame even when its remaining contents are malformed. */
+    static boolean hasMagicPrefix(byte[] modemPayload) {
+        return modemPayload != null && modemPayload.length >= MAGIC.length && hasMagic(modemPayload);
+    }
+
     /** Returns null for legacy text, malformed envelopes, bad CRCs, or invalid UTF-8. */
     static Packet decode(byte[] modemPayload) {
         if (modemPayload == null || modemPayload.length < HEADER_BYTES + CRC_BYTES) return null;

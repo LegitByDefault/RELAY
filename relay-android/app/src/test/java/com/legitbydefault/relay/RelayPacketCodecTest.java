@@ -47,6 +47,16 @@ public class RelayPacketCodecTest {
                 RelayPacketCodec.operationModeForPacket(RelayPacketCodec.encodeData("K6GWE", ID, false, repeat('L', 87))));
     }
 
+    @Test public void identifiesMalformedV1WithoutTreatingLegacyTextAsV1() {
+        byte[] valid = RelayPacketCodec.encodeData("K6GWE", ID, false, "TEST");
+        assertTrue(RelayPacketCodec.hasMagicPrefix(valid));
+        valid[5] = 'X';
+        assertTrue(RelayPacketCodec.hasMagicPrefix(valid));
+        assertNull(RelayPacketCodec.decode(valid));
+        assertFalse(RelayPacketCodec.hasMagicPrefix("RLYX ordinary text".getBytes(StandardCharsets.US_ASCII)));
+        assertFalse(RelayPacketCodec.hasMagicPrefix("HELLO".getBytes(StandardCharsets.US_ASCII)));
+    }
+
     @Test public void rejectsLegacyTextAndCorruptCrc() {
         assertNull(RelayPacketCodec.decode("HELLO".getBytes(StandardCharsets.US_ASCII)));
         byte[] bytes = RelayPacketCodec.encodeData("K6GWE", ID, true, "TEST");
