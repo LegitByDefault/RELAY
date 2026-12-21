@@ -8,47 +8,48 @@ import org.junit.Test;
 public class SpokenCallsignConfirmationTest {
     private static final CallsignRecognizer.Mode GMRS = CallsignRecognizer.Mode.GMRS;
 
-    @Test public void confirmsOnlyAfterTwoIndependentFinalTranscripts() {
+    @Test public void confirmsAfterTwoIndependentFinalTranscriptsEvenWhenTextMatches() {
         SpokenCallsignConfirmation confirmation = new SpokenCallsignConfirmation(2, 30000);
-        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 1000).isEmpty());
-        Set<String> confirmed = confirmation.observeFinalTranscript(
-                "This is Sierra Yankee Kilo Echo four five two", GMRS, 5000);
+        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 1000, 1).isEmpty());
+        Set<String> confirmed = confirmation.observeFinalTranscript("SYKE452", GMRS, 5000, 2);
         assertEquals(1, confirmed.size());
         assertTrue(confirmed.contains("SYKE452"));
     }
 
-    @Test public void duplicateCallbackCannotCountAsSecondObservation() {
+    @Test public void duplicateCallbackForSameUtteranceCannotCountTwice() {
         SpokenCallsignConfirmation confirmation = new SpokenCallsignConfirmation(2, 30000);
-        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 1000).isEmpty());
-        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 2000).isEmpty());
-        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 3000).isEmpty());
+        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 1000, 41).isEmpty());
+        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 1001, 41).isEmpty());
+        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 1002, 41).isEmpty());
+        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 2000, 42)
+                .contains("SYKE452"));
     }
 
     @Test public void confirmationExpiresOutsideWindow() {
         SpokenCallsignConfirmation confirmation = new SpokenCallsignConfirmation(2, 10000);
-        confirmation.observeFinalTranscript("SYKE452", GMRS, 1000);
-        assertTrue(confirmation.observeFinalTranscript("SYKE452 reporting", GMRS, 12000).isEmpty());
+        confirmation.observeFinalTranscript("SYKE452", GMRS, 1000, 1);
+        assertTrue(confirmation.observeFinalTranscript("SYKE452 reporting", GMRS, 12000, 2).isEmpty());
         assertEquals(1, confirmation.observeFinalTranscript(
-                "Repeating, callsign SYKE452", GMRS, 13000).size());
+                "Repeating, callsign SYKE452", GMRS, 13000, 3).size());
     }
 
     @Test public void oneCandidateCannotConfirmAnother() {
         SpokenCallsignConfirmation confirmation = new SpokenCallsignConfirmation(2, 30000);
-        confirmation.observeFinalTranscript("SYKE452", GMRS, 1000);
-        assertTrue(confirmation.observeFinalTranscript("ABCD123", GMRS, 2000).isEmpty());
+        confirmation.observeFinalTranscript("SYKE452", GMRS, 1000, 1);
+        assertTrue(confirmation.observeFinalTranscript("ABCD123", GMRS, 2000, 2).isEmpty());
         assertEquals(1, confirmation.observeFinalTranscript(
-                "SYKE452 again", GMRS, 3000).size());
+                "SYKE452 again", GMRS, 3000, 3).size());
     }
 
     @Test public void confirmedCallsignIsReportedOnlyOnceUntilReset() {
         SpokenCallsignConfirmation confirmation = new SpokenCallsignConfirmation(2, 30000);
-        confirmation.observeFinalTranscript("SYKE452", GMRS, 1000);
-        assertTrue(confirmation.observeFinalTranscript("SYKE452 again", GMRS, 2000)
+        confirmation.observeFinalTranscript("SYKE452", GMRS, 1000, 1);
+        assertTrue(confirmation.observeFinalTranscript("SYKE452 again", GMRS, 2000, 2)
                 .contains("SYKE452"));
-        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 3000).isEmpty());
+        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 3000, 3).isEmpty());
         confirmation.reset();
-        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 4000).isEmpty());
-        assertTrue(confirmation.observeFinalTranscript("SYKE452 again", GMRS, 5000)
+        assertTrue(confirmation.observeFinalTranscript("SYKE452", GMRS, 4000, 4).isEmpty());
+        assertTrue(confirmation.observeFinalTranscript("SYKE452 again", GMRS, 5000, 5)
                 .contains("SYKE452"));
     }
 
