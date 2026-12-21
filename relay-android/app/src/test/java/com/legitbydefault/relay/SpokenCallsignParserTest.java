@@ -25,6 +25,20 @@ public class SpokenCallsignParserTest {
         assertTrue(found.contains("SYKE452"));
     }
 
+    @Test public void combinesFourLetterPrefixWithGroupedDigitSuffix() {
+        assertTrue(SpokenCallsignParser.extractCandidates(
+                "station SYKE 452", CallsignRecognizer.Mode.GMRS).contains("SYKE452"));
+        assertTrue(SpokenCallsignParser.extractCandidates(
+                "station SYKE-452", CallsignRecognizer.Mode.GMRS).contains("SYKE452"));
+    }
+
+    @Test public void avoidsTreatingCommonSentenceWordAsGmrsPrefix() {
+        assertFalse(SpokenCallsignParser.extractCandidates(
+                "please call 452", CallsignRecognizer.Mode.GMRS).contains("CALL452"));
+        assertFalse(SpokenCallsignParser.extractCandidates(
+                "please call four five two", CallsignRecognizer.Mode.GMRS).contains("CALL452"));
+    }
+
     @Test public void acceptsSpelledCharactersAndDigitWords() {
         Set<String> found = SpokenCallsignParser.extractCandidates(
                 "S Y K E 4 5 2",

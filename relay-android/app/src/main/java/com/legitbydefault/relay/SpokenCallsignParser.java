@@ -4,6 +4,7 @@ import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -19,6 +20,12 @@ import java.util.regex.Pattern;
 final class SpokenCallsignParser {
     private static final Pattern TOKENS = Pattern.compile("[A-Z0-9]+(?:-[A-Z0-9]+)?");
     private static final Map<String, String> SPOKEN_CHARACTERS = new HashMap<>();
+    // Avoid treating common sentence words such as "CALL 452" as a GMRS ID.
+    private static final Set<String> COMMON_WORD_PREFIXES = new HashSet<>(java.util.Arrays.asList(
+            "BACK", "CALL", "COPY", "DOWN", "FROM", "GOOD", "HAVE", "HERE",
+            "JUST", "LIKE", "NAME", "NEXT", "OVER", "READ", "SEND", "STOP",
+            "TEST", "THAT", "THEN", "THIS", "TIME", "WELL", "WHAT", "WHEN",
+            "WILL", "WITH", "YOUR"));
 
     static {
         addLetters("ALFA", "A"); addLetters("ALPHA", "A");
@@ -66,7 +73,19 @@ final class SpokenCallsignParser {
         while (matcher.find()) tokens.add(matcher.group());
 
         // First accept compact callsigns that appear as individual transcript tokens.
-        for (String token : tokens) addIfRecognized(found, token, mode);
+        for (int i = 0; i < tokens.size(); i++) {
+            String token = tokens.get(i);
+            addIfRecognized(found, token, mode);
+
+            // Speech engines sometimes separate a four-letter GMRS prefix from
+            // its three-digit suffix, or insert a hyphen between the two.
+            if (token.matches("[A-Z]{4}-[0-9]{3}") && isPossibleGmrsPrefix(token.substring(0, 4))) {
+                addIfRecognized(found, token.replace("-", ""), mode);
+            } else if (isPossibleGmrsPrefix(token) && i + 1 < tokens.size()
+                    && tokens.get(i + 1).matches("[0-9]{3}")) {
+                addIfRecognized(found, token + tokens.get(i + 1), mode);
+            }
+        }
 
         // Then decode runs of phonetic words, individual letters and digits.
         // Unknown ordinary words break a run rather than being guessed as letters.
@@ -76,7 +95,7 @@ final class SpokenCallsignParser {
             if (decoded == null && token.matches("[A-Z0-9]")) decoded = token;
             // ASR often preserves a four-letter prefix as one word while
             // spelling the numeric suffix as separate spoken digits.
-            if (decoded == null && token.matches("[A-Z]{4}")) decoded = token;
+            if (decoded == null && isPossibleGmrsPrefix(token)) decoded = token;
             if (decoded == null) {
                 addIfRecognized(found, run.toString(), mode);
                 run.setLength(0);
@@ -90,6 +109,11 @@ final class SpokenCallsignParser {
         }
         addIfRecognized(found, run.toString(), mode);
         return found;
+    }
+
+    private static boolean isPossibleGmrsPrefix(String token) {
+        return token != null && token.matches("[A-Z]{4}")
+                && !COMMON_WORD_PREFIXES.contains(token);
     }
 
     private static void addIfRecognized(Set<String> found, String candidate,
