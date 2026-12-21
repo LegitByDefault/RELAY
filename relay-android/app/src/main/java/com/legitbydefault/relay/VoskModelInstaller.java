@@ -111,7 +111,7 @@ final class VoskModelInstaller {
                 String name = entry.getName();
                 if (++entryCount > 20000 || name == null || name.length() > 1024
                         || name.isEmpty() || name.startsWith("/")
-                        || name.indexOf('\\\\') >= 0) {
+                        || name.indexOf('\\') >= 0) {
                     throw new IOException("Model archive contains an unsafe path");
                 }
                 for (String segment : name.split("/")) {
