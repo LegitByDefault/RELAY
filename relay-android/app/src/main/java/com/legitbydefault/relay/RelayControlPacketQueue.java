@@ -20,11 +20,11 @@ final class RelayControlPacketQueue {
     synchronized boolean offerLast(byte[] packet) {
         RelayPacketCodec.Packet decoded = validate(packet);
         if (decoded == null) return false;
-        if (queuedIds.contains(decoded.messageId)) return true;
+        if (queuedIds.contains(key(decoded))) return true;
         if (packets.size() >= MAX_PENDING) return false;
         byte[] copy = Arrays.copyOf(packet, packet.length);
         packets.addLast(copy);
-        queuedIds.add(decoded.messageId);
+        queuedIds.add(key(decoded));
         return true;
     }
 
@@ -48,7 +48,7 @@ final class RelayControlPacketQueue {
         byte[] packet = packets.pollFirst();
         if (packet != null) {
             RelayPacketCodec.Packet decoded = RelayPacketCodec.decode(packet);
-            if (decoded != null) queuedIds.remove(decoded.messageId);
+            if (decoded != null) queuedIds.remove(key(decoded));
             return Arrays.copyOf(packet, packet.length);
         }
         return null;
@@ -85,6 +85,10 @@ final class RelayControlPacketQueue {
             }
         }
         return queue;
+    }
+
+    private static String key(RelayPacketCodec.Packet packet) {
+        return packet.destination + "\\u0000" + packet.messageId;
     }
 
     private static RelayPacketCodec.Packet validate(byte[] packet) {
