@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * In-memory delivery state for RELAY v1 direct messages.
+ * Persistent delivery state for RELAY v1 direct messages.
  * The caller persists conversation text separately and only tracks packets
  * for which an acknowledgement was explicitly requested.
  */
@@ -48,6 +48,7 @@ final class RelayDeliveryTracker {
         final byte[] payload;
         int attempts = 1;
         long nextAttemptAt;
+        boolean retryInFlight;
 
         Pending(String destination, String messageId, byte[] payload, long now) {
             this.destination = destination;
@@ -92,26 +93,51 @@ final class RelayDeliveryTracker {
     }
 
     /**
-     * Return due retransmissions. Backoff is 30s, 60s, then 120s.
-     * Once the fourth transmission has had its final 120s response window,
-     * the item expires and is removed without claiming delivery.
+     * Claim due retries without counting them as transmitted. A retry becomes
+     * an attempt only after its complete AudioTrack playback marker is reached.
      */
     synchronized List<Retry> takeDueRetries(long nowMillis) {
         ArrayList<Retry> due = new ArrayList<>();
-        Iterator<Pending> iterator = pending.values().iterator();
-        while (iterator.hasNext()) {
-            Pending item = iterator.next();
-            if (nowMillis < item.nextAttemptAt) continue;
-            if (item.attempts >= MAX_ATTEMPTS) {
-                iterator.remove();
-                continue;
-            }
-            item.attempts++;
-            due.add(new Retry(item.destination, item.messageId, item.payload, item.attempts));
-            long wait = Math.min(INITIAL_TIMEOUT_MS << (item.attempts - 1), INITIAL_TIMEOUT_MS * 4L);
-            item.nextAttemptAt = nowMillis + wait;
+        for (Pending item : pending.values()) {
+            if (item.retryInFlight || nowMillis < item.nextAttemptAt
+                    || item.attempts >= MAX_ATTEMPTS) continue;
+            item.retryInFlight = true;
+            due.add(new Retry(item.destination, item.messageId, item.payload, item.attempts + 1));
         }
         return due;
+    }
+
+    /** Commit a retry only after the complete modem audio frame has played. */
+    synchronized void retryTransmissionCompleted(String messageId, long nowMillis) {
+        Pending item = pending.get(messageId);
+        if (item == null || !item.retryInFlight) return;
+        item.retryInFlight = false;
+        item.attempts = Math.min(MAX_ATTEMPTS, item.attempts + 1);
+        long wait = Math.min(INITIAL_TIMEOUT_MS << (item.attempts - 1), INITIAL_TIMEOUT_MS * 4L);
+        item.nextAttemptAt = nowMillis + wait;
+    }
+
+    /** Restore an interrupted retry promptly without consuming an attempt. */
+    synchronized void retryTransmissionFailed(String messageId, long nowMillis) {
+        Pending item = pending.get(messageId);
+        if (item == null || !item.retryInFlight) return;
+        item.retryInFlight = false;
+        item.nextAttemptAt = nowMillis + 1000L;
+    }
+
+    /** Remove entries whose final response window has elapsed, without claiming delivery. */
+    synchronized List<Expired> takeExpired(long nowMillis) {
+        ArrayList<Expired> expired = new ArrayList<>();
+        Iterator<Map.Entry<String, Pending>> iterator = pending.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Pending item = iterator.next().getValue();
+            if (!item.retryInFlight && item.attempts >= MAX_ATTEMPTS
+                    && nowMillis >= item.nextAttemptAt) {
+                expired.add(new Expired(item.destination, item.messageId));
+                iterator.remove();
+            }
+        }
+        return expired;
     }
 
     /** Stable text snapshot for SharedPreferences; packet bytes are stored as hex. */
@@ -123,24 +149,31 @@ final class RelayDeliveryTracker {
                     .append(item.messageId).append(',')
                     .append(item.attempts).append(',')
                     .append(item.nextAttemptAt).append(',')
+                    .append(item.retryInFlight ? '1' : '0').append(',')
                     .append(toHex(item.payload));
         }
         return saved.toString();
     }
 
-    /** Restore only fully validated records; malformed entries are ignored. */
+    /** Restore only fully validated records; interrupted retries become due promptly. */
     static RelayDeliveryTracker restore(String saved) {
+        return restore(saved, System.currentTimeMillis());
+    }
+
+    static RelayDeliveryTracker restore(String saved, long nowMillis) {
         RelayDeliveryTracker tracker = new RelayDeliveryTracker();
         if (saved == null || saved.isEmpty()) return tracker;
         for (String line : saved.split("\\r?\\n")) {
-            String[] fields = line.split(",", 5);
-            if (fields.length != 5 || tracker.pending.size() >= MAX_PENDING) continue;
+            String[] fields = line.split(",", 6);
+            if ((fields.length != 5 && fields.length != 6)
+                    || tracker.pending.size() >= MAX_PENDING) continue;
             try {
                 String destination = fields[0];
                 String id = fields[1];
                 int attempts = Integer.parseInt(fields[2]);
                 long nextAttemptAt = Long.parseLong(fields[3]);
-                byte[] payload = fromHex(fields[4]);
+                boolean retryInFlight = fields.length == 6 && "1".equals(fields[4]);
+                byte[] payload = fromHex(fields[fields.length - 1]);
                 if (!destination.matches("[A-Z0-9]{1,9}") || !id.matches("[A-Z2-7]{20}")
                         || attempts < 1 || attempts > MAX_ATTEMPTS
                         || payload.length != RelayPacketCodec.MODEM_PAYLOAD_BYTES) continue;
@@ -150,7 +183,11 @@ final class RelayDeliveryTracker {
                         || tracker.pending.containsKey(id)) continue;
                 Pending item = new Pending(destination, id, payload, 0L);
                 item.attempts = attempts;
-                item.nextAttemptAt = nextAttemptAt;
+                item.retryInFlight = false;
+                // A process may have died after a retry was claimed but before
+                // its playback marker. Re-send it promptly rather than silently
+                // consuming an attempt or waiting through a false backoff window.
+                item.nextAttemptAt = retryInFlight ? nowMillis + 1000L : nextAttemptAt;
                 tracker.pending.put(id, item);
             } catch (RuntimeException malformed) {
                 // Ignore one bad preference record without losing valid records.
@@ -184,31 +221,10 @@ final class RelayDeliveryTracker {
         return pending.containsKey(messageId);
     }
 
-    /** Restore an interrupted retry to a short retry window without counting it as sent. */
-    synchronized void retryTransmissionFailed(String messageId, long nowMillis) {
-        Pending item = pending.get(messageId);
-        if (item == null) return;
-        if (item.attempts > 1) item.attempts--;
-        item.nextAttemptAt = nowMillis + 1000L;
-    }
-
-    /** Remove entries whose final response window has elapsed, without claiming delivery. */
-    synchronized List<Expired> takeExpired(long nowMillis) {
-        ArrayList<Expired> expired = new ArrayList<>();
-        Iterator<Map.Entry<String, Pending>> iterator = pending.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Pending item = iterator.next().getValue();
-            if (item.attempts >= MAX_ATTEMPTS && nowMillis >= item.nextAttemptAt) {
-                expired.add(new Expired(item.destination, item.messageId));
-                iterator.remove();
-            }
-        }
-        return expired;
-    }
-
     synchronized long nextAttemptAt() {
         long next = Long.MAX_VALUE;
-        for (Pending item : pending.values()) next = Math.min(next, item.nextAttemptAt);
+        for (Pending item : pending.values())
+            if (!item.retryInFlight) next = Math.min(next, item.nextAttemptAt);
         return next;
     }
 
