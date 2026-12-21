@@ -31,7 +31,7 @@ final class RelayControlPacketQueue {
     synchronized boolean offerFirst(byte[] packet) {
         RelayPacketCodec.Packet decoded = validate(packet);
         if (decoded == null) return false;
-        if (queuedIds.contains(decoded.messageId)) return true;
+        if (queuedIds.contains(key(decoded))) return true;
         if (packets.size() >= MAX_PENDING) return false;
         byte[] copy = Arrays.copyOf(packet, packet.length);
         packets.addFirst(copy);
