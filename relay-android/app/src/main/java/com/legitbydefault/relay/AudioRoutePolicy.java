@@ -27,6 +27,11 @@ final class AudioRoutePolicy {
         }
     }
 
+    /** Returns true only when Android reports the exact selected sink device. */
+    static boolean matchesSelectedDevice(int routedDeviceId, int selectedDeviceId) {
+        return selectedDeviceId >= 0 && routedDeviceId == selectedDeviceId;
+    }
+
     /**
      * Returns the first matching device index, or -1 when system routing should
      * be used or the requested device class is not currently connected.
