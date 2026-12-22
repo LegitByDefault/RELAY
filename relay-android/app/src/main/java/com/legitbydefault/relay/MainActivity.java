@@ -1121,6 +1121,7 @@ public class MainActivity extends AppCompatActivity {
 		state.putString("pendingExportText", pendingExportText);
 		state.putBoolean("fancyHeader", fancyHeader);
 		state.putBoolean("repeaterMode", repeaterMode);
+		state.putBoolean("cwManualPending", cwManualPending);
 		for (int i = 0; i < messages.getCount(); ++i)
 			state.putString("m" + i, messages.getItem(i));
 		super.onSaveInstanceState(state);
@@ -1168,6 +1169,7 @@ public class MainActivity extends AppCompatActivity {
 		edit.putString("draftText", draftText);
 		edit.putBoolean("fancyHeader", fancyHeader);
 		edit.putBoolean("repeaterMode", repeaterMode);
+		edit.putBoolean("cwManualPending", cwManualPending);
 		if (deliveryTracker != null) edit.putString("pendingDeliveries", deliveryTracker.serialize());
 		if (pendingControlPackets != null) edit.putString("pendingControlPackets", pendingControlPackets.serialize());
 		if (receiveDedupCache != null) edit.putString("receivedPacketIds", receiveDedupCache.serialize());
@@ -1210,6 +1212,7 @@ public class MainActivity extends AppCompatActivity {
 			repeaterDebounce = pref.getInt("repeaterDebounce", defaultRepeaterDebounce);
 			callSign = pref.getString("callSign", defaultCallSign);
 			callSignOpenMode = pref.getBoolean("callSignOpenMode", true);
+			cwManualPending = pref.getBoolean("cwManualPending", false);
 			draftText = pref.getString("draftText", defaultDraftText);
 			fancyHeader = pref.getBoolean("fancyHeader", defaultFancyHeader);
 			repeaterMode = pref.getBoolean("repeaterMode", defaultRepeaterMode);
@@ -1237,6 +1240,7 @@ public class MainActivity extends AppCompatActivity {
 			repeaterDebounce = state.getInt("repeaterDebounce", defaultRepeaterDebounce);
 			callSign = state.getString("callSign", defaultCallSign);
 			callSignOpenMode = state.getBoolean("callSignOpenMode", true);
+			cwManualPending = state.getBoolean("cwManualPending", false);
 			draftText = state.getString("draftText", defaultDraftText);
 			pendingExportText = state.getString("pendingExportText");
 			fancyHeader = state.getBoolean("fancyHeader", defaultFancyHeader);
