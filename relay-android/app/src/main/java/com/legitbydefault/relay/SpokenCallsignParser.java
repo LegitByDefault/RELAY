@@ -25,7 +25,7 @@ final class SpokenCallsignParser {
             "BACK", "CALL", "COPY", "DOWN", "FROM", "GOOD", "HAVE", "HERE",
             "JUST", "LIKE", "NAME", "NEXT", "OVER", "READ", "SEND", "STOP",
             "TEST", "THAT", "THEN", "THIS", "TIME", "WELL", "WHAT", "WHEN",
-            "WILL", "WITH", "YOUR"));
+            "WILL", "WITH", "YOUR", "HELP", "WIND", "ROAD", "FIRE", "SAFE"));
 
     static {
         addLetters("ALFA", "A"); addLetters("ALPHA", "A");
