@@ -703,7 +703,10 @@ public class MainActivity extends AppCompatActivity {
 	private void startListening() {
 		if (audioRecord == null) return;
 		// Invalidate any pending confirmation for a previous start/route.
-		final long generation = ++inputRouteCheckGeneration;
+		final long generation;
+		synchronized (recordListener) {
+			generation = ++inputRouteCheckGeneration;
+		}
 		inputAudioRouteReady = inputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT;
 		if (!createDecoder(recordRate)) {
 			setStatus(getString(R.string.heap_error));
@@ -716,7 +719,11 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		if (inputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT) {
-			audioRecord.read(recordBuffer, 0, recordBuffer.length);
+			// The record callback uses this same monitor. Serialize the initial
+			// settling read so it cannot race a periodic callback on recordBuffer.
+			synchronized (recordListener) {
+				audioRecord.read(recordBuffer, 0, recordBuffer.length);
+			}
 			setStatus(getString(R.string.listening));
 			return;
 		}
