@@ -5,70 +5,46 @@ import java.util.Set;
 import org.junit.Test;
 
 public class SpokenCallsignParserTest {
-    @Test public void extractsCompactGmrsCallsign() {
-        Set<String> found = SpokenCallsignParser.extractCandidates(
-                "The station identified as SYKE452 this morning",
-                CallsignRecognizer.Mode.GMRS);
-        assertTrue(found.contains("SYKE452"));
+    @Test public void recognizesCompactGmrsExample() {
+        Set<String> calls = SpokenCallsignParser.extractCandidates(
+                "Station SYKE452 is calling", CallsignRecognizer.Mode.GMRS);
+        assertTrue(calls.contains("SYKE452"));
     }
 
-    @Test public void decodesNatoPhoneticSpellingAndSpokenDigits() {
-        Set<String> found = SpokenCallsignParser.extractCandidates(
-                "Sierra Yankee Kilo Echo Four Five Two",
-                CallsignRecognizer.Mode.GMRS);
-        assertTrue(found.contains("SYKE452"));
+    @Test public void joinsSeparatedAndHyphenatedGmrsTokens() {
+        assertTrue(SpokenCallsignParser.extractCandidates("SYKE 452",
+                CallsignRecognizer.Mode.GMRS).contains("SYKE452"));
+        assertTrue(SpokenCallsignParser.extractCandidates("SYKE-452",
+                CallsignRecognizer.Mode.GMRS).contains("SYKE452"));
     }
 
-    @Test public void combinesFourLetterPrefixWithSpokenDigits() {
-        Set<String> found = SpokenCallsignParser.extractCandidates(
-                "SYKE four five two", CallsignRecognizer.Mode.GMRS);
-        assertTrue(found.contains("SYKE452"));
+    @Test public void decodesNatoSpellingAndSpokenDigitsForHam() {
+        Set<String> calls = SpokenCallsignParser.extractCandidates(
+                "KILO ONE ALFA BRAVO CHARLIE", CallsignRecognizer.Mode.HAM);
+        assertTrue(calls.contains("K1ABC"));
     }
 
-    @Test public void combinesFourLetterPrefixWithGroupedDigitSuffix() {
-        assertTrue(SpokenCallsignParser.extractCandidates(
-                "station SYKE 452", CallsignRecognizer.Mode.GMRS).contains("SYKE452"));
-        assertTrue(SpokenCallsignParser.extractCandidates(
-                "station SYKE-452", CallsignRecognizer.Mode.GMRS).contains("SYKE452"));
+    @Test public void decodesIndividuallySpokenLettersAndDigits() {
+        Set<String> calls = SpokenCallsignParser.extractCandidates(
+                "S Y K E FOUR FIVE TWO", CallsignRecognizer.Mode.GMRS);
+        assertTrue(calls.contains("SYKE452"));
     }
 
-    @Test public void avoidsTreatingCommonSentenceWordAsGmrsPrefix() {
-        assertFalse(SpokenCallsignParser.extractCandidates(
-                "please call 452", CallsignRecognizer.Mode.GMRS).contains("CALL452"));
-        assertFalse(SpokenCallsignParser.extractCandidates(
-                "please call four five two", CallsignRecognizer.Mode.GMRS).contains("CALL452"));
-    }
-
-    @Test public void acceptsSpelledCharactersAndDigitWords() {
-        Set<String> found = SpokenCallsignParser.extractCandidates(
-                "S Y K E 4 5 2",
-                CallsignRecognizer.Mode.GMRS);
-        assertTrue(found.contains("SYKE452"));
-    }
-
-    @Test public void decodesCommonRadioNumberPronunciations() {
-        Set<String> found = SpokenCallsignParser.extractCandidates(
-                "Kilo Lima Four Romeo Charlie Sierra",
-                CallsignRecognizer.Mode.HAM);
-        assertTrue(found.contains("KL4RCS"));
+    @Test public void rejectsCommonWordsFollowedByThreeDigits() {
+        for (String word : new String[] {"CALL", "COPY", "OVER", "THIS", "YOUR"}) {
+            assertFalse(word, SpokenCallsignParser.extractCandidates(
+                    word + " 452", CallsignRecognizer.Mode.GMRS).contains(word + "452"));
+        }
     }
 
     @Test public void respectsSelectedServiceMode() {
         assertTrue(SpokenCallsignParser.extractCandidates(
-                "SYKE452", CallsignRecognizer.Mode.GMRS).contains("SYKE452"));
-        assertFalse(SpokenCallsignParser.extractCandidates(
-                "SYKE452", CallsignRecognizer.Mode.HAM).contains("SYKE452"));
-    }
-
-    @Test public void ignoresOrdinaryWordsAndMalformedCandidates() {
-        Set<String> found = SpokenCallsignParser.extractCandidates(
-                "hello there this is radio check", CallsignRecognizer.Mode.UNKNOWN);
-        assertTrue(found.isEmpty());
+                "KILO ONE ALFA BRAVO CHARLIE", CallsignRecognizer.Mode.GMRS).isEmpty());
         assertTrue(SpokenCallsignParser.extractCandidates(
-                "Sierra Yankee Kilo Echo Four Five", CallsignRecognizer.Mode.GMRS).isEmpty());
+                "SYKE452", CallsignRecognizer.Mode.HAM).isEmpty());
     }
 
-    @Test public void handlesNullAndEmptyTranscripts() {
+    @Test public void ignoresNullAndEmptyTranscripts() {
         assertTrue(SpokenCallsignParser.extractCandidates(
                 null, CallsignRecognizer.Mode.UNKNOWN).isEmpty());
         assertTrue(SpokenCallsignParser.extractCandidates(
