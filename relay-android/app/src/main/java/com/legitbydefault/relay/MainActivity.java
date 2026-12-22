@@ -848,21 +848,10 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private boolean isAudioDeviceForOutputRoute(AudioDeviceInfo device) {
-		if (device == null) return false;
-		int type = device.getType();
-		switch (outputAudioRoute) {
-			case AudioRoutePolicy.WIRED_HEADSET:
-				return type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-						|| type == AudioDeviceInfo.TYPE_WIRED_HEADSET;
-			case AudioRoutePolicy.USB_AUDIO:
-				return type == AudioDeviceInfo.TYPE_USB_DEVICE
-						|| type == AudioDeviceInfo.TYPE_USB_HEADSET
-						|| type == AudioDeviceInfo.TYPE_USB_ACCESSORY;
-			case AudioRoutePolicy.PHONE_BUILT_IN:
-				return type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER;
-			default:
-				return true;
-		}
+		return device != null && AudioRoutePolicy.isOutputDeviceType(device.getType(), outputAudioRoute,
+				AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
+				AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET,
+				AudioDeviceInfo.TYPE_USB_ACCESSORY, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
 	}
 
 	private boolean activeAudioTrackMatchesSelectedOutput(AudioDeviceInfo[] removedDevices) {
