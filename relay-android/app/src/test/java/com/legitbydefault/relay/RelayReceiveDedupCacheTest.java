@@ -48,6 +48,23 @@ public class RelayReceiveDedupCacheTest {
         assertTrue(restored.isDuplicateOrRemember("W1AW", ID, 90000001L));
     }
 
+    @Test public void clockRollbackDoesNotEraseRecentDuplicateIds() {
+        RelayReceiveDedupCache cache = new RelayReceiveDedupCache();
+        assertFalse(cache.isDuplicateOrRemember("W1AW", ID, 100_000L));
+        // A different packet arrives while the device clock is behind the
+        // timestamp stored for the first packet. The first ID must remain seen.
+        assertFalse(cache.isDuplicateOrRemember("K1ABC", "BCDEFGHIJKLMNOPQRSTU", 50_000L));
+        assertTrue(cache.isDuplicateOrRemember("W1AW", ID, 50_001L));
+    }
+
+    @Test public void restorePreservesFutureDatedEntriesUntilRetentionExpires() {
+        String saved = "W1AW," + ID + ",200000";
+        RelayReceiveDedupCache restored = RelayReceiveDedupCache.restore(saved, 100_000L);
+        assertTrue(restored.isDuplicateOrRemember("W1AW", ID, 100_001L));
+        assertFalse(restored.isDuplicateOrRemember("W1AW", ID,
+                200_000L + RelayReceiveDedupCache.RETENTION_MS));
+    }
+
     @Test public void boundsCacheSize() {
         RelayReceiveDedupCache cache = new RelayReceiveDedupCache();
         String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

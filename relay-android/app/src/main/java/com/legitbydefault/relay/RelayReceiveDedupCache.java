@@ -61,7 +61,7 @@ final class RelayReceiveDedupCache {
                 long age = nowMillis - receivedAt;
                 if (!sender.matches("[A-Z0-9]{1,9}")
                         || !messageId.matches("[A-Z2-7]{20}")
-                        || age < 0 || age >= RETENTION_MS
+                        || age >= RETENTION_MS
                         || cache.seen.containsKey(sender + "\u0000" + messageId)) continue;
                 cache.seen.put(sender + "\u0000" + messageId, receivedAt);
                 while (cache.seen.size() > MAX_ENTRIES) {
@@ -80,7 +80,7 @@ final class RelayReceiveDedupCache {
         Iterator<Map.Entry<String, Long>> iterator = seen.entrySet().iterator();
         while (iterator.hasNext()) {
             long age = nowMillis - iterator.next().getValue();
-            if (age < 0 || age >= RETENTION_MS) iterator.remove();
+            if (age >= RETENTION_MS) iterator.remove();
         }
     }
 
