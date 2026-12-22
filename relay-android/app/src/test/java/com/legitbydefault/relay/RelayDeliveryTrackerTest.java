@@ -224,6 +224,28 @@ public class RelayDeliveryTrackerTest {
         assertEquals(35_000L, tracker.nextAttemptAt());
     }
 
+    @Test public void initialDeadlineSaturatesInsteadOfWrappingAtLongMax() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        tracker.track(PEER, ID, packet(), Long.MAX_VALUE - 10L);
+        assertEquals(Long.MAX_VALUE, tracker.nextAttemptAt());
+    }
+
+    @Test public void completedRetryDeadlineSaturatesInsteadOfWrappingAtLongMax() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        tracker.track(PEER, ID, packet(), 0L);
+        assertEquals(1, tracker.takeDueRetries(30_000L).size());
+        tracker.retryTransmissionCompleted(ID, Long.MAX_VALUE - 10L);
+        assertEquals(Long.MAX_VALUE, tracker.nextAttemptAt());
+    }
+
+    @Test public void failedRetryGraceDeadlineSaturatesInsteadOfWrappingAtLongMax() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        tracker.track(PEER, ID, packet(), 0L);
+        assertEquals(1, tracker.takeDueRetries(30_000L).size());
+        tracker.retryTransmissionFailed(ID, Long.MAX_VALUE - 10L);
+        assertEquals(Long.MAX_VALUE, tracker.nextAttemptAt());
+    }
+
     private static byte[] packet() {
         return RelayPacketCodec.encodeData(PEER, ID, true, "TEST");
     }
