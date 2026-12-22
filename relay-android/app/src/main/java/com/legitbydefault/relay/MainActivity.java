@@ -3574,6 +3574,7 @@ public class MainActivity extends AppCompatActivity {
 			if (statusTimer != null) handler.removeCallbacks(statusTimer);
 			if (cwTimer != null) handler.removeCallbacks(cwTimer);
 			if (deliveryRetryTimer != null) handler.removeCallbacks(deliveryRetryTimer);
+			deliveryRetryScheduledAtUptime = 0L;
 			if (repeaterStart != null) handler.removeCallbacks(repeaterStart);
 		}
 		repeaterStart = null;
