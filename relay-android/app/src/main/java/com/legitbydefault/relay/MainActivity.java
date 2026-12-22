@@ -318,8 +318,7 @@ public class MainActivity extends AppCompatActivity {
 			deliveryTracker.retryTransmissionFailed(pendingTxRetryId, System.currentTimeMillis());
 			persistDeliveryTracker();
 		} else if (pendingTxControl && pendingTxPacket != null) {
-			pendingControlPackets.offerFirst(pendingTxPacket);
-			persistControlPacketQueue();
+			restoreInterruptedControlPacket(pendingTxPacket);
 		} else {
 			if (pendingTxText != null && !pendingTxText.isEmpty()) draftText = pendingTxText;
 			addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
@@ -2749,6 +2748,15 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	/** Restore an interrupted ACK without duplicating the durable queue head. */
+	private void restoreInterruptedControlPacket(byte[] packet) {
+		if (packet == null) return;
+		byte[] queuedHead = pendingControlPackets.peekFirst();
+		if (!ControlPacketQueuePolicy.shouldPrepend(queuedHead, packet)) return;
+		pendingControlPackets.offerFirst(Arrays.copyOf(packet, packet.length));
+		persistControlPacketQueue();
+	}
+
 	private boolean pumpControlPackets() {
 		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null || !transmissionRoutesReady()) return false;
 		if (!pendingControlPackets.isEmpty()) {
@@ -3514,8 +3522,7 @@ public class MainActivity extends AppCompatActivity {
 				repeaterDuplicateCache.forget(stagedCall, payload);
 				addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
 			} else if (pendingTxControl && pendingTxPacket != null) {
-				pendingControlPackets.offerFirst(pendingTxPacket);
-				persistControlPacketQueue();
+				restoreInterruptedControlPacket(pendingTxPacket);
 			} else {
 				if (pendingTxText != null && !pendingTxText.isEmpty())
 					draftText = pendingTxText;
