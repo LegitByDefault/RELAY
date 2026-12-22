@@ -49,6 +49,12 @@ public class VoskResultParserTest {
         assertMalformed("{not-json");
     }
 
+    @Test
+    public void rejectsWhitespaceOutsideJsonGrammar() {
+        assertMalformed("{" + ((char) 0x2003) + "\"text\":\"not valid JSON\"}");
+        assertMalformed("{" + ((char) 0x000B) + "\"text\":\"not valid JSON\"}");
+    }
+
     private static void assertMalformed(String json) {
         try {
             VoskResultParser.extractText(json);
