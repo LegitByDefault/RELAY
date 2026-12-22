@@ -2974,8 +2974,9 @@ public class MainActivity extends AppCompatActivity {
 		stopListening();
 		try {
 			short[] cwToneSamples = makeCwSamples(id);
-			short[] samples = new short[outputRate * 3 + cwToneSamples.length];
-			System.arraycopy(cwToneSamples, 0, samples, outputRate * 3, cwToneSamples.length);
+			int cwLeadInFrames = 3 * ((1280 * outputRate) / 8000 + ((1280 * outputRate) / 8000) / 8);
+			short[] samples = new short[cwLeadInFrames + cwToneSamples.length];
+			System.arraycopy(cwToneSamples, 0, samples, cwLeadInFrames, cwToneSamples.length);
 			AudioAttributes cwAttributes = new AudioAttributes.Builder()
 					.setUsage(AudioAttributes.USAGE_MEDIA)
 					.setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
