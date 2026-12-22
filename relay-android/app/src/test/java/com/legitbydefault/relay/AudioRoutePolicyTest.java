@@ -38,6 +38,21 @@ public class AudioRoutePolicyTest {
                 WIRED_HEADSET, WIRED_HEADPHONES, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
     }
 
+    @Test public void outputDeviceTypeMustMatchExplicitRoute() {
+        assertTrue(AudioRoutePolicy.isOutputDeviceType(WIRED_HEADSET, AudioRoutePolicy.WIRED_HEADSET,
+                WIRED_HEADPHONES, WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+        assertTrue(AudioRoutePolicy.isOutputDeviceType(USB_ACCESSORY, AudioRoutePolicy.USB_AUDIO,
+                WIRED_HEADPHONES, WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+        assertTrue(AudioRoutePolicy.isOutputDeviceType(BUILTIN, AudioRoutePolicy.PHONE_BUILT_IN,
+                WIRED_HEADPHONES, WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+        assertFalse(AudioRoutePolicy.isOutputDeviceType(USB_DEVICE, AudioRoutePolicy.WIRED_HEADSET,
+                WIRED_HEADPHONES, WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+        assertFalse(AudioRoutePolicy.isOutputDeviceType(BUILTIN, AudioRoutePolicy.USB_AUDIO,
+                WIRED_HEADPHONES, WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+        assertTrue(AudioRoutePolicy.isOutputDeviceType(BUILTIN, AudioRoutePolicy.SYSTEM_DEFAULT,
+                WIRED_HEADPHONES, WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+    }
+
     @Test public void missingOrUnknownRouteFallsBackToSystemRouting() {
         assertEquals(-1, AudioRoutePolicy.findDeviceIndex(
                 new int[]{BUILTIN}, AudioRoutePolicy.WIRED_HEADSET,
