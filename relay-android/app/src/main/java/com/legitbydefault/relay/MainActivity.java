@@ -3369,7 +3369,10 @@ public class MainActivity extends AppCompatActivity {
 						modelDirectory = VoskModelInstaller.installBundled(bundledModel, getFilesDir());
 					}
 				}
-				SpokenCallsignRuntime created = new SpokenCallsignRuntime(modelDirectory, spokenCallsignMode,
+				// Capture the filter used by this engine so a selection change during
+				// asynchronous startup cannot leave the UI attached to a stale mode.
+				final CallsignRecognizer.Mode requestedMode = spokenCallsignMode;
+				SpokenCallsignRuntime created = new SpokenCallsignRuntime(modelDirectory, requestedMode,
 						new SpokenCallsignRuntime.Listener() {
 							@Override public void onTranscript(String transcript, Set<String> confirmed) {
 								handler.post(() -> {
@@ -3406,6 +3409,11 @@ public class MainActivity extends AppCompatActivity {
 						if (spokenCallsignProgress == progress) spokenCallsignProgress = null;
 						if (!spokenCallsignEnabled || isFinishing() || isDestroyed()) {
 							created.stop();
+							return;
+						}
+						if (requestedMode != spokenCallsignMode) {
+							created.stop();
+							startSpokenCallsignRuntime();
 							return;
 						}
 					spokenRuntime = created;
