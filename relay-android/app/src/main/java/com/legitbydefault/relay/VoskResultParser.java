@@ -153,7 +153,12 @@ final class VoskResultParser {
         }
 
         private void whitespace() {
-            while (index < json.length() && Character.isWhitespace(json.charAt(index))) index++;
+            while (index < json.length()) {
+                char c = json.charAt(index);
+                // JSON permits only space, tab, line feed, and carriage return.
+                if (c != ' ' && c != '\t' && c != '\n' && c != '\r') break;
+                index++;
+            }
         }
 
         private boolean take(char expected) {
