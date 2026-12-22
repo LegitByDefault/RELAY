@@ -39,10 +39,11 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 18. Explicit output-route readiness gating. When a wired/USB/built-in output is selected, RELAY holds modem transmissions, queued ACKs, delivery retries, and CW IDs unless that output route was successfully applied and remains available. At startup, modem and CW AudioTracks begin with a silent lead-in, then poll `getRoutedDevice()` for the exact selected sink before asserting USB serial PTT; failure aborts playback and preserves queued work. The repeater path uses the same startup route check and PTT sequence. Removing the active selected output aborts incomplete modem output and preserves pending work; a packet whose playback marker completed is not reclassified as interrupted. CW output loss stops the track, releases USB PTT, and preserves a manual ID request. System Default remains the opt-in fallback route. Android CI verifies compilation and regression tests; actual route negotiation, silence duration, PTT timing, and RF behavior remain hardware-test items.
 
 ## Build verification
-- Latest source on `main`: `01f615637e236585b4d89761d9565683d30fd529` — “Recheck selected sink after external PTT key-up”.
-- GitHub Actions run `50940567609` completed successfully on 2026-12-22. All jobs and steps passed: JVM unit regression tests, Android debug APK build, bundled Vosk model checksum verification, and APK artifact upload.
-- Artifact: `RELAY-debug-apk`, 61,620,725 bytes, artifact ID `17498248301`, expires 2027-01-05. This is a debug APK, not a release-signed build.
-- Run: https://github.com/LegitByDefault/RELAY/actions/runs/50940567609
+- Latest source on `main`: `b5dd77d55cc5a6f59161206e1a79f709c6cf14e9` — “Add regression tests for spoken callsign pipeline”.
+- GitHub Actions run `50955224768` completed successfully on 2026-12-22. All jobs and steps passed: JVM unit regression tests, Android debug APK build, bundled Vosk model checksum verification, and APK artifact upload.
+- Artifact: `RELAY-debug-apk`, 61,620,573 bytes, artifact ID `17503844084`, expires 2027-01-05. This is a debug APK, not a release-signed build.
+- Run: https://github.com/LegitByDefault/RELAY/actions/runs/50955224768
+- The current CI run also verifies new tests for compact, separated, hyphenated, and NATO-spelled callsign parsing; service-mode filtering and common-word false positives; independent finalized-utterance confirmation, expiry and discontinuity reset; and bounded speech-queue overflow, shutdown, and defensive copying.
 - The latest verified implementation checks the exact selected Android output sink after silent pre-roll, asserts external USB PTT, and checks the sink again after the PTT key-up interval for ordinary modem, Parrot repeater, and CW transmissions.
 - USB PTT detach handling closes the serial connection and aborts an active modem/CW transmission. Pause and destruction paths release PTT and stop active audio.
 - These are source-level and CI-verified behaviors. Physical audio-route negotiation, USB adapter behavior, PTT polarity/timing, cabling, and RF operation remain untested on hardware.
