@@ -22,7 +22,8 @@ Use this after installing a debug APK built from the commit being tested. Record
 - [ ] Removing a selected audio device falls back to Android routing; reconnecting it reapplies the selected route.
 - [ ] With an explicit 3.5 mm/USB/phone-speaker output selected, a missing or rejected route blocks modem, ACK/retry, and CW transmission instead of silently using another output.
 - [ ] Removing the active selected output during modem TX aborts an incomplete packet and preserves it for retry; a packet whose playback marker completed is recorded as complete.
-- [ ] Removing the active selected output during CW ID stops it and preserves a manual ID request; verify USB PTT release after PR #17 is merged.
+- [ ] Removing the active selected output during CW ID stops it, releases USB PTT, and preserves a manual ID request.
+- [ ] If the CW AudioTrack rejects the selected output route, no CW audio or PTT keying occurs and the manual ID request remains pending.
 - [ ] Reconnecting the selected output or switching to System Default resumes held queued transmissions.
 - [ ] Changing input route marks a spoken-recognition discontinuity without opening a second recorder.
 - [ ] With PTT set to Off, RELAY does not toggle USB serial lines; manual PTT and interface-controlled VOX can be used.
