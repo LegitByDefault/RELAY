@@ -698,7 +698,7 @@ public class MainActivity extends AppCompatActivity {
 		storeSettings();
 	}
 
-	private long inputRouteCheckGeneration;
+	private volatile long inputRouteCheckGeneration;
 
 	private void startListening() {
 		if (audioRecord == null) return;
