@@ -1,7 +1,9 @@
 package com.legitbydefault.relay;
 
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -14,6 +16,9 @@ import java.util.Set;
  * count as independent confirmations.
  */
 final class SpokenCallsignConfirmation {
+    static final int MAX_PENDING_CANDIDATES = 256;
+    static final int MAX_REMEMBERED_CONFIRMATIONS = 512;
+
     private static final class Observation {
         int matches;
         long lastSeenAt;
@@ -22,8 +27,10 @@ final class SpokenCallsignConfirmation {
 
     private final int requiredMatches;
     private final long confirmationWindowMs;
-    private final Map<String, Observation> observations = new HashMap<>();
-    private final Set<String> alreadyConfirmed = new HashSet<>();
+    // Insertion order lets us evict the oldest incomplete candidate under noisy input.
+    private final Map<String, Observation> observations = new LinkedHashMap<>();
+    // Remember recent confirmations to suppress repeats without unbounded lifetime growth.
+    private final Set<String> alreadyConfirmed = new LinkedHashSet<>();
 
     SpokenCallsignConfirmation(int requiredMatches, long confirmationWindowMs) {
         if (requiredMatches < 2)
@@ -51,6 +58,13 @@ final class SpokenCallsignConfirmation {
             if (alreadyConfirmed.contains(candidate)) continue;
             Observation observation = observations.get(candidate);
             if (observation == null) {
+                if (observations.size() >= MAX_PENDING_CANDIDATES) {
+                    Iterator<String> oldest = observations.keySet().iterator();
+                    if (oldest.hasNext()) {
+                        oldest.next();
+                        oldest.remove();
+                    }
+                }
                 observation = new Observation();
                 observations.put(candidate, observation);
             }
@@ -70,11 +84,20 @@ final class SpokenCallsignConfirmation {
 
             if (observation.matches >= requiredMatches) {
                 newlyConfirmed.add(candidate);
-                alreadyConfirmed.add(candidate);
+                rememberConfirmed(candidate);
                 observations.remove(candidate);
             }
         }
         return newlyConfirmed;
+    }
+
+    private void rememberConfirmed(String candidate) {
+        alreadyConfirmed.add(candidate);
+        while (alreadyConfirmed.size() > MAX_REMEMBERED_CONFIRMATIONS) {
+            Iterator<String> oldest = alreadyConfirmed.iterator();
+            oldest.next();
+            oldest.remove();
+        }
     }
 
     /** Clears incomplete observations after an audio gap, retaining known callsigns. */
