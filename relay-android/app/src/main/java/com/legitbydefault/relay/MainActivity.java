@@ -112,6 +112,7 @@ public class MainActivity extends AppCompatActivity {
 	private AudioRecord audioRecord;
 	private volatile AudioTrack audioTrack;
 	private AudioTrack cwAudioTrack;
+	private int cwMarkerFrames;
 	private TextView cwCountdown;
 	private TextView cwDecoded;
 	private CwDecoder cwDecoder;
@@ -193,12 +194,7 @@ public class MainActivity extends AppCompatActivity {
 					usbPttController.close(pttMode, pttActiveHigh);
 					if (modemTxBusy && audioTrack != null) abortModemTransmissionOnMainThread(audioTrack);
 					if (cwAudioTrack != null) {
-						cwManualPending = cwManualPending || cwActiveManual;
-						cwActiveManual = false;
-						try { cwAudioTrack.setPlaybackPositionUpdateListener(null); } catch (Exception ignored) { }
-						try { if (cwAudioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) cwAudioTrack.stop(); } catch (Exception ignored) { }
-						try { cwAudioTrack.release(); } catch (Exception ignored) { }
-						cwAudioTrack = null;
+						stopCwForInterruption();
 						if (activityResumed) resumeListeningOrControl();
 					}
 					setStatus(getString(R.string.ptt_usb_disconnected), true);
@@ -951,17 +947,39 @@ public class MainActivity extends AppCompatActivity {
 		return true;
 	}
 
+	private boolean hasReachedCwPlaybackMarker() {
+		AudioTrack track = cwAudioTrack;
+		int target = cwMarkerFrames;
+		if (track == null || target <= 0) return false;
+		try { return AudioFrameMarker.hasReached(track.getPlaybackHeadPosition(), target); }
+		catch (IllegalStateException ignored) { return false; }
+	}
+
+	/** Stop CW safely while preserving only transmissions that did not finish playing. */
+	private void stopCwForInterruption() {
+		AudioTrack track = cwAudioTrack;
+		if (track == null) return;
+		boolean completed = hasReachedCwPlaybackMarker();
+		if (!completed) cwManualPending = cwManualPending || cwActiveManual;
+		else {
+			setStatus(getString(R.string.cw_id_sent), true);
+			if (cwAutoEnabled) {
+				nextCwIdAt = System.currentTimeMillis() + cwIntervalMinutes * 60000L;
+				getPreferences(Context.MODE_PRIVATE).edit().putLong("nextCwIdAt", nextCwIdAt).apply();
+			}
+		}
+		cwActiveManual = false;
+		cwMarkerFrames = 0;
+		releaseExternalPtt();
+		try { track.setPlaybackPositionUpdateListener(null); } catch (Exception ignored) { }
+		try { if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.stop(); } catch (Exception ignored) { }
+		try { track.release(); } catch (Exception ignored) { }
+		if (cwAudioTrack == track) cwAudioTrack = null;
+	}
+
 	private void abortCwForAudioOutputLoss() {
 		if (cwAudioTrack == null) return;
-		cwManualPending = cwManualPending || cwActiveManual;
-		cwActiveManual = false;
-		try { cwAudioTrack.setPlaybackPositionUpdateListener(null); } catch (Exception ignored) { }
-		try {
-			if (cwAudioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) cwAudioTrack.stop();
-		} catch (Exception ignored) { }
-		try { cwAudioTrack.release(); } catch (Exception ignored) { }
-		cwAudioTrack = null;
-		releaseExternalPtt();
+		stopCwForInterruption();
 	}
 
 	private void applyAudioDeviceRoutes(boolean reportMissing) {
@@ -3145,6 +3163,7 @@ public class MainActivity extends AppCompatActivity {
 				throw new IllegalStateException("CW audio buffer write incomplete: " + written + "/" + samples.length);
 			if (cwAudioTrack.setNotificationMarkerPosition(samples.length) != AudioTrack.SUCCESS)
 				throw new IllegalStateException("CW playback completion marker unavailable");
+			cwMarkerFrames = samples.length;
 			cwAudioTrack.setPlaybackPositionUpdateListener(new AudioTrack.OnPlaybackPositionUpdateListener() {
 				@Override public void onMarkerReached(AudioTrack track) {
 					handler.post(() -> {
@@ -3155,6 +3174,7 @@ public class MainActivity extends AppCompatActivity {
 						try { track.stop(); } catch (IllegalStateException ignored) { }
 						try { track.release(); } catch (IllegalStateException ignored) { }
 						cwAudioTrack = null;
+						cwMarkerFrames = 0;
 						applyAudioOutputRoute(false);
 						cwActiveManual = false;
 						if (cwAutoEnabled) {
@@ -3191,6 +3211,7 @@ public class MainActivity extends AppCompatActivity {
 			if (cwAudioTrack != null) { try { cwAudioTrack.release(); } catch (Exception ignored) { } cwAudioTrack = null; }
 			cwManualPending = cwManualPending || cwActiveManual;
 			cwActiveManual = false;
+			cwMarkerFrames = 0;
 			setStatus(getString(R.string.cw_id_audio_error), true);
 			resumeListeningOrControl();
 		}
@@ -3636,18 +3657,9 @@ public class MainActivity extends AppCompatActivity {
 		// Preserve a manual request for the next resume. An automatic ID remains
 		// due because its next-run time is advanced only after a completed ID.
 		if (cwAudioTrack != null) {
-			releaseExternalPtt();
-			// Only re-queue an interrupted manual request. An automatic ID is
-			// already represented by its still-due nextCwIdAt timestamp.
-			cwManualPending = cwManualPending || cwActiveManual;
-			cwActiveManual = false;
-			try {
-				cwAudioTrack.setPlaybackPositionUpdateListener(null);
-				if (cwAudioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING)
-					cwAudioTrack.stop();
-			} catch (IllegalStateException ignored) { }
-			try { cwAudioTrack.release(); } catch (IllegalStateException ignored) { }
-			cwAudioTrack = null;
+			// The playback marker may have been reached while its callback waits
+			// behind this lifecycle event. Do not requeue a completed manual ID.
+			stopCwForInterruption();
 		}
 		storeSettings();
 		super.onPause();
