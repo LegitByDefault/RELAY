@@ -698,40 +698,62 @@ public class MainActivity extends AppCompatActivity {
 		storeSettings();
 	}
 
+	private long inputRouteCheckGeneration;
+
 	private void startListening() {
-		if (audioRecord != null) {
-			// Do not feed decoder or speech recognition until an explicit source is confirmed.
-			inputAudioRouteReady = inputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT;
-			// Recreate only if the decoder was discarded during pause recovery;
-			// createDecoder() is a no-op when the configured decoder is healthy.
-			if (!createDecoder(recordRate)) {
-				setStatus(getString(R.string.heap_error));
-				return;
-			}
-			ultrasonicDecoder(ultrasonicEnabled);
-			audioRecord.startRecording();
-			if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
-				// A preferred input is only a request. Confirm Android actually
-				// routed this recorder to the selected physical device before
-				// consuming audio, otherwise RELAY could silently listen to the
-				// phone microphone while an external interface was selected.
-				if (!awaitSelectedAudioInput(audioRecord, 500L)) {
-					inputAudioRouteReady = false;
-					try { audioRecord.stop(); } catch (IllegalStateException ignored) { }
-					setStatus(getString(R.string.audio_route_unavailable), true);
-					return;
-				}
-				inputAudioRouteReady = true;
-				audioRecord.read(recordBuffer, 0, recordBuffer.length);
-				setStatus(getString(R.string.listening));
-			} else {
-				setStatus(getString(R.string.audio_recording_error));
-			}
+		if (audioRecord == null) return;
+		// Invalidate any pending confirmation for a previous start/route.
+		final long generation = ++inputRouteCheckGeneration;
+		inputAudioRouteReady = inputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT;
+		if (!createDecoder(recordRate)) {
+			setStatus(getString(R.string.heap_error));
+			return;
 		}
+		ultrasonicDecoder(ultrasonicEnabled);
+		audioRecord.startRecording();
+		if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+			setStatus(getString(R.string.audio_recording_error));
+			return;
+		}
+		if (inputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT) {
+			audioRecord.read(recordBuffer, 0, recordBuffer.length);
+			setStatus(getString(R.string.listening));
+			return;
+		}
+		// AudioRecord.getRoutedDevice() may not be populated immediately after
+		// startRecording(). Confirm asynchronously so route negotiation never
+		// blocks the UI thread or holds the record-listener lock for 500 ms.
+		confirmSelectedAudioInput(audioRecord, generation,
+				SystemClock.elapsedRealtime() + 500L);
+	}
+
+	private void confirmSelectedAudioInput(AudioRecord record, long generation, long deadline) {
+		if (record == null || record != audioRecord || generation != inputRouteCheckGeneration)
+			return;
+		AudioDeviceInfo selected = findAudioDevice(true, inputAudioRoute);
+		AudioDeviceInfo routed = record.getRoutedDevice();
+		if (selected != null && routed != null && isAudioDeviceForInputRoute(routed)
+				&& AudioRoutePolicy.matchesSelectedDevice(routed.getId(), selected.getId())) {
+			inputAudioRouteReady = true;
+			record.read(recordBuffer, 0, recordBuffer.length);
+			setStatus(getString(R.string.listening));
+			return;
+		}
+		if (SystemClock.elapsedRealtime() >= deadline) {
+			inputAudioRouteReady = false;
+			try {
+				if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING)
+					record.stop();
+			} catch (IllegalStateException ignored) { }
+			setStatus(getString(R.string.audio_route_unavailable), true);
+			return;
+		}
+		handler.postDelayed(() -> confirmSelectedAudioInput(record, generation, deadline), 20L);
 	}
 
 	private void stopListening() {
 		synchronized (recordListener) {
+			++inputRouteCheckGeneration;
 			inputAudioRouteReady = false;
 			if (audioRecord != null
 					&& audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
