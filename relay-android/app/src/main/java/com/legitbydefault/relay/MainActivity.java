@@ -859,7 +859,9 @@ public class MainActivity extends AppCompatActivity {
 		AudioTrack active = cwAudioTrack != null ? cwAudioTrack : audioTrack;
 		if (active == null || active.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) return false;
 		AudioDeviceInfo routed = active.getRoutedDevice();
-		if (!isAudioDeviceForOutputRoute(routed)) return false;
+		AudioDeviceInfo selected = findAudioDevice(false, outputAudioRoute);
+		if (!isAudioDeviceForOutputRoute(routed) || selected == null
+				|| !AudioRoutePolicy.matchesSelectedDevice(routed.getId(), selected.getId())) return false;
 		if (removedDevices != null) {
 			for (AudioDeviceInfo removed : removedDevices)
 				if (removed != null && removed.getId() == routed.getId()) return false;
