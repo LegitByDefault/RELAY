@@ -30,6 +30,18 @@ public class SpokenCallsignParserTest {
         assertTrue(calls.contains("SYKE452"));
     }
 
+    @Test public void doesNotTreatArbitraryFourLetterWordsAsSpokenPrefixes() {
+        for (String word : new String[] {"HELP", "WIND", "ROAD", "FIRE", "SAFE"}) {
+            assertFalse(word, SpokenCallsignParser.extractCandidates(
+                    word + " FOUR FIVE TWO", CallsignRecognizer.Mode.GMRS).contains(word + "452"));
+        }
+    }
+
+    @Test public void acceptsUnspelledPrefixWhenThreeSpokenDigitsFollow() {
+        assertTrue(SpokenCallsignParser.extractCandidates(
+                "SYKE FOUR FIVE TWO", CallsignRecognizer.Mode.GMRS).contains("SYKE452"));
+    }
+
     @Test public void rejectsCommonWordsFollowedByThreeDigits() {
         for (String word : new String[] {"CALL", "COPY", "OVER", "THIS", "YOUR"}) {
             assertFalse(word, SpokenCallsignParser.extractCandidates(
