@@ -870,22 +870,6 @@ public class MainActivity extends AppCompatActivity {
 	 * Waits for Android to report the exact selected source after recording
 	 * starts. setPreferredDevice() alone only confirms the request was accepted.
 	 */
-	private boolean awaitSelectedAudioInput(AudioRecord record, long timeoutMs) {
-		if (inputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT) return true;
-		if (record == null) return false;
-		long deadline = SystemClock.elapsedRealtime() + timeoutMs;
-		do {
-			AudioDeviceInfo selected = findAudioDevice(true, inputAudioRoute);
-			AudioDeviceInfo routed = record.getRoutedDevice();
-			if (selected != null && routed != null
-					&& isAudioDeviceForInputRoute(routed)
-					&& AudioRoutePolicy.matchesSelectedDevice(routed.getId(), selected.getId()))
-				return true;
-			SystemClock.sleep(10L);
-		} while (SystemClock.elapsedRealtime() < deadline);
-		return false;
-	}
-
 	private boolean isAudioDeviceForInputRoute(AudioDeviceInfo device) {
 		return device != null && AudioRoutePolicy.isInputDeviceType(device.getType(), inputAudioRoute,
 				AudioDeviceInfo.TYPE_WIRED_HEADSET,
