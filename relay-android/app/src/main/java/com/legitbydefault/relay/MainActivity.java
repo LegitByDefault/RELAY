@@ -1602,6 +1602,10 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void setPttMode(int mode) {
+		if (!PttControlPolicy.isSupportedMode(mode)) {
+			setStatus(getString(R.string.ptt_mode_unsupported), true);
+			return;
+		}
 		if (modemTxBusy || cwAudioTrack != null) {
 			setStatus(getString(R.string.ptt_change_after_transmit), true);
 			return;

@@ -257,4 +257,5 @@ Spoken callsign recognition is optional. When enabled, RELAY processes the same 
 	<string name="ptt_audio_start_failed">Audio playback could not start; PTT was released and transmission stopped.</string>
 	<string name="ptt_change_after_transmit">Change PTT settings after the current transmission finishes.</string>
 	<string name="ptt_disabled">App-controlled PTT disabled. Manual PTT or interface VOX may be used.</string>
+	<string name="ptt_mode_unsupported">Unsupported PTT mode; the current setting was left unchanged.</string>
 </resources>
