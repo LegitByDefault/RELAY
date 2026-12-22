@@ -41,6 +41,7 @@ public class SpeechAudioQueueTest {
         SpeechAudioQueue.AudioBlock block = queue.takeBlock();
         assertArrayEquals(new byte[] {3, 3}, block.pcm);
         assertTrue(block.discontinuity);
+        queue.finish();
         assertNull(queue.takeBlock());
     }
 
