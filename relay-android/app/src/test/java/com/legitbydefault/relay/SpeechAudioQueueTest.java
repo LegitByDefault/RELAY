@@ -29,6 +29,21 @@ public class SpeechAudioQueueTest {
         assertArrayEquals(new byte[] {4, 5}, block.pcm);
     }
 
+    @Test public void segmentBoundaryDiscardsOldQueuedAudioAndMarksNewBlock() throws Exception {
+        SpeechAudioQueue queue = new SpeechAudioQueue(3);
+        assertTrue(queue.offer(new byte[] {1, 1}));
+        assertTrue(queue.offer(new byte[] {2, 2}));
+
+        queue.markDiscontinuity();
+        assertEquals(0, queue.size());
+        assertTrue(queue.offer(new byte[] {3, 3}));
+
+        SpeechAudioQueue.AudioBlock block = queue.takeBlock();
+        assertArrayEquals(new byte[] {3, 3}, block.pcm);
+        assertTrue(block.discontinuity);
+        assertNull(queue.takeBlock());
+    }
+
     @Test public void finishDrainsQueuedAudioThenReturnsNull() throws Exception {
         SpeechAudioQueue queue = new SpeechAudioQueue(2);
         queue.offer(new byte[] {7, 8});
