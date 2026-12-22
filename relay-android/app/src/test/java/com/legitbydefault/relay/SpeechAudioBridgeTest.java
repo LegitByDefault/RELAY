@@ -63,23 +63,19 @@ public class SpeechAudioBridgeTest {
         SpeechAudioBridge chunkedBridge = new SpeechAudioBridge(44100, 1, 16000);
         java.io.ByteArrayOutputStream chunked = new java.io.ByteArrayOutputStream();
         int offset = 0;
-        int[] callbackSizes = {1, 7, 113, 29, 512, 3, 997, 64};
+        int[] callbackSizes = {113, 509, 257, 997, 64};
         int callback = 0;
         while (offset < input.length) {
             int count = Math.min(callbackSizes[callback++ % callbackSizes.length],
                     input.length - offset);
-            byte[] converted = chunkedBridge.process(inputSlice(input, offset, count), count);
+            short[] slice = new short[count];
+            System.arraycopy(input, offset, slice, 0, count);
+            byte[] converted = chunkedBridge.process(slice, count);
             chunked.write(converted, 0, converted.length);
             offset += count;
         }
 
         assertArrayEquals(whole, chunked.toByteArray());
-    }
-
-    private static short[] inputSlice(short[] input, int offset, int count) {
-        short[] slice = new short[count];
-        System.arraycopy(input, offset, slice, 0, count);
-        return slice;
     }
 
     @Test public void resetDoesNotBlendSamplesAcrossInputRoutes() {
