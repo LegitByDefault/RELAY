@@ -395,6 +395,10 @@ public class MainActivity extends AppCompatActivity {
 		pendingTxRetryId = null;
 		handler.postDelayed(() -> {
 			if (!activityResumed) return;
+			// Schedule the normal retry scan first. If CW arbitration discovers
+			// a retry that became due between timer ticks, its shorter 250 ms
+			// wake-up must not be overwritten by this normal scan.
+			scheduleDeliveryRetryCheck(1000L);
 			// Addressed ACKs and already-due retries take precedence over a
 			// scheduled CW ID; neither should be held behind an ID transmission.
 			if (!pendingControlPackets.isEmpty() || !pendingRetries.isEmpty()) {
@@ -405,7 +409,6 @@ public class MainActivity extends AppCompatActivity {
 			} else {
 				resumeListeningOrControl();
 			}
-			scheduleDeliveryRetryCheck(1000L);
 		}, 1000);
 	}
 
