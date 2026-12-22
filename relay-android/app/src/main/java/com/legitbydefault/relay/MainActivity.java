@@ -888,6 +888,7 @@ public class MainActivity extends AppCompatActivity {
 		} catch (Exception ignored) { }
 		try { cwAudioTrack.release(); } catch (Exception ignored) { }
 		cwAudioTrack = null;
+		releaseExternalPtt();
 	}
 
 	private void applyAudioDeviceRoutes(boolean reportMissing) {
@@ -2966,7 +2967,16 @@ public class MainActivity extends AppCompatActivity {
 					.setBufferSizeInBytes(samples.length * 2)
 					.setTransferMode(AudioTrack.MODE_STATIC)
 					.build();
-			cwAudioTrack.setPreferredDevice(findAudioDevice(false, outputAudioRoute));
+			AudioDeviceInfo cwOutput = findAudioDevice(false, outputAudioRoute);
+			boolean cwOutputApplied = cwAudioTrack.setPreferredDevice(cwOutput);
+			if (outputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT && (cwOutput == null || !cwOutputApplied)) {
+				try { cwAudioTrack.release(); } catch (RuntimeException ignored) { }
+				cwAudioTrack = null;
+				cwManualPending = cwManualPending || cwActiveManual;
+				cwActiveManual = false;
+				setStatus(getString(R.string.audio_output_route_unavailable), true);
+				return;
+			}
 			if (cwAudioTrack.getState() != AudioTrack.STATE_INITIALIZED) throw new IllegalStateException("CW AudioTrack init failed");
 			int written = cwAudioTrack.write(samples, 0, samples.length);
 			if (written != samples.length)
