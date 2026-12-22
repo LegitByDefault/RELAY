@@ -51,6 +51,37 @@ public class SpeechAudioBridgeTest {
         for (short sample : output) assertEquals(6000, sample);
     }
 
+    @Test public void resamplingIsInvariantToAudioRecordCallbackBoundaries() {
+        short[] input = new short[4410];
+        for (int i = 0; i < input.length; i++) {
+            input[i] = (short) ((i * 7919) % 60001 - 30000);
+        }
+
+        SpeechAudioBridge wholeBridge = new SpeechAudioBridge(44100, 1, 16000);
+        byte[] whole = wholeBridge.process(input, input.length);
+
+        SpeechAudioBridge chunkedBridge = new SpeechAudioBridge(44100, 1, 16000);
+        java.io.ByteArrayOutputStream chunked = new java.io.ByteArrayOutputStream();
+        int offset = 0;
+        int[] callbackSizes = {1, 7, 113, 29, 512, 3, 997, 64};
+        int callback = 0;
+        while (offset < input.length) {
+            int count = Math.min(callbackSizes[callback++ % callbackSizes.length],
+                    input.length - offset);
+            byte[] converted = chunkedBridge.process(inputSlice(input, offset, count), count);
+            chunked.write(converted, 0, converted.length);
+            offset += count;
+        }
+
+        assertArrayEquals(whole, chunked.toByteArray());
+    }
+
+    private static short[] inputSlice(short[] input, int offset, int count) {
+        short[] slice = new short[count];
+        System.arraycopy(input, offset, slice, 0, count);
+        return slice;
+    }
+
     @Test public void resetDoesNotBlendSamplesAcrossInputRoutes() {
         SpeechAudioBridge reused = new SpeechAudioBridge(44100, 1, 16000);
         assertEquals(0, reused.process(new short[] {30000}, 1).length);
