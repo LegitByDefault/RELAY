@@ -54,7 +54,7 @@ final class RelayDeliveryTracker {
             this.destination = destination;
             this.messageId = messageId;
             this.payload = Arrays.copyOf(payload, payload.length);
-            this.nextAttemptAt = now + INITIAL_TIMEOUT_MS;
+            this.nextAttemptAt = addMillisSaturated(now, INITIAL_TIMEOUT_MS);
         }
     }
 
@@ -114,7 +114,7 @@ final class RelayDeliveryTracker {
         item.retryInFlight = false;
         item.attempts = Math.min(MAX_ATTEMPTS, item.attempts + 1);
         long wait = Math.min(INITIAL_TIMEOUT_MS << (item.attempts - 1), INITIAL_TIMEOUT_MS * 4L);
-        item.nextAttemptAt = nowMillis + wait;
+        item.nextAttemptAt = addMillisSaturated(nowMillis, wait);
     }
 
     /** Restore an interrupted retry promptly without consuming an attempt. */
@@ -122,7 +122,7 @@ final class RelayDeliveryTracker {
         Pending item = pending.get(messageId);
         if (item == null || !item.retryInFlight) return;
         item.retryInFlight = false;
-        item.nextAttemptAt = nowMillis + 1000L;
+        item.nextAttemptAt = addMillisSaturated(nowMillis, 1000L);
     }
 
     /** Remove entries whose final response window has elapsed, without claiming delivery. */
