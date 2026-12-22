@@ -428,7 +428,7 @@ public class MainActivity extends AppCompatActivity {
 		int symbolLength = (1280 * outputRate) / 8000;
 		int guardLength = symbolLength / 8;
 		int extendedLength = symbolLength + guardLength;
-		int bufferSize = 5 * extendedLength * sampleSize * channelCount;
+		int bufferSize = 8 * extendedLength * sampleSize * channelCount;
 		AudioAttributes audioAttributes = new AudioAttributes.Builder()
 			.setUsage(AudioAttributes.USAGE_MEDIA)
 			.setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -841,6 +841,26 @@ public class MainActivity extends AppCompatActivity {
 	private boolean audioOutputRouteReady() {
 		return outputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT
 				|| (outputAudioRouteApplied && findAudioDevice(false, outputAudioRoute) != null);
+	}
+
+	/**
+	 * Waits for Android to report the exact preferred sink after playback starts.
+	 * Callers must queue a silent lead-in first, so route negotiation cannot put
+	 * modem/CW audio on the wrong output or ahead of external PTT key-up.
+	 */
+	private boolean awaitSelectedAudioOutput(AudioTrack track, long timeoutMs) {
+		if (outputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT) return true;
+		AudioDeviceInfo selected = findAudioDevice(false, outputAudioRoute);
+		if (track == null || selected == null) return false;
+		long deadline = SystemClock.elapsedRealtime() + timeoutMs;
+		do {
+			AudioDeviceInfo routed = track.getRoutedDevice();
+			if (routed != null && isAudioDeviceForOutputRoute(routed)
+					&& AudioRoutePolicy.matchesSelectedDevice(routed.getId(), selected.getId()))
+				return true;
+			SystemClock.sleep(10L);
+		} while (SystemClock.elapsedRealtime() < deadline);
+		return false;
 	}
 
 	private boolean transmissionRoutesReady() {
@@ -2661,22 +2681,33 @@ public class MainActivity extends AppCompatActivity {
 		pendingTxRetryId = retryMessageId;
 		stopListening();
 		configureEncoder(Arrays.copyOf(modemPayload, payload.length), callTerm(), carrierFrequency, noiseSymbols, fancyHeader);
+		// Start playback with silence so Android can establish the requested
+		// physical sink before any modem waveform reaches the interface.
+		short[] routeLeadIn = new short[outputBuffer.length * 3];
+		int leadInWritten = audioTrack.write(routeLeadIn, 0, routeLeadIn.length);
+		if (leadInWritten != routeLeadIn.length) { abortModemTransmission(audioTrack); return false; }
+		txFramesWritten += leadInWritten / (outputChannel == 0 ? 1 : 2);
 		for (int i = 0; i < 5; ++i) {
 			produceEncoder(outputBuffer, outputChannel);
 			int written = audioTrack.write(outputBuffer, 0, outputBuffer.length);
 			if (written != outputBuffer.length) { abortModemTransmission(audioTrack); return false; }
 			txFramesWritten += written / (outputChannel == 0 ? 1 : 2);
 		}
-		if (!beginExternalPtt()) {
-			abortModemTransmissionOnMainThread(audioTrack);
-			return false;
-		}
 		try {
 			audioTrack.play();
+			if (!awaitSelectedAudioOutput(audioTrack, 200L)) {
+				abortModemTransmissionOnMainThread(audioTrack);
+				setStatus(getString(R.string.audio_output_route_unavailable), true);
+				return false;
+			}
 		} catch (RuntimeException playbackFailure) {
 			releaseExternalPtt();
 			abortModemTransmissionOnMainThread(audioTrack);
 			setStatus(getString(R.string.ptt_audio_start_failed), true);
+			return false;
+		}
+		if (!beginExternalPtt()) {
+			abortModemTransmissionOnMainThread(audioTrack);
 			return false;
 		}
 		setStatus(getString(R.string.transmitting));
@@ -2942,7 +2973,9 @@ public class MainActivity extends AppCompatActivity {
 		}
 		stopListening();
 		try {
-			short[] samples = makeCwSamples(id);
+			short[] cwToneSamples = makeCwSamples(id);
+			short[] samples = new short[outputRate * 3 + cwToneSamples.length];
+			System.arraycopy(cwToneSamples, 0, samples, outputRate * 3, cwToneSamples.length);
 			AudioAttributes cwAttributes = new AudioAttributes.Builder()
 					.setUsage(AudioAttributes.USAGE_MEDIA)
 					.setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -3000,8 +3033,10 @@ public class MainActivity extends AppCompatActivity {
 				}
 				@Override public void onPeriodicNotification(AudioTrack track) { }
 			});
-			if (!beginExternalPtt()) throw new IllegalStateException("External PTT is unavailable");
 			cwAudioTrack.play();
+			if (!awaitSelectedAudioOutput(cwAudioTrack, 200L))
+				throw new IllegalStateException("Selected audio output was not confirmed");
+			if (!beginExternalPtt()) throw new IllegalStateException("External PTT is unavailable");
 			setStatus(getString(R.string.cw_id_transmitting), true);
 		} catch (Exception e) {
 			releaseExternalPtt();
