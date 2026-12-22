@@ -865,7 +865,7 @@ public class MainActivity extends AppCompatActivity {
 
 	private boolean isAudioDeviceForInputRoute(AudioDeviceInfo device) {
 		return device != null && AudioRoutePolicy.isInputDeviceType(device.getType(), inputAudioRoute,
-				AudioDeviceInfo.TYPE_WIRED_HEADSET, -1,
+				AudioDeviceInfo.TYPE_WIRED_HEADSET,
 				AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET,
 				AudioDeviceInfo.TYPE_USB_ACCESSORY, AudioDeviceInfo.TYPE_BUILTIN_MIC);
 	}
