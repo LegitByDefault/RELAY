@@ -960,10 +960,11 @@ public class MainActivity extends AppCompatActivity {
 		AudioTrack track = cwAudioTrack;
 		if (track == null) return;
 		boolean completed = hasReachedCwPlaybackMarker();
-		if (!completed) cwManualPending = cwManualPending || cwActiveManual;
-		else {
+		if (CwPlaybackLifecyclePolicy.shouldRequeueManual(cwActiveManual, completed))
+			cwManualPending = true;
+		if (CwPlaybackLifecyclePolicy.shouldAdvanceAutomaticSchedule(cwAutoEnabled, completed)) {
 			setStatus(getString(R.string.cw_id_sent), true);
-			if (cwAutoEnabled) {
+			if (CwPlaybackLifecyclePolicy.shouldAdvanceAutomaticSchedule(cwAutoEnabled, completed)) {
 				nextCwIdAt = System.currentTimeMillis() + cwIntervalMinutes * 60000L;
 				getPreferences(Context.MODE_PRIVATE).edit().putLong("nextCwIdAt", nextCwIdAt).apply();
 			}
