@@ -90,12 +90,14 @@ final class SpokenCallsignParser {
         // Then decode runs of phonetic words, individual letters and digits.
         // Unknown ordinary words break a run rather than being guessed as letters.
         StringBuilder run = new StringBuilder();
-        for (String token : tokens) {
+        for (int i = 0; i < tokens.size(); i++) {
+            String token = tokens.get(i);
             String decoded = SPOKEN_CHARACTERS.get(token);
             if (decoded == null && token.matches("[A-Z0-9]")) decoded = token;
-            // ASR often preserves a four-letter prefix as one word while
-            // spelling the numeric suffix as separate spoken digits.
-            if (decoded == null && isPossibleGmrsPrefix(token)) decoded = token;
+            // Preserve an unspelled GMRS prefix only when an actual three-digit
+            // spoken suffix follows it. Ordinary words such as HELP are not prefixes.
+            if (decoded == null && isPossibleGmrsPrefix(token)
+                    && hasThreeDigitSuffix(tokens, i + 1)) decoded = token;
             if (decoded == null) {
                 addIfRecognized(found, run.toString(), mode);
                 run.setLength(0);
@@ -114,6 +116,17 @@ final class SpokenCallsignParser {
     private static boolean isPossibleGmrsPrefix(String token) {
         return token != null && token.matches("[A-Z]{4}")
                 && !COMMON_WORD_PREFIXES.contains(token);
+    }
+
+    private static boolean hasThreeDigitSuffix(java.util.List<String> tokens, int start) {
+        if (start >= tokens.size()) return false;
+        if (tokens.get(start).matches("[0-9]{3}")) return true;
+        if (start + 2 >= tokens.size()) return false;
+        for (int i = start; i < start + 3; i++) {
+            String digit = SPOKEN_CHARACTERS.get(tokens.get(i));
+            if (digit == null || !digit.matches("[0-9]")) return false;
+        }
+        return true;
     }
 
     private static void addIfRecognized(Set<String> found, String candidate,
