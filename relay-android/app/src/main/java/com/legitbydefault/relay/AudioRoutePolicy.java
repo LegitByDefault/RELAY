@@ -9,6 +9,24 @@ final class AudioRoutePolicy {
 
     private AudioRoutePolicy() { }
 
+    /** Returns whether an Android sink device type belongs to the requested output class. */
+    static boolean isOutputDeviceType(int deviceType, int route,
+            int wiredHeadphones, int wiredHeadset,
+            int usbDevice, int usbHeadset, int usbAccessory, int builtInSpeaker) {
+        switch (route) {
+            case WIRED_HEADSET:
+                return deviceType == wiredHeadphones || deviceType == wiredHeadset;
+            case USB_AUDIO:
+                return deviceType == usbDevice || deviceType == usbHeadset || deviceType == usbAccessory;
+            case PHONE_BUILT_IN:
+                return deviceType == builtInSpeaker;
+            case SYSTEM_DEFAULT:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /**
      * Returns the first matching device index, or -1 when system routing should
      * be used or the requested device class is not currently connected.
