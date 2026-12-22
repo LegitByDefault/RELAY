@@ -53,6 +53,12 @@ public class AudioRoutePolicyTest {
                 WIRED_HEADPHONES, WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
     }
 
+    @Test public void activeRouteMustMatchExactSelectedDevice() {
+        assertTrue(AudioRoutePolicy.matchesSelectedDevice(42, 42));
+        assertFalse(AudioRoutePolicy.matchesSelectedDevice(43, 42));
+        assertFalse(AudioRoutePolicy.matchesSelectedDevice(42, -1));
+    }
+
     @Test public void missingOrUnknownRouteFallsBackToSystemRouting() {
         assertEquals(-1, AudioRoutePolicy.findDeviceIndex(
                 new int[]{BUILTIN}, AudioRoutePolicy.WIRED_HEADSET,
