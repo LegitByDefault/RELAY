@@ -969,9 +969,9 @@ public class MainActivity extends AppCompatActivity {
 		synchronized (recordListener) {
 			boolean inputWasRecording = audioRecord != null
 					&& audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING;
-			boolean restartInput = inputChanged && audioRecord != null && activityResumed
-					&& (inputWasRecording || (inputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT
-						&& findAudioDevice(true, inputAudioRoute) != null));
+			// A previous explicit-route failure leaves AudioRecord initialized
+			// but stopped. Any source-device change while resumed must retry it.
+			boolean restartInput = inputChanged && audioRecord != null && activityResumed;
 			if (inputWasRecording && restartInput) stopListening();
 			if (inputChanged) {
 				inputAudioRouteReady = false;
@@ -1024,9 +1024,10 @@ public class MainActivity extends AppCompatActivity {
 		getPreferences(Context.MODE_PRIVATE).edit().putInt("inputAudioRoute", route).apply();
 		updateAudioRouteMenus();
 		synchronized (recordListener) {
-			boolean restartInput = audioRecord != null
+			boolean inputWasRecording = audioRecord != null
 					&& audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING;
-			if (restartInput) stopListening();
+			boolean restartInput = audioRecord != null && activityResumed;
+			if (inputWasRecording) stopListening();
 			inputAudioRouteReady = false;
 			markSpeechAudioDiscontinuity();
 			if (audioRecord != null) {
