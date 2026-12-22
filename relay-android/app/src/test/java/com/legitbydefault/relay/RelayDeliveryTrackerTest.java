@@ -128,7 +128,7 @@ public class RelayDeliveryTrackerTest {
         fields[3] = Long.toString(9_000_000_000_000L);
         String saved = String.join(",", fields);
         RelayDeliveryTracker restored = RelayDeliveryTracker.restore(saved, 20_000L);
-        assertEquals(140_000L, restored.nextAttemptAt());
+        assertEquals(50_000L, restored.nextAttemptAt());
     }
 
     @Test public void restoreMovesStaleDeadlineToShortRetryGrace() {

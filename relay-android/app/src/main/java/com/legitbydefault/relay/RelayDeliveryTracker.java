@@ -194,7 +194,7 @@ final class RelayDeliveryTracker {
                 // maximum backoff rather than trusting an arbitrary timestamp.
                 item.nextAttemptAt = retryInFlight
                         ? addMillisSaturated(nowMillis, 1000L)
-                        : normalizeRestoredDeadline(nextAttemptAt, nowMillis);
+                        : normalizeRestoredDeadline(nextAttemptAt, nowMillis, attempts);
                 tracker.pending.put(id, item);
             } catch (RuntimeException malformed) {
                 // Ignore one bad preference record without losing valid records.
@@ -203,9 +203,11 @@ final class RelayDeliveryTracker {
         return tracker;
     }
 
-    static long normalizeRestoredDeadline(long savedDeadline, long nowMillis) {
+    static long normalizeRestoredDeadline(long savedDeadline, long nowMillis, int attempts) {
         long earliest = addMillisSaturated(nowMillis, 1000L);
-        long latest = addMillisSaturated(nowMillis, INITIAL_TIMEOUT_MS * 4L);
+        long expectedWait = Math.min(INITIAL_TIMEOUT_MS << (attempts - 1),
+                INITIAL_TIMEOUT_MS * 4L);
+        long latest = addMillisSaturated(nowMillis, expectedWait);
         if (savedDeadline < nowMillis) return earliest;
         return Math.min(savedDeadline, latest);
     }
