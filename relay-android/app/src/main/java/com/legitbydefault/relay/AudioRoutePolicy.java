@@ -27,6 +27,23 @@ final class AudioRoutePolicy {
         }
     }
 
+    /** Returns whether an Android source device type belongs to the requested input class. */
+    static boolean isInputDeviceType(int deviceType, int route,
+            int wiredHeadset, int usbDevice, int usbHeadset, int usbAccessory, int builtInMic) {
+        switch (route) {
+            case WIRED_HEADSET:
+                return deviceType == wiredHeadset;
+            case USB_AUDIO:
+                return deviceType == usbDevice || deviceType == usbHeadset || deviceType == usbAccessory;
+            case PHONE_BUILT_IN:
+                return deviceType == builtInMic;
+            case SYSTEM_DEFAULT:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /** Returns true only when Android reports the exact selected sink device. */
     static boolean matchesSelectedDevice(int routedDeviceId, int selectedDeviceId) {
         return selectedDeviceId >= 0 && routedDeviceId == selectedDeviceId;

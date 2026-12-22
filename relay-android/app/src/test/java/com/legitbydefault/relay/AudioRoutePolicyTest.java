@@ -53,6 +53,21 @@ public class AudioRoutePolicyTest {
                 WIRED_HEADPHONES, WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
     }
 
+    @Test public void inputDeviceTypeMustMatchExplicitRoute() {
+        assertTrue(AudioRoutePolicy.isInputDeviceType(WIRED_HEADSET, AudioRoutePolicy.WIRED_HEADSET,
+                WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+        assertTrue(AudioRoutePolicy.isInputDeviceType(USB_ACCESSORY, AudioRoutePolicy.USB_AUDIO,
+                WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+        assertTrue(AudioRoutePolicy.isInputDeviceType(BUILTIN, AudioRoutePolicy.PHONE_BUILT_IN,
+                WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+        assertFalse(AudioRoutePolicy.isInputDeviceType(USB_DEVICE, AudioRoutePolicy.WIRED_HEADSET,
+                WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+        assertFalse(AudioRoutePolicy.isInputDeviceType(BUILTIN, AudioRoutePolicy.USB_AUDIO,
+                WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+        assertTrue(AudioRoutePolicy.isInputDeviceType(BUILTIN, AudioRoutePolicy.SYSTEM_DEFAULT,
+                WIRED_HEADSET, USB_DEVICE, USB_HEADSET, USB_ACCESSORY, BUILTIN));
+    }
+
     @Test public void activeRouteMustMatchExactSelectedDevice() {
         assertTrue(AudioRoutePolicy.matchesSelectedDevice(42, 42));
         assertFalse(AudioRoutePolicy.matchesSelectedDevice(43, 42));
