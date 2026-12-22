@@ -967,9 +967,12 @@ public class MainActivity extends AppCompatActivity {
 		boolean finishModem = false;
 		boolean abortCw = false;
 		synchronized (recordListener) {
-			boolean restartInput = inputChanged && audioRecord != null
+			boolean inputWasRecording = audioRecord != null
 					&& audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING;
-			if (restartInput) stopListening();
+			boolean restartInput = inputChanged && audioRecord != null && activityResumed
+					&& (inputWasRecording || (inputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT
+						&& findAudioDevice(true, inputAudioRoute) != null));
+			if (inputWasRecording && restartInput) stopListening();
 			if (inputChanged) {
 				inputAudioRouteReady = false;
 				markSpeechAudioDiscontinuity();
