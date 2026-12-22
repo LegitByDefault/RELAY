@@ -26,9 +26,32 @@ public class VoskResultParserTest {
     }
 
     @Test
+    public void ignoresTextKeysInsideEarlierStringValues() {
+        assertEquals("actual transcript", VoskResultParser.extractText(
+                "{\"partial\":\"embedded {\\\"text\\\":\\\"not the transcript\\\"}\",\"text\":\"actual transcript\"}"));
+    }
+
+    @Test
+    public void ignoresNestedTextFields() {
+        assertEquals("", VoskResultParser.extractText(
+                "{\"result\":{\"text\":\"nested only\"}}"));
+    }
+
+    @Test
+    public void rejectsTrailingGarbageAndMalformedMembers() {
+        assertMalformed("{\"text\":\"valid\"} trailing");
+        assertMalformed("{\"result\":1,}");
+        assertMalformed("{\"text\":\"valid\",}");
+    }
+
+    @Test
     public void malformedJsonIsRejected() {
+        assertMalformed("{not-json");
+    }
+
+    private static void assertMalformed(String json) {
         try {
-            VoskResultParser.extractText("{not-json");
+            VoskResultParser.extractText(json);
             fail("Malformed JSON must not be treated as a transcript");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("malformed"));
