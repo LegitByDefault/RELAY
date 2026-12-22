@@ -116,7 +116,7 @@ final class VoskResultParser {
                 char c = json.charAt(index++);
                 if (c == '"') return decoded.toString();
                 if (c < 0x20) malformed();
-                if (c != '\\\\') {
+                if (c != '\\') {
                     decoded.append(c);
                     continue;
                 }
@@ -124,7 +124,7 @@ final class VoskResultParser {
                 char escaped = json.charAt(index++);
                 switch (escaped) {
                     case '"': decoded.append('"'); break;
-                    case '\\\\': decoded.append('\\\\'); break;
+                    case '\\': decoded.append('\\'); break;
                     case '/': decoded.append('/'); break;
                     case 'b': decoded.append('\\b'); break;
                     case 'f': decoded.append('\\f'); break;
