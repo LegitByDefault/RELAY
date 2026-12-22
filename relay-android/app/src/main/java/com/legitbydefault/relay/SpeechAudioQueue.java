@@ -94,9 +94,16 @@ final class SpeechAudioQueue {
         return result;
     }
 
-    /** Marks a discontinuity even when no queued block is currently pending. */
+    /**
+     * Starts a new audio segment. Any queued blocks belong to the old segment
+     * and are discarded; the discontinuity marker is attached to the first
+     * block offered after this call.
+     */
     synchronized void markDiscontinuity() {
-        if (!closed) discontinuity = true;
+        if (!closed) {
+            blocks.clear();
+            discontinuity = true;
+        }
     }
 
     synchronized long getDroppedBlocks() {
