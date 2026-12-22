@@ -20,6 +20,10 @@ Use this after installing a debug APK built from the commit being tested. Record
 - [ ] 3.5 mm headset/headphone output is selected and carries modem/CW transmit audio.
 - [ ] USB audio interface input and output are selected independently and both work.
 - [ ] Removing a selected audio device falls back to Android routing; reconnecting it reapplies the selected route.
+- [ ] With an explicit 3.5 mm/USB/phone-speaker output selected, a missing or rejected route blocks modem, ACK/retry, and CW transmission instead of silently using another output.
+- [ ] Removing the active selected output during modem TX aborts an incomplete packet and preserves it for retry; a packet whose playback marker completed is recorded as complete.
+- [ ] Removing the active selected output during CW ID stops it safely and preserves a manual ID request.
+- [ ] Reconnecting the selected output or switching to System Default resumes held queued transmissions.
 - [ ] Changing input route marks a spoken-recognition discontinuity without opening a second recorder.
 - [ ] With PTT set to Off, RELAY does not toggle USB serial lines; manual PTT and interface-controlled VOX can be used.
 - [ ] USB serial device discovery lists the intended adapter and Android permission can be granted.
