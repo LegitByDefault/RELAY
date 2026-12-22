@@ -628,18 +628,21 @@ public class MainActivity extends AppCompatActivity {
 								} else if (packet != null && packet.destination.equals(callSign.trim().toUpperCase(Locale.US))) {
 									final String receivedText = packet.message;
 									final String receivedId = packet.messageId;
-									if (packet.acknowledgementRequested)
-										handler.post(() -> enqueueAcknowledgement(sender, receivedId));
-									if (!receiveDedupCache.isDuplicateOrRemember(sender, receivedId, System.currentTimeMillis())) {
-										handler.post(() -> {
+									final boolean acknowledgementRequested = packet.acknowledgementRequested;
+									final boolean duplicate = receiveDedupCache.isDuplicateOrRemember(
+											sender, receivedId, System.currentTimeMillis());
+									handler.post(() -> {
+										if (!duplicate) {
 											// addMessage() persists the conversation and dedup snapshot
-											// together through storeSettings(). Persisting the cache first
-											// could suppress this packet after a crash before the message
-											// itself reaches the conversation history.
+											// together through storeSettings(). Queue the ACK only after
+											// that durable message update, so a sender is never told
+											// delivery succeeded before the message is saved.
 											addMessage(sender, getString(R.string.received), receivedText);
-												notifyIncomingMessage(sender, receivedText);
-										});
-									}
+											notifyIncomingMessage(sender, receivedText);
+										}
+										if (acknowledgementRequested)
+											enqueueAcknowledgement(sender, receivedId);
+									});
 								}
 							} else {
 								final String receivedText = new String(payload).trim();
