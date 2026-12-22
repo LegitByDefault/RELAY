@@ -629,9 +629,12 @@ public class MainActivity extends AppCompatActivity {
 									final String receivedText = packet.message;
 									final String receivedId = packet.messageId;
 									final boolean acknowledgementRequested = packet.acknowledgementRequested;
-									final boolean duplicate = receiveDedupCache.isDuplicateOrRemember(
-											sender, receivedId, System.currentTimeMillis());
 									handler.post(() -> {
+										// Deduplication and persistence must execute in one main-thread
+										// turn; otherwise onPause() could persist the marker before
+										// this queued callback has saved the corresponding message.
+										boolean duplicate = receiveDedupCache.isDuplicateOrRemember(
+												sender, receivedId, System.currentTimeMillis());
 										if (!duplicate) {
 											// addMessage() persists the conversation and dedup snapshot
 											// together through storeSettings(). Queue the ACK only after
