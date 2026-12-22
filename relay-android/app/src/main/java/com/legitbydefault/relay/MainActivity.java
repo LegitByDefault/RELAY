@@ -962,12 +962,10 @@ public class MainActivity extends AppCompatActivity {
 		boolean completed = hasReachedCwPlaybackMarker();
 		if (CwPlaybackLifecyclePolicy.shouldRequeueManual(cwActiveManual, completed))
 			cwManualPending = true;
+		if (completed) setStatus(getString(R.string.cw_id_sent), true);
 		if (CwPlaybackLifecyclePolicy.shouldAdvanceAutomaticSchedule(cwAutoEnabled, completed)) {
-			setStatus(getString(R.string.cw_id_sent), true);
-			if (CwPlaybackLifecyclePolicy.shouldAdvanceAutomaticSchedule(cwAutoEnabled, completed)) {
-				nextCwIdAt = System.currentTimeMillis() + cwIntervalMinutes * 60000L;
-				getPreferences(Context.MODE_PRIVATE).edit().putLong("nextCwIdAt", nextCwIdAt).apply();
-			}
+			nextCwIdAt = System.currentTimeMillis() + cwIntervalMinutes * 60000L;
+			getPreferences(Context.MODE_PRIVATE).edit().putLong("nextCwIdAt", nextCwIdAt).apply();
 		}
 		cwActiveManual = false;
 		cwMarkerFrames = 0;
