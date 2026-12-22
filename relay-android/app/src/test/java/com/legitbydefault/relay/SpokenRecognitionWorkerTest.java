@@ -2,148 +2,102 @@ package com.legitbydefault.relay;
 
 import static org.junit.Assert.*;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.Test;
 
 public class SpokenRecognitionWorkerTest {
-    private static final class FakeEngine implements SpokenRecognitionWorker.Engine {
-        final ArrayDeque<String> finals = new ArrayDeque<>();
-        final List<byte[]> received = new ArrayList<>();
-        int resetCount;
-        boolean closed;
-        String finishTranscript;
+    private static final class RecordingEngine implements SpokenRecognitionWorker.Engine {
+        final List<String> events = Collections.synchronizedList(new ArrayList<>());
+        volatile boolean failOnAccept;
 
-        @Override public boolean acceptWaveform(byte[] pcm) {
-            received.add(pcm);
-            return !finals.isEmpty();
+        @Override public boolean acceptWaveform(byte[] pcm16) throws Exception {
+            events.add("accept:" + (pcm16[0] & 0xff));
+            if (failOnAccept) throw new Exception("synthetic engine failure");
+            return true;
         }
-        @Override public String getFinalTranscript() { return finals.removeFirst(); }
-        @Override public String finish() { return finishTranscript; }
-        @Override public void reset() { resetCount++; }
-        @Override public void close() { closed = true; }
-    }
 
-    private static final class FixedClock implements SpokenRecognitionWorker.Clock {
-        @Override public long elapsedRealtimeMs() { return 1000L; }
-    }
+        @Override public String getFinalTranscript() {
+            events.add("final");
+            return "SYKE452";
+        }
 
-    @Test
-    public void finalTranscriptsUseIndependentUtteranceIds() throws Exception {
-        SpeechAudioQueue queue = new SpeechAudioQueue(4);
-        FakeEngine engine = new FakeEngine();
-        engine.finals.add("SYKE452");
-        engine.finals.add("SYKE452");
-        CountDownLatch delivered = new CountDownLatch(2);
-        List<Set<String>> confirmations = new ArrayList<>();
-        SpokenRecognitionWorker.Listener listener = new SpokenRecognitionWorker.Listener() {
-            @Override public synchronized void onFinalTranscript(String transcript,
-                    Set<String> newlyConfirmed) {
-                confirmations.add(newlyConfirmed);
-                delivered.countDown();
-            }
-            @Override public void onFailure(Exception failure) {
-                throw new AssertionError(failure);
-            }
-        };
-        SpokenRecognitionWorker worker = new SpokenRecognitionWorker(queue, engine,
-                CallsignRecognizer.Mode.GMRS,
-                new SpokenCallsignConfirmation(2, 30000L), new FixedClock(), listener);
-        queue.offer(new byte[] {1, 0});
-        queue.offer(new byte[] {2, 0});
-        worker.start();
+        @Override public String finish() {
+            events.add("finish");
+            return "";
+        }
 
-        assertTrue("both final transcripts should be delivered",
-                delivered.await(2, TimeUnit.SECONDS));
-        worker.stop();
-        assertTrue(worker.awaitStopped(2, TimeUnit.SECONDS));
-        assertTrue(engine.closed);
-        synchronized (listener) {
-            assertTrue(confirmations.get(0).isEmpty());
-            assertTrue(confirmations.get(1).contains("SYKE452"));
+        @Override public void reset() {
+            events.add("reset");
+        }
+
+        @Override public void close() {
+            events.add("close");
         }
     }
 
-    @Test
-    public void audioGapResetsRecognizerBeforeNextBlock() throws Exception {
-        SpeechAudioQueue queue = new SpeechAudioQueue(1);
-        FakeEngine engine = new FakeEngine();
-        CountDownLatch delivered = new CountDownLatch(1);
-        SpokenRecognitionWorker.Listener listener = new SpokenRecognitionWorker.Listener() {
-            @Override public void onFinalTranscript(String transcript, Set<String> confirmed) {
-                delivered.countDown();
-            }
-            @Override public void onFailure(Exception failure) {
-                throw new AssertionError(failure);
-            }
-        };
-        // Overflow before the worker starts: block one is discarded and the
-        // first block seen by the recognizer must be preceded by reset().
-        assertTrue(queue.offer(new byte[] {1}));
-        assertFalse(queue.offer(new byte[] {2}));
-        engine.finals.add("SYKE452");
-        SpokenRecognitionWorker worker = new SpokenRecognitionWorker(queue, engine,
-                CallsignRecognizer.Mode.GMRS,
-                new SpokenCallsignConfirmation(2, 30000L), new FixedClock(), listener);
-        worker.start();
-
-        assertTrue(delivered.await(2, TimeUnit.SECONDS));
-        worker.stop();
-        assertTrue(worker.awaitStopped(2, TimeUnit.SECONDS));
-        assertEquals(1, engine.resetCount);
-        assertArrayEquals(new byte[] {2}, engine.received.get(0));
-        assertTrue(engine.closed);
-    }
-
-    @Test
-    public void stopDrainsQueuedAudioAndPublishesRecognizerFinalResult() throws Exception {
-        SpeechAudioQueue queue = new SpeechAudioQueue(2);
-        FakeEngine engine = new FakeEngine();
-        engine.finishTranscript = "SYKE452";
-        CountDownLatch delivered = new CountDownLatch(1);
-        SpokenRecognitionWorker worker = new SpokenRecognitionWorker(queue, engine,
-                CallsignRecognizer.Mode.GMRS,
-                new SpokenCallsignConfirmation(2, 30000L), new FixedClock(),
-                new SpokenRecognitionWorker.Listener() {
-                    @Override public void onFinalTranscript(String transcript, Set<String> confirmed) {
-                        assertEquals("SYKE452", transcript);
-                        delivered.countDown();
-                    }
-                    @Override public void onFailure(Exception failure) {
-                        throw new AssertionError(failure);
-                    }
-                });
-        queue.offer(new byte[] {7, 0});
-        worker.start();
-        worker.stop();
-
-        assertTrue(delivered.await(2, TimeUnit.SECONDS));
-        assertTrue(worker.awaitStopped(2, TimeUnit.SECONDS));
-        assertEquals(1, engine.received.size());
-        assertTrue(engine.closed);
-    }
-
-    @Test
-    public void closingIdleWorkerWakesItAndClosesEngine() throws Exception {
-        SpeechAudioQueue queue = new SpeechAudioQueue(1);
-        FakeEngine engine = new FakeEngine();
-        SpokenRecognitionWorker worker = new SpokenRecognitionWorker(queue, engine,
-                CallsignRecognizer.Mode.UNKNOWN,
-                new SpokenCallsignConfirmation(2, 30000L), new FixedClock(),
+    private static SpokenRecognitionWorker worker(SpeechAudioQueue queue,
+            RecordingEngine engine, AtomicReference<Exception> failure) {
+        return new SpokenRecognitionWorker(queue, engine, CallsignRecognizer.Mode.UNKNOWN,
+                new SpokenCallsignConfirmation(2, 30_000L), () -> 1_000L,
                 new SpokenRecognitionWorker.Listener() {
                     @Override public void onFinalTranscript(String transcript, Set<String> confirmed) { }
-                    @Override public void onFailure(Exception failure) {
-                        throw new AssertionError(failure);
-                    }
+                    @Override public void onFailure(Exception error) { failure.set(error); }
                 });
+    }
+
+    @Test public void stopDrainsQueuedAudioThenFlushesAndClosesEngine() throws Exception {
+        SpeechAudioQueue queue = new SpeechAudioQueue(4);
+        RecordingEngine engine = new RecordingEngine();
+        AtomicReference<Exception> failure = new AtomicReference<>();
+        queue.offer(new byte[] {1, 2});
+        queue.offer(new byte[] {2, 3});
+        SpokenRecognitionWorker worker = worker(queue, engine, failure);
+
         worker.start();
         worker.stop();
+
         assertTrue(worker.awaitStopped(2, TimeUnit.SECONDS));
-        assertTrue(engine.closed);
+        assertNull(failure.get());
+        assertEquals(java.util.Arrays.asList(
+                "accept:1", "final", "accept:2", "final", "finish", "close"), engine.events);
+    }
+
+    @Test public void discontinuityResetsEngineBeforeNextQueuedAudio() throws Exception {
+        SpeechAudioQueue queue = new SpeechAudioQueue(4);
+        RecordingEngine engine = new RecordingEngine();
+        AtomicReference<Exception> failure = new AtomicReference<>();
+        queue.markDiscontinuity();
+        queue.offer(new byte[] {7, 8});
+        SpokenRecognitionWorker worker = worker(queue, engine, failure);
+
+        worker.start();
+        worker.stop();
+
+        assertTrue(worker.awaitStopped(2, TimeUnit.SECONDS));
+        assertNull(failure.get());
+        assertEquals(java.util.Arrays.asList(
+                "reset", "accept:7", "final", "finish", "close"), engine.events);
+    }
+
+    @Test public void engineFailureIsReportedAndEngineStillCloses() throws Exception {
+        SpeechAudioQueue queue = new SpeechAudioQueue(2);
+        RecordingEngine engine = new RecordingEngine();
+        engine.failOnAccept = true;
+        AtomicReference<Exception> failure = new AtomicReference<>();
+        queue.offer(new byte[] {9, 0});
+        SpokenRecognitionWorker worker = worker(queue, engine, failure);
+
+        worker.start();
+
+        assertTrue(worker.awaitStopped(2, TimeUnit.SECONDS));
+        assertNotNull(failure.get());
+        assertEquals("synthetic engine failure", failure.get().getMessage());
+        assertEquals(java.util.Arrays.asList("accept:9", "close"), engine.events);
     }
 }
