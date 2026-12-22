@@ -114,6 +114,33 @@ public class RelayDeliveryTrackerTest {
         assertEquals(92_000L, restored.nextAttemptAt());
     }
 
+    @Test public void restorePreservesReasonableFutureRetryDeadline() {
+        RelayDeliveryTracker original = new RelayDeliveryTracker();
+        original.track(PEER, ID, packet(), 10_000L);
+        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(original.serialize(), 11_000L);
+        assertEquals(40_000L, restored.nextAttemptAt());
+    }
+
+    @Test public void restoreBoundsFarFutureDeadlineAfterClockRollback() {
+        RelayDeliveryTracker original = new RelayDeliveryTracker();
+        original.track(PEER, ID, packet(), 10_000L);
+        String[] fields = original.serialize().split(",", 6);
+        fields[3] = Long.toString(9_000_000_000_000L);
+        String saved = String.join(",", fields);
+        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(saved, 20_000L);
+        assertEquals(140_000L, restored.nextAttemptAt());
+    }
+
+    @Test public void restoreMovesStaleDeadlineToShortRetryGrace() {
+        RelayDeliveryTracker original = new RelayDeliveryTracker();
+        original.track(PEER, ID, packet(), 10_000L);
+        String[] fields = original.serialize().split(",", 6);
+        fields[3] = "1";
+        String saved = String.join(",", fields);
+        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(saved, 50_000L);
+        assertEquals(51_000L, restored.nextAttemptAt());
+    }
+
     @Test public void restoresLegacyFiveFieldPendingDeliverySnapshots() {
         RelayDeliveryTracker original = new RelayDeliveryTracker();
         original.track(PEER, ID, packet(), 0L);

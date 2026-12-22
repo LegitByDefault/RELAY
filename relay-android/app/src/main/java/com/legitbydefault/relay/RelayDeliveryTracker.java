@@ -189,13 +189,30 @@ final class RelayDeliveryTracker {
                 // A process may have died after a retry was claimed but before
                 // its playback marker. Re-send it promptly rather than silently
                 // consuming an attempt or waiting through a false backoff window.
-                item.nextAttemptAt = retryInFlight ? nowMillis + 1000L : nextAttemptAt;
+                // Wall-clock changes can also make persisted deadlines stale or
+                // implausibly distant; constrain restored waits to this protocol's
+                // maximum backoff rather than trusting an arbitrary timestamp.
+                item.nextAttemptAt = retryInFlight
+                        ? addMillisSaturated(nowMillis, 1000L)
+                        : normalizeRestoredDeadline(nextAttemptAt, nowMillis);
                 tracker.pending.put(id, item);
             } catch (RuntimeException malformed) {
                 // Ignore one bad preference record without losing valid records.
             }
         }
         return tracker;
+    }
+
+    static long normalizeRestoredDeadline(long savedDeadline, long nowMillis) {
+        long earliest = addMillisSaturated(nowMillis, 1000L);
+        long latest = addMillisSaturated(nowMillis, INITIAL_TIMEOUT_MS * 4L);
+        if (savedDeadline < nowMillis) return earliest;
+        return Math.min(savedDeadline, latest);
+    }
+
+    private static long addMillisSaturated(long value, long delta) {
+        if (delta > 0L && value > Long.MAX_VALUE - delta) return Long.MAX_VALUE;
+        return value + delta;
     }
 
     private static String toHex(byte[] bytes) {
