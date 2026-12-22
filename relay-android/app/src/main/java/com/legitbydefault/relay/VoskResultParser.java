@@ -126,11 +126,11 @@ final class VoskResultParser {
                     case '"': decoded.append('"'); break;
                     case '\\': decoded.append('\\'); break;
                     case '/': decoded.append('/'); break;
-                    case 'b': decoded.append('\\b'); break;
-                    case 'f': decoded.append('\\f'); break;
-                    case 'n': decoded.append('\\n'); break;
-                    case 'r': decoded.append('\\r'); break;
-                    case 't': decoded.append('\\t'); break;
+                    case 'b': decoded.append((char) 8); break;
+                    case 'f': decoded.append((char) 12); break;
+                    case 'n': decoded.append((char) 10); break;
+                    case 'r': decoded.append((char) 13); break;
+                    case 't': decoded.append((char) 9); break;
                     case 'u':
                         if (index + 4 > json.length()) malformed();
                         try {
