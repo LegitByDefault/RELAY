@@ -2710,6 +2710,14 @@ public class MainActivity extends AppCompatActivity {
 			abortModemTransmissionOnMainThread(audioTrack);
 			return false;
 		}
+		// Recheck after the USB key-up interval: a detach or Android reroute
+		// during that delay must not put modem audio onto an unintended sink.
+		if (!awaitSelectedAudioOutput(audioTrack, 50L)) {
+			releaseExternalPtt();
+			abortModemTransmissionOnMainThread(audioTrack);
+			setStatus(getString(R.string.audio_output_route_unavailable), true);
+			return false;
+		}
 		setStatus(getString(R.string.transmitting));
 		return true;
 	}
@@ -2925,6 +2933,12 @@ public class MainActivity extends AppCompatActivity {
 					abortModemTransmissionOnMainThread(preparedTrack);
 					return;
 				}
+				if (!awaitSelectedAudioOutput(preparedTrack, 50L)) {
+					releaseExternalPtt();
+					abortModemTransmissionOnMainThread(preparedTrack);
+					setStatus(getString(R.string.audio_output_route_unavailable), true);
+					return;
+				}
 				setStatus(getString(R.string.transmitting));
 			} catch (RuntimeException playbackFailure) {
 				releaseExternalPtt();
@@ -3059,6 +3073,10 @@ public class MainActivity extends AppCompatActivity {
 			if (!awaitSelectedAudioOutput(cwAudioTrack, 200L))
 				throw new IllegalStateException("Selected audio output was not confirmed");
 			if (!beginExternalPtt()) throw new IllegalStateException("External PTT is unavailable");
+			if (!awaitSelectedAudioOutput(cwAudioTrack, 50L)) {
+				releaseExternalPtt();
+				throw new IllegalStateException("Selected audio output changed during PTT key-up");
+			}
 			setStatus(getString(R.string.cw_id_transmitting), true);
 		} catch (Exception e) {
 			releaseExternalPtt();
