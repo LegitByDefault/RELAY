@@ -24,14 +24,15 @@ final class SpokenCallsignRuntime {
     private final SpeechAudioQueue queue;
     private final SpokenRecognitionWorker worker;
 
-    SpokenCallsignRuntime(File modelDirectory, Listener listener) throws Exception {
-        if (modelDirectory == null || listener == null) {
-            throw new IllegalArgumentException("Model directory and listener are required");
+    SpokenCallsignRuntime(File modelDirectory, CallsignRecognizer.Mode mode,
+            Listener listener) throws Exception {
+        if (modelDirectory == null || mode == null || listener == null) {
+            throw new IllegalArgumentException("Model directory, callsign mode, and listener are required");
         }
         queue = new SpeechAudioQueue(AUDIO_QUEUE_CAPACITY);
         VoskSpeechEngine engine = new VoskSpeechEngine(modelDirectory.getAbsolutePath());
         worker = new SpokenRecognitionWorker(queue, engine,
-                CallsignRecognizer.Mode.UNKNOWN,
+                mode,
                 new SpokenCallsignConfirmation(REQUIRED_MATCHES, CONFIRMATION_WINDOW_MS),
                 SystemClock::elapsedRealtime,
                 new SpokenRecognitionWorker.Listener() {

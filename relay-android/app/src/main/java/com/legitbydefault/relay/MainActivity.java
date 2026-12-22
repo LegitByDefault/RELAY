@@ -121,6 +121,7 @@ public class MainActivity extends AppCompatActivity {
 	private volatile SpeechAudioBridge speechAudioBridge;
 	private volatile boolean spokenCallsignEnabled;
 	private volatile boolean spokenCallsignStarting;
+	private volatile CallsignRecognizer.Mode spokenCallsignMode = CallsignRecognizer.Mode.UNKNOWN;
 	private ProgressDialog spokenCallsignProgress;
 	private final ExecutorService speechExecutor = Executors.newSingleThreadExecutor();
 	private final ExecutorService callsignLookupExecutor = Executors.newSingleThreadExecutor();
@@ -1319,6 +1320,12 @@ public class MainActivity extends AppCompatActivity {
 		cwAutoRetainContacts = cwPrefs.getBoolean("cwAutoRetainContacts", true);
 		cwContacts = new CwContactBook(cwPrefs.getString("cwContacts", ""));
 		spokenCallsignEnabled = cwPrefs.getBoolean("spokenCallsignEnabled", false);
+		try {
+			spokenCallsignMode = CallsignRecognizer.Mode.valueOf(
+					cwPrefs.getString("spokenCallsignMode", "UNKNOWN"));
+		} catch (IllegalArgumentException invalidMode) {
+			spokenCallsignMode = CallsignRecognizer.Mode.UNKNOWN;
+		}
 		cwDecoded.setVisibility(cwDecoderEnabled ? View.VISIBLE : View.GONE);
 		cwDecoded.setText(cwDecoder.getText());
 		startCwCountdown();
@@ -1866,6 +1873,7 @@ public class MainActivity extends AppCompatActivity {
 		menu.findItem(R.id.action_cw_decoder_toggle).setChecked(cwDecoderEnabled);
 		menu.findItem(R.id.action_cw_contacts_auto).setChecked(cwAutoRetainContacts);
 		menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(spokenCallsignEnabled);
+		updateSpokenCallsignModeMenu();
 		return true;
 	}
 
@@ -1884,6 +1892,18 @@ public class MainActivity extends AppCompatActivity {
 		if (id == R.id.action_spoken_callsign_toggle) {
 			if (spokenCallsignEnabled) setSpokenCallsignEnabled(false);
 			else requestSpokenCallsignEnable();
+			return true;
+		}
+		if (id == R.id.action_spoken_callsign_mode_ham) {
+			setSpokenCallsignMode(CallsignRecognizer.Mode.HAM);
+			return true;
+		}
+		if (id == R.id.action_spoken_callsign_mode_gmrs) {
+			setSpokenCallsignMode(CallsignRecognizer.Mode.GMRS);
+			return true;
+		}
+		if (id == R.id.action_spoken_callsign_mode_unknown) {
+			setSpokenCallsignMode(CallsignRecognizer.Mode.UNKNOWN);
 			return true;
 		}
 		if (id == R.id.action_cw_contacts_auto) {
@@ -3266,6 +3286,37 @@ public class MainActivity extends AppCompatActivity {
 			.show();
 	}
 
+	private void updateSpokenCallsignModeMenu() {
+		if (menu == null) return;
+		menu.findItem(R.id.action_spoken_callsign_mode_ham)
+				.setChecked(spokenCallsignMode == CallsignRecognizer.Mode.HAM);
+		menu.findItem(R.id.action_spoken_callsign_mode_gmrs)
+				.setChecked(spokenCallsignMode == CallsignRecognizer.Mode.GMRS);
+		menu.findItem(R.id.action_spoken_callsign_mode_unknown)
+				.setChecked(spokenCallsignMode == CallsignRecognizer.Mode.UNKNOWN);
+	}
+
+	private void setSpokenCallsignMode(CallsignRecognizer.Mode mode) {
+		if (mode == null || mode == spokenCallsignMode) return;
+		spokenCallsignMode = mode;
+		getPreferences(Context.MODE_PRIVATE).edit()
+				.putString("spokenCallsignMode", mode.name()).apply();
+		updateSpokenCallsignModeMenu();
+		// A running recognizer owns an immutable service filter. Restart it so
+		// the selected mode takes effect immediately without changing capture.
+		SpokenCallsignRuntime previous = spokenRuntime;
+		if (previous != null) {
+			spokenRuntime = null;
+			speechAudioBridge = null;
+			previous.stop();
+			startSpokenCallsignRuntime();
+		}
+		setStatus(getString(R.string.spoken_callsign_mode_selected,
+				getString(mode == CallsignRecognizer.Mode.HAM ? R.string.spoken_callsign_mode_ham
+						: mode == CallsignRecognizer.Mode.GMRS ? R.string.spoken_callsign_mode_gmrs
+						: R.string.spoken_callsign_mode_unknown)), true);
+	}
+
 	private void setSpokenCallsignEnabled(boolean enabled) {
 		spokenCallsignEnabled = enabled;
 		getPreferences(Context.MODE_PRIVATE).edit()
@@ -3318,7 +3369,7 @@ public class MainActivity extends AppCompatActivity {
 						modelDirectory = VoskModelInstaller.installBundled(bundledModel, getFilesDir());
 					}
 				}
-				SpokenCallsignRuntime created = new SpokenCallsignRuntime(modelDirectory,
+				SpokenCallsignRuntime created = new SpokenCallsignRuntime(modelDirectory, spokenCallsignMode,
 						new SpokenCallsignRuntime.Listener() {
 							@Override public void onTranscript(String transcript, Set<String> confirmed) {
 								handler.post(() -> {

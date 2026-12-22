@@ -251,7 +251,20 @@
 			</item>
 		</menu>
 	</item>
-	<item android:title="@string/spoken_callsign_title"><menu><item android:id="@+id/action_spoken_callsign_toggle" android:title="@string/spoken_callsign_enable" android:checkable="true" /></menu></item>
+	<item android:title="@string/spoken_callsign_title">
+		<menu>
+			<item android:id="@+id/action_spoken_callsign_toggle" android:title="@string/spoken_callsign_enable" android:checkable="true" />
+			<item android:title="@string/spoken_callsign_mode">
+				<menu>
+					<group android:checkableBehavior="single">
+						<item android:id="@+id/action_spoken_callsign_mode_ham" android:title="@string/spoken_callsign_mode_ham" />
+						<item android:id="@+id/action_spoken_callsign_mode_gmrs" android:title="@string/spoken_callsign_mode_gmrs" />
+						<item android:id="@+id/action_spoken_callsign_mode_unknown" android:title="@string/spoken_callsign_mode_unknown" />
+					</group>
+				</menu>
+			</item>
+		</menu>
+	</item>
 	<item android:title="@string/cw_decoder_settings"><menu><item android:id="@+id/action_cw_decoder_toggle" android:title="@string/cw_decoder_enable" android:checkable="true" /><item android:id="@+id/action_cw_contacts_auto" android:title="@string/cw_contacts_auto" android:checkable="true" /><item android:id="@+id/action_cw_contacts_show" android:title="@string/cw_contacts" /><item android:id="@+id/action_cw_decoder_clear" android:title="@string/cw_decoder_clear" /></menu></item>
 	<item android:title="@string/cw_id_settings"><menu><item android:id="@+id/action_cw_id_settings" android:title="@string/cw_id_configure" /><item android:id="@+id/action_cw_id_now" android:title="@string/cw_id_send_now" /></menu></item>
 	<item android:title="@string/night_mode">
