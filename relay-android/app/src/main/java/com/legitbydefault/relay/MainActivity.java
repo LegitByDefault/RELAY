@@ -888,6 +888,7 @@ public class MainActivity extends AppCompatActivity {
 		} catch (Exception ignored) { }
 		try { cwAudioTrack.release(); } catch (Exception ignored) { }
 		cwAudioTrack = null;
+		releaseExternalPtt();
 	}
 
 	private void applyAudioDeviceRoutes(boolean reportMissing) {
