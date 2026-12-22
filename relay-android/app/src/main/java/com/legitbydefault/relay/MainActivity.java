@@ -2876,6 +2876,12 @@ public class MainActivity extends AppCompatActivity {
 		repeaterTransmissionActive = true;
 		stopListening();
 		configureEncoder(payload, stagedCall, carrierFrequency, noiseSymbols, fancyHeader);
+		// Keep the repeater path subject to the same route-confirmation and
+		// external-PTT sequence as ordinary modem transmissions.
+		short[] routeLeadIn = new short[outputBuffer.length * 3];
+		int leadInWritten = audioTrack.write(routeLeadIn, 0, routeLeadIn.length);
+		if (leadInWritten != routeLeadIn.length) { abortModemTransmission(audioTrack); return; }
+		txFramesWritten += leadInWritten / (outputChannel == 0 ? 1 : 2);
 		for (int i = 0; i < 5; ++i) {
 			produceEncoder(outputBuffer, outputChannel);
 			int written = audioTrack.write(outputBuffer, 0, outputBuffer.length);
@@ -2908,8 +2914,23 @@ public class MainActivity extends AppCompatActivity {
 					resumeListeningOrControl();
 				return;
 			}
-			preparedTrack.play();
-			setStatus(getString(R.string.transmitting));
+			try {
+				preparedTrack.play();
+				if (!awaitSelectedAudioOutput(preparedTrack, 200L)) {
+					setStatus(getString(R.string.audio_output_route_unavailable), true);
+					abortModemTransmissionOnMainThread(preparedTrack);
+					return;
+				}
+				if (!beginExternalPtt()) {
+					abortModemTransmissionOnMainThread(preparedTrack);
+					return;
+				}
+				setStatus(getString(R.string.transmitting));
+			} catch (RuntimeException playbackFailure) {
+				releaseExternalPtt();
+				abortModemTransmissionOnMainThread(preparedTrack);
+				setStatus(getString(R.string.ptt_audio_start_failed), true);
+			}
 		};
 		handler.postDelayed(repeaterStart, 1000L * repeaterDelay);
 	}
