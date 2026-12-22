@@ -271,7 +271,9 @@ public class MainActivity extends AppCompatActivity {
 		public void onPeriodicNotification(AudioTrack audioTrack) {
 			// A final queued callback can arrive as the Activity is pausing.
 			// Never advance the encoder or write audio after TX was canceled.
-			if (!modemTxBusy || audioTrack != MainActivity.this.audioTrack)
+			// onPause() clears activityResumed before it tears down playback.
+			// Do not generate another modem period once the app is leaving the foreground.
+			if (!activityResumed || !modemTxBusy || audioTrack != MainActivity.this.audioTrack)
 				return;
 			if (txDrainPending)
 				return;
