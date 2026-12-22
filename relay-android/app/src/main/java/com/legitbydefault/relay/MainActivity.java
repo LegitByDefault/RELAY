@@ -161,6 +161,7 @@ public class MainActivity extends AppCompatActivity {
 	private int inputAudioRoute = AudioRoutePolicy.SYSTEM_DEFAULT;
 	private int outputAudioRoute = AudioRoutePolicy.SYSTEM_DEFAULT;
 	private boolean outputAudioRouteApplied;
+	private volatile boolean inputAudioRouteReady = true;
 	private AudioManager audioManager;
 	private AudioDeviceCallback audioDeviceCallback;
 	private boolean audioDeviceCallbackRegistered;
@@ -485,7 +486,7 @@ public class MainActivity extends AppCompatActivity {
 			if (audioRecord != MainActivity.this.audioRecord)
 				return;
 			int samplesRead = audioRecord.read(recordBuffer, 0, recordBuffer.length);
-			if (samplesRead <= 0)
+			if (samplesRead <= 0 || !inputAudioRouteReady)
 				return;
 			// AudioRecord reports shorts, while the modem decoder consumes
 			// frames. Stereo therefore contributes two shorts per frame.
@@ -699,6 +700,8 @@ public class MainActivity extends AppCompatActivity {
 
 	private void startListening() {
 		if (audioRecord != null) {
+			// Do not feed decoder or speech recognition until an explicit source is confirmed.
+			inputAudioRouteReady = inputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT;
 			// Recreate only if the decoder was discarded during pause recovery;
 			// createDecoder() is a no-op when the configured decoder is healthy.
 			if (!createDecoder(recordRate)) {
@@ -713,10 +716,12 @@ public class MainActivity extends AppCompatActivity {
 				// consuming audio, otherwise RELAY could silently listen to the
 				// phone microphone while an external interface was selected.
 				if (!awaitSelectedAudioInput(audioRecord, 500L)) {
+					inputAudioRouteReady = false;
 					try { audioRecord.stop(); } catch (IllegalStateException ignored) { }
 					setStatus(getString(R.string.audio_route_unavailable), true);
 					return;
 				}
+				inputAudioRouteReady = true;
 				audioRecord.read(recordBuffer, 0, recordBuffer.length);
 				setStatus(getString(R.string.listening));
 			} else {
@@ -727,6 +732,7 @@ public class MainActivity extends AppCompatActivity {
 
 	private void stopListening() {
 		synchronized (recordListener) {
+			inputAudioRouteReady = false;
 			if (audioRecord != null
 					&& audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
 				audioRecord.stop();
@@ -961,7 +967,13 @@ public class MainActivity extends AppCompatActivity {
 		boolean finishModem = false;
 		boolean abortCw = false;
 		synchronized (recordListener) {
-			if (inputChanged) markSpeechAudioDiscontinuity();
+			boolean restartInput = inputChanged && audioRecord != null
+					&& audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING;
+			if (restartInput) stopListening();
+			if (inputChanged) {
+				inputAudioRouteReady = false;
+				markSpeechAudioDiscontinuity();
+			}
 			if (removed && outputChanged && outputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT
 					&& (modemTxBusy || cwAudioTrack != null) && !activeAudioTrackMatchesSelectedOutput(changedDevices)) {
 				// Prevent a re-entrant queue pump from starting another transmission
@@ -972,6 +984,7 @@ public class MainActivity extends AppCompatActivity {
 				abortCw = cwAudioTrack != null;
 			}
 			applyAudioDeviceRoutes(true);
+			if (restartInput) startListening();
 		}
 		if (abortModem) {
 			final boolean shouldFinishModem = finishModem;
@@ -1008,8 +1021,15 @@ public class MainActivity extends AppCompatActivity {
 		getPreferences(Context.MODE_PRIVATE).edit().putInt("inputAudioRoute", route).apply();
 		updateAudioRouteMenus();
 		synchronized (recordListener) {
+			boolean restartInput = audioRecord != null
+					&& audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING;
+			if (restartInput) stopListening();
+			inputAudioRouteReady = false;
 			markSpeechAudioDiscontinuity();
-			if (audioRecord != null) applyAudioInputRoute(audioRecord, true);
+			if (audioRecord != null) {
+				applyAudioInputRoute(audioRecord, true);
+				if (restartInput) startListening();
+			}
 		}
 	}
 
