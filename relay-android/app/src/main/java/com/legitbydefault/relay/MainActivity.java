@@ -128,6 +128,7 @@ public class MainActivity extends AppCompatActivity {
 	private long controlPacketsReadyAt;
 	private final ArrayDeque<RelayDeliveryTracker.Retry> pendingRetries = new ArrayDeque<>();
 	private Runnable deliveryRetryTimer;
+	private long deliveryRetryScheduledAtUptime;
 	private String pendingTxRetryId;
 	private byte[] pendingTxPacket;
 	private String pendingTxDestination;
@@ -2786,12 +2787,20 @@ public class MainActivity extends AppCompatActivity {
 
 	private void scheduleDeliveryRetryCheck(long delayMillis) {
 		if (handler == null || !activityResumed) return;
+		long requestedAt = SystemClock.uptimeMillis() + Math.max(250L, delayMillis);
+		// Multiple lifecycle, route, ACK, and CW callbacks can request a scan.
+		// Keep the earliest pending wake-up; a later routine scan must never
+		// postpone a more urgent retry already scheduled by another callback.
+		if (!DeliveryRetrySchedulePolicy.shouldReplace(
+				deliveryRetryScheduledAtUptime, requestedAt)) return;
 		if (deliveryRetryTimer == null) deliveryRetryTimer = () -> {
 			deliveryRetryTimer = null;
+			deliveryRetryScheduledAtUptime = 0L;
 			runDeliveryRetryCheck();
 		};
 		handler.removeCallbacks(deliveryRetryTimer);
-		handler.postDelayed(deliveryRetryTimer, Math.max(250L, delayMillis));
+		deliveryRetryScheduledAtUptime = requestedAt;
+		handler.postAtTime(deliveryRetryTimer, requestedAt);
 	}
 
 	private void runDeliveryRetryCheck() {
@@ -3474,6 +3483,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		decoderBusy = false;
 		if (deliveryRetryTimer != null) handler.removeCallbacks(deliveryRetryTimer);
+		deliveryRetryScheduledAtUptime = 0L;
 		if (cwTimer != null) handler.removeCallbacks(cwTimer);
 		// Location is only needed while the composer is active; don't retain an
 		// outstanding request when the app is backgrounded.
@@ -3574,6 +3584,7 @@ public class MainActivity extends AppCompatActivity {
 			if (statusTimer != null) handler.removeCallbacks(statusTimer);
 			if (cwTimer != null) handler.removeCallbacks(cwTimer);
 			if (deliveryRetryTimer != null) handler.removeCallbacks(deliveryRetryTimer);
+			deliveryRetryScheduledAtUptime = 0L;
 			deliveryRetryScheduledAtUptime = 0L;
 			if (repeaterStart != null) handler.removeCallbacks(repeaterStart);
 		}
