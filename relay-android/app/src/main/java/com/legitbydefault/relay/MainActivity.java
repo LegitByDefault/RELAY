@@ -320,6 +320,11 @@ public class MainActivity extends AppCompatActivity {
 		} else if (pendingTxControl && pendingTxPacket != null) {
 			pendingControlPackets.offerFirst(pendingTxPacket);
 			persistControlPacketQueue();
+		} else if (pendingTxRequestAck && pendingTxMessageId != null) {
+			deliveryTracker.initialTransmissionFailed(pendingTxMessageId, System.currentTimeMillis());
+			persistDeliveryTracker();
+			if (pendingTxText != null && !pendingTxText.isEmpty()) draftText = pendingTxText;
+			addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
 		} else {
 			if (pendingTxText != null && !pendingTxText.isEmpty()) draftText = pendingTxText;
 			addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
@@ -371,13 +376,10 @@ public class MainActivity extends AppCompatActivity {
 			}
 		}
 		if (pendingTxRequestAck && pendingTxPacket != null) {
-			try {
-				deliveryTracker.track(pendingTxDestination, pendingTxMessageId, pendingTxPacket, System.currentTimeMillis());
-				persistDeliveryTracker();
+			deliveryTracker.initialTransmissionCompleted(pendingTxMessageId, System.currentTimeMillis());
+			persistDeliveryTracker();
+			if (deliveryTracker.isPending(pendingTxMessageId))
 				addLine(callSign.trim(), getString(R.string.delivery_waiting, pendingTxDestination));
-			} catch (RuntimeException fullOrInvalid) {
-				setStatus(getString(R.string.delivery_tracking_unavailable), true);
-			}
 		}
 		if (pendingTxRetryId != null) {
 			// A retry counts only after the complete modem frame reaches the
@@ -2776,6 +2778,16 @@ public class MainActivity extends AppCompatActivity {
 					? R.string.audio_output_route_unavailable : R.string.ptt_usb_not_connected), true);
 			return false;
 		}
+		if (requestAck) {
+			try {
+				deliveryTracker.trackBeforeTransmission(destination, messageId, modemPayload,
+						System.currentTimeMillis());
+				persistDeliveryTracker();
+			} catch (RuntimeException trackingFailure) {
+				setStatus(getString(R.string.delivery_tracking_unavailable), true);
+				return false;
+			}
+		}
 		modemTxBusy = true;
 		txDrainPending = false;
 		txMarkerReached = false;
@@ -3625,6 +3637,12 @@ public class MainActivity extends AppCompatActivity {
 			} else if (pendingTxControl && pendingTxPacket != null) {
 				pendingControlPackets.offerFirst(pendingTxPacket);
 				persistControlPacketQueue();
+			} else if (pendingTxRequestAck && pendingTxMessageId != null) {
+				deliveryTracker.initialTransmissionFailed(pendingTxMessageId, System.currentTimeMillis());
+				persistDeliveryTracker();
+				if (pendingTxText != null && !pendingTxText.isEmpty())
+					draftText = pendingTxText;
+				addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
 			} else {
 				if (pendingTxText != null && !pendingTxText.isEmpty())
 					draftText = pendingTxText;

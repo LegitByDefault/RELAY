@@ -9,6 +9,44 @@ public class RelayDeliveryTrackerTest {
     private static final String LOCAL = "K6GWE";
     private static final String PEER = "W1ABC";
 
+    @Test public void firstTransmissionIsTrackedBeforePlaybackAndCommittedAtMarker() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        tracker.trackBeforeTransmission(PEER, ID, packet(), 0L);
+        assertTrue(tracker.isPending(ID));
+        assertEquals(1000L, tracker.nextAttemptAt());
+        assertTrue(tracker.takeDueRetries(999L).isEmpty());
+
+        // An ACK may arrive before the local playback marker callback.
+        RelayPacketCodec.Packet ack = RelayPacketCodec.decode(
+                RelayPacketCodec.encodeAcknowledgement(LOCAL, ID));
+        assertTrue(tracker.acknowledge(PEER, LOCAL, ack));
+        tracker.initialTransmissionCompleted(ID, 1000L);
+        assertFalse(tracker.isPending(ID));
+    }
+
+    @Test public void interruptedInitialTransmissionIsRetriedAfterRestoreWithoutLosingTracking() {
+        RelayDeliveryTracker original = new RelayDeliveryTracker();
+        original.trackBeforeTransmission(PEER, ID, packet(), 100L);
+        String saved = original.serialize();
+
+        RelayDeliveryTracker restored = RelayDeliveryTracker.restore(saved, 500L);
+        assertTrue(restored.isPending(ID));
+        assertTrue(restored.takeDueRetries(1099L).isEmpty());
+        RelayDeliveryTracker.Retry retry = restored.takeDueRetries(1100L).get(0);
+        assertEquals(1, retry.attempt);
+        restored.retryTransmissionCompleted(ID, 1100L);
+        assertEquals(31_100L, restored.nextAttemptAt());
+    }
+
+    @Test public void failedInitialTransmissionGetsPromptRetryWithoutCountingAnAttempt() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        tracker.trackBeforeTransmission(PEER, ID, packet(), 100L);
+        tracker.initialTransmissionFailed(ID, 200L);
+        assertTrue(tracker.takeDueRetries(1199L).isEmpty());
+        RelayDeliveryTracker.Retry retry = tracker.takeDueRetries(1200L).get(0);
+        assertEquals(1, retry.attempt);
+    }
+
     @Test public void acceptsOnlyMatchingPeerAckForLocalStation() {
         RelayDeliveryTracker tracker = new RelayDeliveryTracker();
         tracker.track(PEER, ID, packet(), 0L);

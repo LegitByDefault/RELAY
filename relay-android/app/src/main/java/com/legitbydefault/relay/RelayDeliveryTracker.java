@@ -79,6 +79,48 @@ final class RelayDeliveryTracker {
         pending.put(messageId, new Pending(destination, messageId, payload, nowMillis));
     }
 
+    /**
+     * Registers an ACK-requesting packet before its first transmission starts.
+     * Attempt zero means the initial frame has not yet reached its playback marker.
+     */
+    synchronized void trackBeforeTransmission(String destination, String messageId,
+            byte[] payload, long nowMillis) {
+        if (destination == null || !destination.matches("[A-Z0-9]{1,9}"))
+            throw new IllegalArgumentException("Invalid destination");
+        if (messageId == null || !messageId.matches("[A-Z2-7]{20}"))
+            throw new IllegalArgumentException("Invalid message ID");
+        if (payload == null || payload.length != RelayPacketCodec.MODEM_PAYLOAD_BYTES
+                || !RelayPacketCodec.hasMagicPrefix(payload))
+            throw new IllegalArgumentException("A fixed 170-byte RELAY v1 packet is required");
+        RelayPacketCodec.Packet packet = RelayPacketCodec.decode(payload);
+        if (packet == null || packet.acknowledgement || !packet.acknowledgementRequested
+                || !destination.equals(packet.destination) || !messageId.equals(packet.messageId))
+            throw new IllegalArgumentException("Packet does not match an ACK-requesting direct message");
+        if (pending.containsKey(messageId))
+            throw new IllegalArgumentException("Message ID is already pending");
+        if (pending.size() >= MAX_PENDING)
+            throw new IllegalStateException("Too many pending deliveries");
+        Pending item = new Pending(destination, messageId, payload, nowMillis);
+        item.attempts = 0;
+        item.nextAttemptAt = addMillisSaturated(nowMillis, 1000L);
+        pending.put(messageId, item);
+    }
+
+    /** Commit the initial transmission only after its complete playback marker. */
+    synchronized void initialTransmissionCompleted(String messageId, long nowMillis) {
+        Pending item = pending.get(messageId);
+        if (item == null || item.attempts != 0) return;
+        item.attempts = 1;
+        item.nextAttemptAt = addMillisSaturated(nowMillis, INITIAL_TIMEOUT_MS);
+    }
+
+    /** Make an interrupted initial transmission eligible for a prompt full retry. */
+    synchronized void initialTransmissionFailed(String messageId, long nowMillis) {
+        Pending item = pending.get(messageId);
+        if (item == null || item.attempts != 0) return;
+        item.nextAttemptAt = addMillisSaturated(nowMillis, 1000L);
+    }
+
     /** Accept only an ACK from the addressed peer, for this station, with the exact message ID. */
     synchronized boolean acknowledge(String sender, String localCallsign, RelayPacketCodec.Packet packet) {
         if (sender == null || localCallsign == null || packet == null || !packet.acknowledgement)
@@ -177,7 +219,7 @@ final class RelayDeliveryTracker {
                 boolean retryInFlight = fields.length == 6 && "1".equals(fields[4]);
                 byte[] payload = fromHex(fields[fields.length - 1]);
                 if (!destination.matches("[A-Z0-9]{1,9}") || !id.matches("[A-Z2-7]{20}")
-                        || attempts < 1 || attempts > MAX_ATTEMPTS
+                        || attempts < 0 || attempts > MAX_ATTEMPTS
                         || payload.length != RelayPacketCodec.MODEM_PAYLOAD_BYTES) continue;
                 RelayPacketCodec.Packet packet = RelayPacketCodec.decode(payload);
                 if (packet == null || packet.acknowledgement || !packet.acknowledgementRequested
@@ -205,6 +247,11 @@ final class RelayDeliveryTracker {
 
     static long normalizeRestoredDeadline(long savedDeadline, long nowMillis, int attempts) {
         long earliest = addMillisSaturated(nowMillis, 1000L);
+        if (attempts == 0) {
+            // The initial frame had not reached its playback marker when the
+            // process stopped. Resume it promptly rather than waiting 30 sec.
+            return savedDeadline < nowMillis ? earliest : Math.min(savedDeadline, earliest);
+        }
         long expectedWait = Math.min(INITIAL_TIMEOUT_MS << (attempts - 1),
                 INITIAL_TIMEOUT_MS * 4L);
         long latest = addMillisSaturated(nowMillis, expectedWait);
