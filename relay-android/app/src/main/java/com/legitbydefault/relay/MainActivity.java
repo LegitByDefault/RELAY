@@ -2997,6 +2997,12 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		if (!transmissionRoutesReady()) return;
+		// A retry may have reached its deadline before the scheduler callback runs.
+		// Do not let a CW timer win that race and postpone delivery traffic.
+		if (deliveryTracker != null && deliveryTracker.hasDueRetry(System.currentTimeMillis())) {
+			scheduleDeliveryRetryCheck(250L);
+			return;
+		}
 		cwActiveManual = cwManualPending;
 		cwManualPending = false;
 		String id = cwCallSign == null ? "" : cwCallSign.trim().toUpperCase(Locale.US);

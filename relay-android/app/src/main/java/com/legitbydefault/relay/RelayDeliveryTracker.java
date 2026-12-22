@@ -223,6 +223,15 @@ final class RelayDeliveryTracker {
         return pending.containsKey(messageId);
     }
 
+    /** True when an unclaimed retry deadline has arrived and should precede CW ID. */
+    synchronized boolean hasDueRetry(long nowMillis) {
+        for (Pending item : pending.values()) {
+            if (!item.retryInFlight && item.attempts < MAX_ATTEMPTS
+                    && nowMillis >= item.nextAttemptAt) return true;
+        }
+        return false;
+    }
+
     synchronized long nextAttemptAt() {
         long next = Long.MAX_VALUE;
         for (Pending item : pending.values())

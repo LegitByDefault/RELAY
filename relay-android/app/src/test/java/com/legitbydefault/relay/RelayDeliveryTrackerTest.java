@@ -178,6 +178,18 @@ public class RelayDeliveryTrackerTest {
         assertFalse(tracker.isPending(ID));
     }
 
+    @Test public void dueRetryIsVisibleToCwPriorityGateOnlyAtItsDeadline() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        tracker.track(PEER, ID, packet(), 5_000L);
+        assertFalse(tracker.hasDueRetry(34_999L));
+        assertTrue(tracker.hasDueRetry(35_000L));
+        assertEquals(1, tracker.takeDueRetries(35_000L).size());
+        assertFalse(tracker.hasDueRetry(35_001L));
+        tracker.retryTransmissionFailed(ID, 35_000L);
+        assertFalse(tracker.hasDueRetry(35_999L));
+        assertTrue(tracker.hasDueRetry(36_000L));
+    }
+
     @Test public void reportsEarliestPendingDeadline() {
         RelayDeliveryTracker tracker = new RelayDeliveryTracker();
         assertEquals(Long.MAX_VALUE, tracker.nextAttemptAt());
