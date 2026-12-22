@@ -633,16 +633,15 @@ public class MainActivity extends AppCompatActivity {
 										// Deduplication and persistence must execute in one main-thread
 										// turn; otherwise onPause() could persist the marker before
 										// this queued callback has saved the corresponding message.
-										boolean duplicate = receiveDedupCache.isDuplicateOrRemember(
-												sender, receivedId, System.currentTimeMillis());
-										if (!duplicate) {
-											// addMessage() persists the conversation and dedup snapshot
+										RelayReceiveCommitPolicy.acceptAndPersist(receiveDedupCache,
+											 sender, receivedId, System.currentTimeMillis(), () -> {
+// addMessage() persists the conversation and dedup snapshot
 											// together through storeSettings(). Queue the ACK only after
 											// that durable message update, so a sender is never told
 											// delivery succeeded before the message is saved.
 											addMessage(sender, getString(R.string.received), receivedText);
 											notifyIncomingMessage(sender, receivedText);
-										}
+																				});
 										if (acknowledgementRequested)
 											enqueueAcknowledgement(sender, receivedId);
 									});
