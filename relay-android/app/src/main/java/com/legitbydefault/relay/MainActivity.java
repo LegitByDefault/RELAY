@@ -3072,8 +3072,14 @@ public class MainActivity extends AppCompatActivity {
 						setStatus(getString(R.string.cw_id_sent), true);
 						handler.postDelayed(() -> {
 							if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return;
-							if (cwManualPending || (cwAutoEnabled && System.currentTimeMillis() >= nextCwIdAt)) startCwIdNow();
-							else resumeListeningOrControl();
+							boolean autoIdDue = cwAutoEnabled && System.currentTimeMillis() >= nextCwIdAt;
+							if (!CwControlPriorityPolicy.shouldStartCwId(
+									!pendingControlPackets.isEmpty(), !pendingRetries.isEmpty(),
+									cwManualPending, autoIdDue, deliveryTracker.hasDueRetry(System.currentTimeMillis()))) {
+								resumeListeningOrControl();
+							} else {
+								startCwIdNow();
+							}
 						}, 500);
 					});
 				}
