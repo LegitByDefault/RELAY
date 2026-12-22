@@ -1118,7 +1118,7 @@ public class MainActivity extends AppCompatActivity {
 			recordRate = pref.getInt("recordRate", defaultSampleRate);
 			recordChannel = pref.getInt("recordChannel", defaultChannelSelect);
 			audioSource = pref.getInt("audioSource", defaultAudioSource);
-			pttMode = pref.getInt("pttMode", PTT_MODE_OFF);
+			pttMode = PttControlPolicy.normalizeMode(pref.getInt("pttMode", PTT_MODE_OFF));
 			pttActiveHigh = pref.getBoolean("pttActiveHigh", true);
 			usbPttVendorId = pref.getInt("usbPttVendorId", -1);
 			usbPttProductId = pref.getInt("usbPttProductId", -1);
@@ -1145,7 +1145,7 @@ public class MainActivity extends AppCompatActivity {
 			recordRate = state.getInt("recordRate", defaultSampleRate);
 			recordChannel = state.getInt("recordChannel", defaultChannelSelect);
 			audioSource = state.getInt("audioSource", defaultAudioSource);
-			pttMode = state.getInt("pttMode", PTT_MODE_OFF);
+			pttMode = PttControlPolicy.normalizeMode(state.getInt("pttMode", PTT_MODE_OFF));
 			pttActiveHigh = state.getBoolean("pttActiveHigh", true);
 			usbPttVendorId = state.getInt("usbPttVendorId", -1);
 			usbPttProductId = state.getInt("usbPttProductId", -1);

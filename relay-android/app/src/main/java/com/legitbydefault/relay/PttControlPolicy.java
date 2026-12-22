@@ -12,11 +12,20 @@ final class PttControlPolicy {
         return transmitting == activeHigh;
     }
 
+    static boolean isSupportedMode(int mode) {
+        return mode == OFF || mode == USB_RTS || mode == USB_DTR;
+    }
+
+    /** Invalid persisted values fail safe to the default manual-PTT/VOX mode. */
+    static int normalizeMode(int mode) {
+        return isSupportedMode(mode) ? mode : OFF;
+    }
+
     static boolean requiresUsbSerial(int mode) {
         return mode == USB_RTS || mode == USB_DTR;
     }
 
     static boolean canTransmit(int mode, boolean usbSerialConnected) {
-        return !requiresUsbSerial(mode) || usbSerialConnected;
+        return isSupportedMode(mode) && (!requiresUsbSerial(mode) || usbSerialConnected);
     }
 }

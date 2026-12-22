@@ -21,6 +21,14 @@ public class PttControlPolicyTest {
         assertFalse(PttControlPolicy.requiresUsbSerial(99));
     }
 
+    @Test public void unsupportedPersistedModesFallBackToManualPtt() {
+        assertEquals(PttControlPolicy.OFF, PttControlPolicy.normalizeMode(-1));
+        assertEquals(PttControlPolicy.OFF, PttControlPolicy.normalizeMode(99));
+        assertEquals(PttControlPolicy.USB_RTS, PttControlPolicy.normalizeMode(PttControlPolicy.USB_RTS));
+        assertEquals(PttControlPolicy.USB_DTR, PttControlPolicy.normalizeMode(PttControlPolicy.USB_DTR));
+        assertFalse(PttControlPolicy.canTransmit(99, true));
+    }
+
     @Test public void selectedUsbPttBlocksTransmitUntilDeviceIsConnected() {
         assertTrue(PttControlPolicy.canTransmit(PttControlPolicy.OFF, false));
         assertFalse(PttControlPolicy.canTransmit(PttControlPolicy.USB_RTS, false));
