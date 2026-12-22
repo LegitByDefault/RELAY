@@ -18,14 +18,17 @@ public class CwDecoderTest {
     };
 
     @Test public void decodesAllDashCharacterO() {
+        System.out.println("CW_TEST_START decodesAllDashCharacterO");
         assertEquals("O", decode("O", 20, 0));
     }
 
     @Test public void decodesAllDotCharacterS() {
+        System.out.println("CW_TEST_START decodesAllDotCharacterS");
         assertEquals("S", decode("S", 20, 0));
     }
 
     @Test public void decodesAcrossConfiguredToneRange() {
+        System.out.println("CW_TEST_START decodesAcrossConfiguredToneRange");
         for (int toneHz : new int[] {300, 350, 700, 1150, 1200}) {
             String actual = decode("K6GWE", 20, 150, toneHz);
             assertTrue("tone " + toneHz + " Hz decoded=[" + actual + "]", "K6GWE".equals(actual));
@@ -33,6 +36,7 @@ public class CwDecoderTest {
     }
 
     @Test public void decodesMixedCallsignAtSeveralSpeeds() {
+        System.out.println("CW_TEST_START decodesMixedCallsignAtSeveralSpeeds");
         for (int wpm : new int[] {10, 15, 20, 25, 30, 35, 40}) {
             String actual = decode("K6GWE", wpm, 150);
             System.out.println("CW_DIAG wpm=" + wpm + " decoded=[" + actual + "]");
@@ -41,16 +45,19 @@ public class CwDecoderTest {
     }
 
     @Test public void decodesWordSpacing() {
+        System.out.println("CW_TEST_START decodesWordSpacing");
         assertEquals("CQ CQ", decode("CQ CQ", 20, 150));
         assertEquals("CQ CQ", decode("CQ CQ", 35, 150));
     }
 
     @Test public void decodesPortableCallsign() {
+        System.out.println("CW_TEST_START decodesPortableCallsign");
         assertEquals("K6GWE/P", decode("K6GWE/P", 20, 150));
         assertEquals("K6GWE/P", decode("K6GWE/P", 35, 150));
     }
 
     @Test public void decodesStereoLeftRightAndSummedChannels() {
+        System.out.println("CW_TEST_START decodesStereoLeftRightAndSummedChannels");
         for (int channel : new int[] {1, 2, 3}) {
             String actual = decodeStereo("K6GWE", 20, channel);
             assertTrue("stereo channel " + channel + " decoded=[" + actual + "]", "K6GWE".equals(actual));
@@ -58,6 +65,7 @@ public class CwDecoderTest {
     }
 
     @Test public void rejectsNoiseOnlyInput() {
+        System.out.println("CW_TEST_START rejectsNoiseOnlyInput");
         CwDecoder decoder = new CwDecoder();
         Random random = new Random(17);
         for (int i = 0; i < 400; i++) {
