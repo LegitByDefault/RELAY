@@ -55,14 +55,16 @@ public class RelayReceiveDedupCacheTest {
         // timestamp stored for the first packet. The first ID must remain seen.
         assertFalse(cache.isDuplicateOrRemember("K1ABC", "BCDEFGHIJKLMNOPQRSTU", 50_000L));
         assertTrue(cache.isDuplicateOrRemember("W1AW", ID, 50_001L));
+        assertFalse(cache.isDuplicateOrRemember("W1AW", ID,
+                50_000L + RelayReceiveDedupCache.RETENTION_MS));
     }
 
-    @Test public void restorePreservesFutureDatedEntriesUntilRetentionExpires() {
+    @Test public void restoreRebasesFutureDatedEntriesToCurrentClock() {
         String saved = "W1AW," + ID + ",200000";
         RelayReceiveDedupCache restored = RelayReceiveDedupCache.restore(saved, 100_000L);
         assertTrue(restored.isDuplicateOrRemember("W1AW", ID, 100_001L));
         assertFalse(restored.isDuplicateOrRemember("W1AW", ID,
-                200_000L + RelayReceiveDedupCache.RETENTION_MS));
+                100_000L + RelayReceiveDedupCache.RETENTION_MS));
     }
 
     @Test public void boundsCacheSize() {

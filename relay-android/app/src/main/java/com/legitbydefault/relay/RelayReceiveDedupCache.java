@@ -58,6 +58,9 @@ final class RelayReceiveDedupCache {
                 String sender = fields[0].trim().toUpperCase(Locale.US);
                 String messageId = fields[1];
                 long receivedAt = Long.parseLong(fields[2]);
+                // A clock rollback must not erase a recent ID, but retaining
+                // a far-future wall-clock value could suppress it for years.
+                if (receivedAt > nowMillis) receivedAt = nowMillis;
                 long age = nowMillis - receivedAt;
                 if (!sender.matches("[A-Z0-9]{1,9}")
                         || !messageId.matches("[A-Z2-7]{20}")
@@ -79,8 +82,10 @@ final class RelayReceiveDedupCache {
     private void prune(long nowMillis) {
         Iterator<Map.Entry<String, Long>> iterator = seen.entrySet().iterator();
         while (iterator.hasNext()) {
-            long age = nowMillis - iterator.next().getValue();
-            if (age >= RETENTION_MS) iterator.remove();
+            Map.Entry<String, Long> entry = iterator.next();
+            long age = nowMillis - entry.getValue();
+            if (age < 0) entry.setValue(nowMillis);
+            else if (age >= RETENTION_MS) iterator.remove();
         }
     }
 
