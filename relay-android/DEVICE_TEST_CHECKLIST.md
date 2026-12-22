@@ -16,6 +16,7 @@ Use this after installing a debug APK built from the commit being tested. Record
 
 ## External audio interface and PTT
 - [ ] System-default input/output route works with the built-in phone microphone and speaker.
+- [ ] Confirm that modem and CW playback actually use the selected physical output device, not merely that Android accepted the preferred-device request; verify behavior during connection, disconnection, and reconnection.
 - [ ] 3.5 mm headset microphone input is selected and carries modem/CW/spoken-callsign receive audio.
 - [ ] 3.5 mm headset/headphone output is selected and carries modem/CW transmit audio.
 - [ ] USB audio interface input and output are selected independently and both work.
