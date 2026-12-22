@@ -735,7 +735,8 @@ public class MainActivity extends AppCompatActivity {
 		if (selected != null && routed != null && isAudioDeviceForInputRoute(routed)
 				&& AudioRoutePolicy.matchesSelectedDevice(routed.getId(), selected.getId())) {
 			inputAudioRouteReady = true;
-			record.read(recordBuffer, 0, recordBuffer.length);
+			// The periodic AudioRecord callback owns reads once recording starts.
+			// Do not issue a competing read from this Handler callback.
 			setStatus(getString(R.string.listening));
 			return;
 		}
