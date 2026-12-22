@@ -632,7 +632,10 @@ public class MainActivity extends AppCompatActivity {
 										handler.post(() -> enqueueAcknowledgement(sender, receivedId));
 									if (!receiveDedupCache.isDuplicateOrRemember(sender, receivedId, System.currentTimeMillis())) {
 										handler.post(() -> {
-											persistReceiveDedupCache();
+											// addMessage() persists the conversation and dedup snapshot
+											// together through storeSettings(). Persisting the cache first
+											// could suppress this packet after a crash before the message
+											// itself reaches the conversation history.
 											addMessage(sender, getString(R.string.received), receivedText);
 												notifyIncomingMessage(sender, receivedText);
 										});
@@ -1142,12 +1145,6 @@ public class MainActivity extends AppCompatActivity {
 		for (int i = 0; i < messages.getCount(); ++i)
 			state.putString("m" + i, messages.getItem(i));
 		super.onSaveInstanceState(state);
-	}
-
-	private void persistReceiveDedupCache() {
-		if (receiveDedupCache != null)
-			getPreferences(Context.MODE_PRIVATE).edit()
-				.putString("receivedPacketIds", receiveDedupCache.serialize()).apply();
 	}
 
 	private void persistDeliveryTracker() {
