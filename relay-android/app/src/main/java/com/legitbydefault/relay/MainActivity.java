@@ -708,6 +708,15 @@ public class MainActivity extends AppCompatActivity {
 			ultrasonicDecoder(ultrasonicEnabled);
 			audioRecord.startRecording();
 			if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+				// A preferred input is only a request. Confirm Android actually
+				// routed this recorder to the selected physical device before
+				// consuming audio, otherwise RELAY could silently listen to the
+				// phone microphone while an external interface was selected.
+				if (!awaitSelectedAudioInput(audioRecord, 500L)) {
+					try { audioRecord.stop(); } catch (IllegalStateException ignored) { }
+					setStatus(getString(R.string.audio_route_unavailable), true);
+					return;
+				}
 				audioRecord.read(recordBuffer, 0, recordBuffer.length);
 				setStatus(getString(R.string.listening));
 			} else {
@@ -826,6 +835,33 @@ public class MainActivity extends AppCompatActivity {
 		if (reportMissing && inputAudioRoute != AudioRoutePolicy.SYSTEM_DEFAULT && (selected == null || !applied))
 			setStatus(getString(R.string.audio_route_unavailable), true);
 		return applied;
+	}
+
+	/**
+	 * Waits for Android to report the exact selected source after recording
+	 * starts. setPreferredDevice() alone only confirms the request was accepted.
+	 */
+	private boolean awaitSelectedAudioInput(AudioRecord record, long timeoutMs) {
+		if (inputAudioRoute == AudioRoutePolicy.SYSTEM_DEFAULT) return true;
+		if (record == null) return false;
+		long deadline = SystemClock.elapsedRealtime() + timeoutMs;
+		do {
+			AudioDeviceInfo selected = findAudioDevice(true, inputAudioRoute);
+			AudioDeviceInfo routed = record.getRoutedDevice();
+			if (selected != null && routed != null
+					&& isAudioDeviceForInputRoute(routed)
+					&& AudioRoutePolicy.matchesSelectedDevice(routed.getId(), selected.getId()))
+				return true;
+			SystemClock.sleep(10L);
+		} while (SystemClock.elapsedRealtime() < deadline);
+		return false;
+	}
+
+	private boolean isAudioDeviceForInputRoute(AudioDeviceInfo device) {
+		return device != null && AudioRoutePolicy.isInputDeviceType(device.getType(), inputAudioRoute,
+				AudioDeviceInfo.TYPE_WIRED_HEADSET, -1,
+				AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET,
+				AudioDeviceInfo.TYPE_USB_ACCESSORY, AudioDeviceInfo.TYPE_BUILTIN_MIC);
 	}
 
 	private boolean applyAudioOutputRoute(boolean reportMissing) {
