@@ -29,10 +29,18 @@ final class CwDecoder {
     private String lastDebug = "";
 
     synchronized void reset() {
+        resetListeningState();
+        output.setLength(0);
+    }
+
+    /** Discard a partial character/transmission at pause boundaries but retain decoded history. */
+    synchronized void resetListeningState() {
         keyDown = false; pendingState = -1; pendingFrames = 0; markMs = 0; gapMs = 0;
-        ditMs = 120; trackedHz = 0; stableToneFrames = 0; toneLossFrames = 0; code.setLength(0); output.setLength(0); candidate.setLength(0);
+        ditMs = 120; trackedHz = 0; stableToneFrames = 0; toneLossFrames = 0;
+        code.setLength(0); candidate.setLength(0);
         markDurations.clear(); gapsBeforeMarks.clear();
         clearSegmentStats();
+        lastDebug = "";
     }
     synchronized String getText() { return output.toString(); }
     synchronized String getDebug() { return lastDebug; }

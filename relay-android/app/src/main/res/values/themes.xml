@@ -2,13 +2,13 @@
 	<!-- Base application theme. -->
 	<style name="Theme.RELAY" parent="Theme.MaterialComponents.DayNight">
 		<!-- Primary brand color. -->
-		<item name="colorPrimary">@color/white</item>
-		<item name="colorPrimaryVariant">@color/gray</item>
-		<item name="colorOnPrimary">@color/black</item>
+		<item name="colorPrimary">@color/red</item>
+		<item name="colorPrimaryVariant">@color/black</item>
+		<item name="colorOnPrimary">@color/white</item>
 		<!-- Secondary brand color. -->
-		<item name="colorSecondary">@color/gray</item>
-		<item name="colorSecondaryVariant">@color/white</item>
-		<item name="colorOnSecondary">@color/black</item>
+		<item name="colorSecondary">@color/black</item>
+		<item name="colorSecondaryVariant">@color/gray</item>
+		<item name="colorOnSecondary">@color/white</item>
 		<!-- Status bar color. -->
 		<item name="android:statusBarColor">@color/black</item>
 		<!-- Customize your theme here. -->
@@ -16,12 +16,12 @@
 	</style>
 	<style name="Theme.AlertDialog" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
 		<!-- Primary brand color. -->
-		<item name="colorPrimary">@color/black</item>
+		<item name="colorPrimary">@color/red</item>
 		<item name="colorPrimaryVariant">@color/gray</item>
-		<item name="colorOnPrimary">@color/black</item>
+		<item name="colorOnPrimary">@color/white</item>
 		<!-- Secondary brand color. -->
 		<item name="colorSecondary">@color/gray</item>
 		<item name="colorSecondaryVariant">@color/white</item>
-		<item name="colorOnSecondary">@color/black</item>
+		<item name="colorOnSecondary">@color/white</item>
 	</style>
 </resources>

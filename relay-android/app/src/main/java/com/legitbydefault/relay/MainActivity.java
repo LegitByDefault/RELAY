@@ -154,6 +154,7 @@ public class MainActivity extends AppCompatActivity {
 	private String lastCwContactScanText = "";
 	private boolean cwAutoRetainContacts;
 	private volatile boolean cwDecoderEnabled;
+	private volatile boolean cwDecoderPaused;
 	private volatile boolean modemTxBusy, txDrainPending, txMarkerReached, activityResumed, repeaterMode, showSpectrum, repeaterTransmissionActive;
 	private boolean cwAutoEnabled, cwManualPending, cwActiveManual;
 	private long txFramesWritten;
@@ -524,7 +525,7 @@ public class MainActivity extends AppCompatActivity {
 					speech.markDiscontinuity();
 				}
 			}
-			if (cwDecoderEnabled && cwDecoder != null && recordChannel != 4) {
+			if (cwDecoderEnabled && !cwDecoderPaused && cwDecoder != null && recordChannel != 4) {
 				cwDecoder.process(recordBuffer, framesRead, recordChannel, recordRate);
 				String decoded = cwDecoder.getText();
 				if (!decoded.equals(lastCwDecodedText)) {
@@ -1383,6 +1384,7 @@ public class MainActivity extends AppCompatActivity {
 		cwDecoded = binding.cwDecoded;
 		cwDecoder = new CwDecoder();
 		cwDecoderEnabled = cwPrefs.getBoolean("cwDecoderEnabled", false);
+		cwDecoderPaused = cwPrefs.getBoolean("cwDecoderPaused", false);
 		cwAutoRetainContacts = cwPrefs.getBoolean("cwAutoRetainContacts", true);
 		cwContacts = new CwContactBook(cwPrefs.getString("cwContacts", ""));
 		spokenCallsignEnabled = cwPrefs.getBoolean("spokenCallsignEnabled", false);
@@ -1937,6 +1939,10 @@ public class MainActivity extends AppCompatActivity {
 		updateRepeaterModeMenu();
 		updateNotificationMenu();
 		menu.findItem(R.id.action_cw_decoder_toggle).setChecked(cwDecoderEnabled);
+		MenuItem cwPauseItem = menu.findItem(R.id.action_cw_decoder_pause);
+		cwPauseItem.setEnabled(cwDecoderEnabled);
+		cwPauseItem.setChecked(cwDecoderPaused);
+		cwPauseItem.setTitle(cwDecoderPaused ? R.string.cw_decoder_resume : R.string.cw_decoder_pause);
 		menu.findItem(R.id.action_cw_contacts_auto).setChecked(cwAutoRetainContacts);
 		menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(spokenCallsignEnabled);
 		SharedPreferences displayPreferences = getPreferences(Context.MODE_PRIVATE);
@@ -1956,6 +1962,15 @@ public class MainActivity extends AppCompatActivity {
 			item.setChecked(cwDecoderEnabled);
 			cwDecoded.setVisibility(cwDecoderEnabled ? View.VISIBLE : View.GONE);
 			if (!cwDecoderEnabled) { cwDecoder.reset(); lastCwDecodedText = ""; lastCwContactScanText = ""; cwDecoded.setText(""); }
+			return true;
+		}
+		if (id == R.id.action_cw_decoder_pause) {
+			cwDecoderPaused = !cwDecoderPaused;
+			if (cwDecoder != null) cwDecoder.resetListeningState();
+			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("cwDecoderPaused", cwDecoderPaused).apply();
+			item.setChecked(cwDecoderPaused);
+			item.setTitle(cwDecoderPaused ? R.string.cw_decoder_resume : R.string.cw_decoder_pause);
+			setStatus(getString(cwDecoderPaused ? R.string.cw_decoder_paused : R.string.cw_decoder_resumed), true);
 			return true;
 		}
 		if (id == R.id.action_cw_decoder_clear) { cwDecoder.reset(); lastCwDecodedText = ""; lastCwContactScanText = ""; cwDecoded.setText(""); return true; }

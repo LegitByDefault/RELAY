@@ -3,7 +3,8 @@
 	<color name="black">#FF000000</color>
 	<color name="dark">#FF010101</color>
 	<color name="gray">#FF696969</color>
+	<color name="red">#FFC62828</color>
 	<color name="thin">#FFE0E0E0</color>
 	<color name="white">#FFFFFFFF</color>
-	<color name="tint">#FF000000</color>
+	<color name="tint">@color/red</color>
 </resources>
