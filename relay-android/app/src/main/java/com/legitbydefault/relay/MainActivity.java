@@ -3639,6 +3639,14 @@ public class MainActivity extends AppCompatActivity {
 			.show();
 	}
 
+	private void addCwSettingLabel(LinearLayout panel, int labelResource) {
+		TextView label = new TextView(this);
+		label.setText(labelResource);
+		label.setTextSize(13);
+		label.setPadding(0, (int) (8 * getResources().getDisplayMetrics().density), 0, 0);
+		panel.addView(label);
+	}
+
 	private void showCwIdSettings() {
 		LinearLayout panel = new LinearLayout(this);
 		panel.setOrientation(LinearLayout.VERTICAL);
@@ -3649,7 +3657,15 @@ public class MainActivity extends AppCompatActivity {
 		EditText tone = new EditText(this); tone.setSingleLine(true); tone.setInputType(InputType.TYPE_CLASS_NUMBER); tone.setHint(R.string.cw_id_tone); tone.setText(String.valueOf(cwTone));
 		EditText interval = new EditText(this); interval.setSingleLine(true); interval.setInputType(InputType.TYPE_CLASS_NUMBER); interval.setHint(R.string.cw_id_interval); interval.setText(String.valueOf(cwIntervalMinutes));
 		CheckBox automatic = new CheckBox(this); automatic.setText(R.string.cw_id_automatic); automatic.setChecked(cwAutoEnabled);
-		panel.addView(stationId); panel.addView(speed); panel.addView(tone); panel.addView(interval); panel.addView(automatic);
+		addCwSettingLabel(panel, R.string.cw_id_station_id);
+		panel.addView(stationId);
+		addCwSettingLabel(panel, R.string.cw_id_speed_label);
+		panel.addView(speed);
+		addCwSettingLabel(panel, R.string.cw_id_tone_label);
+		panel.addView(tone);
+		addCwSettingLabel(panel, R.string.cw_id_interval_label);
+		panel.addView(interval);
+		panel.addView(automatic);
 		new AlertDialog.Builder(this, R.style.Theme_AlertDialog).setTitle(R.string.cw_id_settings).setView(panel)
 			.setNegativeButton(R.string.cancel, null)
 			.setPositiveButton(R.string.save, (dialog, which) -> {
