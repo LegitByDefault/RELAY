@@ -645,19 +645,19 @@ public class MainActivity extends AppCompatActivity {
 									final String receivedId = packet.messageId;
 									final boolean acknowledgementRequested = packet.acknowledgementRequested;
 									handler.post(() -> {
-										// Deduplication and persistence must execute in one main-thread
-										// turn; otherwise onPause() could persist the marker before
-										// this queued callback has saved the corresponding message.
-										RelayReceiveCommitPolicy.acceptAndPersist(receiveDedupCache,
+										// Keep deduplication and the conversation update in one main-thread
+										// turn, and synchronously flush both before acknowledging delivery.
+										final boolean[] persisted = {false};
+										boolean accepted = RelayReceiveCommitPolicy.acceptAndPersist(receiveDedupCache,
 											 sender, receivedId, System.currentTimeMillis(), () -> {
-// addMessage() persists the conversation and dedup snapshot
-											// together through storeSettings(). Queue the ACK only after
-											// that durable message update, so a sender is never told
-											// delivery succeeded before the message is saved.
-											addMessage(sender, getString(R.string.received), receivedText);
-											notifyIncomingMessage(sender, receivedText);
-																				});
-										if (acknowledgementRequested)
+											persisted[0] = addMessageDurably(sender,
+													getString(R.string.received), receivedText);
+											if (persisted[0]) notifyIncomingMessage(sender, receivedText);
+											});
+										// A duplicate may be a retry after a prior disk-write failure.
+										// Flush again before returning its ACK; never ACK a failed commit.
+										if (!accepted) persisted[0] = storeSettings(true);
+										if (acknowledgementRequested && persisted[0])
 											enqueueAcknowledgement(sender, receivedId);
 									});
 								}
@@ -711,7 +711,15 @@ public class MainActivity extends AppCompatActivity {
 		addString(getString(R.string.title_message, currentTime(), call, info, mesg));
 	}
 
+	private boolean addMessageDurably(String call, String info, String mesg) {
+		return addString(getString(R.string.title_message, currentTime(), call, info, mesg), true);
+	}
+
 	private void addString(String str) {
+		addString(str, false);
+	}
+
+	private boolean addString(String str, boolean synchronous) {
 		int count = MESSAGE_HISTORY_LIMIT;
 		if (messages.getCount() >= count) {
 			ArrayList<String> current = new ArrayList<>(messages.getCount());
@@ -722,7 +730,7 @@ public class MainActivity extends AppCompatActivity {
 			messages.addAll(retained);
 		}
 		messages.insert(str, 0);
-		storeSettings();
+		return storeSettings(synchronous);
 	}
 
 	private volatile long inputRouteCheckGeneration;
@@ -1214,6 +1222,10 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void storeSettings() {
+		storeSettings(false);
+	}
+
+	private boolean storeSettings(boolean synchronous) {
 		SharedPreferences pref = getPreferences(Context.MODE_PRIVATE);
 		SharedPreferences.Editor edit = pref.edit();
 		edit.putInt("nightMode", AppCompatDelegate.getDefaultNightMode());
@@ -1243,7 +1255,9 @@ public class MainActivity extends AppCompatActivity {
 		if (receiveDedupCache != null) edit.putString("receivedPacketIds", receiveDedupCache.serialize());
 		for (int i = 0; i < messages.getCount(); ++i)
 			edit.putString("m" + i, messages.getItem(i));
+		if (synchronous) return edit.commit();
 		edit.apply();
+		return true;
 	}
 
 	@Override
