@@ -289,4 +289,17 @@ Message history and retained callsigns are stored in app data on your device. De
 	<string name="resume_listening">Resume listening</string>
 	<string name="pause_listening">Pause listening</string>
 	<string name="help_content_unavailable">Help content is unavailable.</string>
+	<string name="radio_transcription_title">Radio Audio Transcription</string>
+	<string name="radio_transcription_toggle">Enable transcription</string>
+	<string name="radio_transcription_waiting">Listening for speech. Finalized words will appear here.</string>
+	<string name="menu_messaging">Messaging</string>
+	<string name="menu_audio">Audio Configuration</string>
+	<string name="menu_radio">Radio Operations</string>
+	<string name="menu_receive">Receive Tools</string>
+	<string name="menu_transmit">Transmit Tools</string>
+	<string name="menu_contacts">Contacts and Lookup</string>
+	<string name="menu_preferences">Preferences</string>
+	<string name="menu_station">Station Setup</string>
+	<string name="menu_information">Help and Information</string>
+	<string name="menu_advanced">Advanced</string>
 </resources>
