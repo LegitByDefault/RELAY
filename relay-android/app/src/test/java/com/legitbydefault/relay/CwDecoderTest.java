@@ -44,6 +44,12 @@ public class CwDecoderTest {
         }
     }
 
+    @Test public void decodesEverySupportedLetterAndDigitInOneTransmission() {
+        System.out.println("CW_TEST_START decodesEverySupportedLetterAndDigitInOneTransmission");
+        String identifierAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        assertEquals(identifierAlphabet, decode(identifierAlphabet, 20, 150));
+    }
+
     @Test public void decodesWordSpacing() {
         System.out.println("CW_TEST_START decodesWordSpacing");
         assertEquals("CQ CQ", decode("CQ CQ", 20, 150));
