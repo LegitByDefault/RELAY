@@ -3970,8 +3970,15 @@ public class MainActivity extends AppCompatActivity {
 		}
 		speechAudioBridge = null;
 		SpokenCallsignRuntime speechAtDestroy = spokenRuntime;
+		SpokenCallsignRuntime speechAwaitingDestroy = spokenRuntimeAwaitingShutdown;
 		spokenRuntime = null;
+		spokenRuntimeAwaitingShutdown = null;
 		if (speechAtDestroy != null) speechAtDestroy.stop();
+		// A runtime can have started its worker but still be waiting for the
+		// main-thread adoption callback. Destroying the Activity must stop that
+		// worker too; the callback may never run after the Activity is gone.
+		if (speechAwaitingDestroy != null && speechAwaitingDestroy != speechAtDestroy)
+			speechAwaitingDestroy.stop();
 		speechExecutor.shutdownNow();
 		callsignLookupExecutor.shutdownNow();
 		if (repeaterHandoff != null) {
