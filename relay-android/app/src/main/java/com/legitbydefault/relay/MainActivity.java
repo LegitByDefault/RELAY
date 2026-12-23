@@ -1177,8 +1177,6 @@ public class MainActivity extends AppCompatActivity {
 		state.putBoolean("fancyHeader", fancyHeader);
 		state.putBoolean("repeaterMode", repeaterMode);
 		state.putBoolean("cwManualPending", cwManualPending);
-		for (int i = 0; i < messages.getCount(); ++i)
-			state.putString("m" + i, messages.getItem(i));
 		super.onSaveInstanceState(state);
 	}
 
@@ -1265,11 +1263,6 @@ public class MainActivity extends AppCompatActivity {
 			draftText = pref.getString("draftText", defaultDraftText);
 			fancyHeader = pref.getBoolean("fancyHeader", defaultFancyHeader);
 			repeaterMode = pref.getBoolean("repeaterMode", defaultRepeaterMode);
-			for (int i = 0; i < MESSAGE_HISTORY_LIMIT; ++i) {
-				String mesg = pref.getString("m" + i, null);
-				if (mesg != null)
-					messages.add(mesg);
-			}
 		} else {
 			AppCompatDelegate.setDefaultNightMode(state.getInt("nightMode", AppCompatDelegate.getDefaultNightMode()));
 			outputRate = state.getInt("outputRate", defaultSampleRate);
@@ -1294,11 +1287,15 @@ public class MainActivity extends AppCompatActivity {
 			pendingExportText = state.getString("pendingExportText");
 			fancyHeader = state.getBoolean("fancyHeader", defaultFancyHeader);
 			repeaterMode = state.getBoolean("repeaterMode", defaultRepeaterMode);
-			for (int i = 0; i < MESSAGE_HISTORY_LIMIT; ++i) {
-				String mesg = state.getString("m" + i, null);
-				if (mesg != null)
-					messages.add(mesg);
-			}
+		}
+		// The message log has one durable source of truth: SharedPreferences.
+		// Activity state can be older than the latest received message and should
+		// not carry hundreds of log strings through Android's saved-state Bundle.
+		SharedPreferences historyPreferences = getPreferences(Context.MODE_PRIVATE);
+		for (int i = 0; i < MESSAGE_HISTORY_LIMIT; ++i) {
+			String mesg = historyPreferences.getString("m" + i, null);
+			if (mesg != null)
+				messages.add(mesg);
 		}
 		ultrasonicEnabled = Math.abs(carrierFrequency) > 3000;
 		super.onCreate(state);
