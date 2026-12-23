@@ -3759,6 +3759,13 @@ public class MainActivity extends AppCompatActivity {
 			handler.post(cwTimer);
 		}
 		markSpeechAudioDiscontinuity();
+		// The user can grant microphone access from Android Settings while RELAY
+		// is backgrounded. In that case no permission callback is delivered;
+		// recreate the recorder here before the normal receive/control resume.
+		boolean microphoneGranted = ContextCompat.checkSelfPermission(this,
+				Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+		if (microphoneGranted && audioRecord == null)
+			initAudioRecord(false);
 		if (!modemTxBusy && cwAudioTrack == null) resumeListeningOrControl();
 		scheduleDeliveryRetryCheck(1000L);
 		super.onResume();
