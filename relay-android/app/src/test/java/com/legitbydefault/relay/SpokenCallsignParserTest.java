@@ -89,4 +89,10 @@ public class SpokenCallsignParserTest {
         assertTrue(calls.contains("K1XBC"));
     }
 
+    @Test public void preservesXrayWhenEntirePhoneticCallsignIsHyphenated() {
+        Set<String> calls = SpokenCallsignParser.extractCandidates(
+                "KILO-ONE-X-RAY-BRAVO-CHARLIE", CallsignRecognizer.Mode.HAM);
+        assertTrue(calls.contains("K1XBC"));
+    }
+
 }
