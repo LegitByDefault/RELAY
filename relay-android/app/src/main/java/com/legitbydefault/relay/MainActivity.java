@@ -1893,6 +1893,10 @@ public class MainActivity extends AppCompatActivity {
 		menu.findItem(R.id.action_cw_decoder_toggle).setChecked(cwDecoderEnabled);
 		menu.findItem(R.id.action_cw_contacts_auto).setChecked(cwAutoRetainContacts);
 		menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(spokenCallsignEnabled);
+		SharedPreferences displayPreferences = getPreferences(Context.MODE_PRIVATE);
+		boolean callsignLookupInApp = displayPreferences.getBoolean("callsignLookupInApp", true);
+		menu.findItem(R.id.action_callsign_result_in_app).setChecked(callsignLookupInApp);
+		menu.findItem(R.id.action_callsign_result_browser).setChecked(!callsignLookupInApp);
 		updateSpokenCallsignModeMenu();
 		return true;
 	}
@@ -1938,6 +1942,20 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (id == R.id.action_cw_contacts_show) { showCwContacts(); return true; }
 		if (id == R.id.action_callsign_lookup) { showCallsignLookup(); return true; }
+		if (id == R.id.action_callsign_result_in_app || id == R.id.action_callsign_result_browser) {
+			boolean inApp = id == R.id.action_callsign_result_in_app;
+			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("callsignLookupInApp", inApp).apply();
+			if (menu != null) {
+				menu.findItem(R.id.action_callsign_result_in_app).setChecked(inApp);
+				menu.findItem(R.id.action_callsign_result_browser).setChecked(!inApp);
+			}
+			setStatus(getString(inApp ? R.string.callsign_result_in_app_selected : R.string.callsign_result_browser_selected), true);
+			return true;
+		}
+		if (id == R.id.action_help) {
+			showTextPage(getString(R.string.help), getString(R.string.help_text));
+			return true;
+		}
 		if (id == R.id.action_cw_id_settings) { showCwIdSettings(); return true; }
 		if (id == R.id.action_cw_id_now) {
 			cwManualPending = true;
@@ -2294,32 +2312,12 @@ public class MainActivity extends AppCompatActivity {
 						.show();
 					return;
 				}
-				StringBuilder details = new StringBuilder();
-				details.append(getString(R.string.callsign_lookup_name)).append(": ")
-					.append(lookupResult.licenseeName.isEmpty()
-							? getString(R.string.callsign_lookup_unknown) : lookupResult.licenseeName);
-				details.append("\n").append(getString(R.string.callsign_lookup_status)).append(": ")
-					.append(lookupResult.status.isEmpty()
-							? getString(R.string.callsign_lookup_unknown) : lookupResult.status);
-				details.append("\n").append(getString(R.string.callsign_lookup_service)).append(": ")
-					.append(lookupResult.service.isEmpty()
-							? getString(R.string.callsign_lookup_unknown) : lookupResult.service);
-				details.append("\n").append(getString(R.string.callsign_lookup_expiration)).append(": ")
-					.append(lookupResult.expirationDate.isEmpty()
-							? getString(R.string.callsign_lookup_unknown) : lookupResult.expirationDate);
-				details.append("\n\n").append(getString(R.string.callsign_lookup_not_verified));
-				new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
-					.setTitle(getString(R.string.callsign_lookup_result_title) + " — " + lookupResult.callsign)
-					.setMessage(details.toString())
-					.setPositiveButton(R.string.callsign_lookup_fcc_verify, (d, which) -> {
-						try {
-							startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(lookupResult.fccUrl)));
-						} catch (android.content.ActivityNotFoundException e) {
-							setStatus(getString(R.string.callsign_lookup_no_browser), true);
-						}
-					})
-					.setNegativeButton(R.string.callsign_lookup_close, null)
-					.show();
+				boolean showInApp = getPreferences(Context.MODE_PRIVATE).getBoolean("callsignLookupInApp", true);
+				if (!showInApp) {
+					openCallsignRecordInBrowser(lookupResult);
+				} else {
+					showCallsignIdCard(lookupResult);
+				}
 			});
 		});
 	}
@@ -3645,11 +3643,85 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void showTextPage(String title, String message) {
-		AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_AlertDialog);
-		builder.setNeutralButton(R.string.close, null);
-		builder.setTitle(title);
-		builder.setMessage(message);
-		builder.show();
+		android.widget.TextView content = new android.widget.TextView(this);
+		int padding = (int) (20 * getResources().getDisplayMetrics().density);
+		content.setPadding(padding, padding, padding, padding);
+		content.setText(message);
+		content.setTextSize(14);
+		content.setAutoLinkMask(android.text.util.Linkify.WEB_URLS);
+		content.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+		content.setTextIsSelectable(true);
+		android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+		scroll.addView(content);
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setNeutralButton(R.string.close, null)
+			.setTitle(title)
+			.setView(scroll)
+			.show();
+	}
+
+	private void openCallsignRecordInBrowser(OpenCallbookLookup.Result result) {
+		try {
+			startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(result.fccUrl)));
+		} catch (android.content.ActivityNotFoundException e) {
+			showCallsignIdCard(result);
+		}
+	}
+
+	private void showCallsignIdCard(OpenCallbookLookup.Result result) {
+		android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+		card.setOrientation(android.widget.LinearLayout.VERTICAL);
+		int pad = (int) (20 * getResources().getDisplayMetrics().density);
+		card.setPadding(pad, pad, pad, pad);
+		android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+		background.setColor(Color.rgb(29, 39, 51));
+		background.setCornerRadius(18 * getResources().getDisplayMetrics().density);
+		background.setStroke((int) (1 * getResources().getDisplayMetrics().density), Color.rgb(93, 117, 139));
+		card.setBackground(background);
+
+		android.widget.TextView brand = new android.widget.TextView(this);
+		brand.setText("RELAY  /  CALLSIGN RECORD");
+		brand.setTextColor(Color.rgb(145, 190, 220));
+		brand.setTextSize(12);
+		brand.setLetterSpacing(0.08f);
+		card.addView(brand);
+
+		android.widget.TextView call = new android.widget.TextView(this);
+		call.setText(result.callsign);
+		call.setTextColor(Color.WHITE);
+		call.setTextSize(30);
+		call.setTypeface(null, android.graphics.Typeface.BOLD);
+		call.setPadding(0, pad / 2, 0, pad / 2);
+		card.addView(call);
+		addCallsignCardField(card, getString(R.string.callsign_lookup_name), result.licenseeName);
+		addCallsignCardField(card, getString(R.string.callsign_lookup_status), result.status);
+		addCallsignCardField(card, getString(R.string.callsign_lookup_service), result.service);
+		addCallsignCardField(card, getString(R.string.callsign_lookup_expiration), result.expirationDate);
+
+		android.widget.TextView note = new android.widget.TextView(this);
+		note.setText(getString(R.string.callsign_lookup_not_verified));
+		note.setTextColor(Color.LTGRAY);
+		note.setTextSize(12);
+		note.setPadding(0, pad, 0, 0);
+		card.addView(note);
+
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.callsign_lookup_result_title)
+			.setView(card)
+			.setPositiveButton(R.string.callsign_lookup_fcc_verify, (d, which) -> openCallsignRecordInBrowser(result))
+			.setNegativeButton(R.string.callsign_lookup_close, null)
+			.show();
+	}
+
+	private void addCallsignCardField(android.widget.LinearLayout card, String label, String rawValue) {
+		android.widget.TextView field = new android.widget.TextView(this);
+		String value = rawValue == null || rawValue.trim().isEmpty()
+				? getString(R.string.callsign_lookup_unknown) : rawValue.trim();
+		field.setText(label.toUpperCase(Locale.US) + "\\n" + value);
+		field.setTextColor(Color.WHITE);
+		field.setTextSize(15);
+		field.setPadding(0, 0, 0, 12);
+		card.addView(field);
 	}
 
 	@Override
