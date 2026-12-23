@@ -3491,7 +3491,11 @@ public class MainActivity extends AppCompatActivity {
 									}
 									if (changed) getPreferences(Context.MODE_PRIVATE).edit()
 										.putString("cwContacts", cwContacts.serialize()).apply();
-									if (!confirmed.isEmpty()) {
+									if (confirmed.isEmpty()) {
+										// Show finalized speech even when it is not a valid callsign,
+										// so the operator can tell whether the selected audio route works.
+										setStatus(getString(R.string.spoken_callsign_heard, transcript), true);
+									} else {
 										setStatus(getString(R.string.spoken_callsign_confirmed,
 											android.text.TextUtils.join(", ", confirmed)), true);
 										// A spoken callsign is only promoted after independent
@@ -4059,6 +4063,11 @@ public class MainActivity extends AppCompatActivity {
 		}
 		destroyEncoder();
 		destroyDecoder();
+		if (audioCallbackThread != null) {
+			audioCallbackThread.quitSafely();
+			audioCallbackThread = null;
+			audioCallbackHandler = null;
+		}
 		super.onDestroy();
 	
  }
