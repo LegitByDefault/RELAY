@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * registry lookup and are not established by speech recognition.
  */
 final class SpokenCallsignParser {
-    private static final Pattern TOKENS = Pattern.compile("[A-Z0-9]+(?:-[A-Z0-9]+)?");
+    private static final Pattern TOKENS = Pattern.compile("[A-Z0-9]+(?:-[A-Z0-9]+)*");
     private static final Map<String, String> SPOKEN_CHARACTERS = new HashMap<>();
     // Avoid treating common sentence words such as "CALL 452" as a GMRS ID.
     private static final Set<String> COMMON_WORD_PREFIXES = new HashSet<>(java.util.Arrays.asList(
@@ -70,7 +70,19 @@ final class SpokenCallsignParser {
         String upper = transcript.toUpperCase(Locale.US);
         Matcher matcher = TOKENS.matcher(upper);
         java.util.ArrayList<String> tokens = new java.util.ArrayList<>();
-        while (matcher.find()) tokens.add(matcher.group());
+        while (matcher.find()) {
+            String token = matcher.group();
+            // Keep a hyphenated GMRS ID intact for the compact-token pass.
+            // For everything else, treat hyphens as speech-token separators:
+            // recognizers commonly emit NATO spelling with punctuation.
+            if (token.matches("[A-Z]{4}-[0-9]{3}")) {
+                tokens.add(token);
+            } else {
+                for (String part : token.split("-")) {
+                    if (!part.isEmpty()) tokens.add(part);
+                }
+            }
+        }
 
         // First accept compact callsigns that appear as individual transcript tokens.
         for (int i = 0; i < tokens.size(); i++) {
