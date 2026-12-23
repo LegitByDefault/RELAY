@@ -286,6 +286,15 @@
 		</menu>
 	</item>
 	<item android:id="@+id/action_callsign_lookup" android:title="@string/callsign_lookup" />
+	<item android:title="@string/callsign_result_display">
+		<menu>
+			<group android:checkableBehavior="single">
+				<item android:id="@+id/action_callsign_result_in_app" android:title="@string/callsign_result_in_app" />
+				<item android:id="@+id/action_callsign_result_browser" android:title="@string/callsign_result_browser" />
+			</group>
+		</menu>
+	</item>
+	<item android:id="@+id/action_help" android:title="@string/help" />
 	<item
 		android:id="@+id/action_conversations"
 		android:title="@string/conversations" />
