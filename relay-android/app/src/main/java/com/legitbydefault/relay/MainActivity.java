@@ -121,6 +121,7 @@ public class MainActivity extends AppCompatActivity {
 	private volatile SpeechAudioBridge speechAudioBridge;
 	private volatile boolean spokenCallsignEnabled;
 	private volatile boolean spokenCallsignStarting;
+	private volatile long spokenRuntimeGeneration;
 	private volatile CallsignRecognizer.Mode spokenCallsignMode = CallsignRecognizer.Mode.UNKNOWN;
 	private ProgressDialog spokenCallsignProgress;
 	private final ExecutorService speechExecutor = Executors.newSingleThreadExecutor();
@@ -3314,10 +3315,16 @@ public class MainActivity extends AppCompatActivity {
 		// A running recognizer owns an immutable service filter. Restart it so
 		// the selected mode takes effect immediately without changing capture.
 		SpokenCallsignRuntime previous = spokenRuntime;
-		if (previous != null) {
+		if (previous != null || spokenCallsignStarting) {
+			++spokenRuntimeGeneration;
+			spokenCallsignStarting = false;
+			if (spokenCallsignProgress != null) {
+				if (spokenCallsignProgress.isShowing()) spokenCallsignProgress.dismiss();
+				spokenCallsignProgress = null;
+			}
 			spokenRuntime = null;
 			speechAudioBridge = null;
-			previous.stop();
+			if (previous != null) previous.stop();
 			startSpokenCallsignRuntime();
 		}
 		setStatus(getString(R.string.spoken_callsign_mode_selected,
@@ -3332,6 +3339,12 @@ public class MainActivity extends AppCompatActivity {
 			.putBoolean("spokenCallsignEnabled", enabled).apply();
 		if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(enabled);
 		if (!enabled) {
+			++spokenRuntimeGeneration;
+			spokenCallsignStarting = false;
+			if (spokenCallsignProgress != null) {
+				if (spokenCallsignProgress.isShowing()) spokenCallsignProgress.dismiss();
+				spokenCallsignProgress = null;
+			}
 			speechAudioBridge = null;
 			SpokenCallsignRuntime previous = spokenRuntime;
 			spokenRuntime = null;
@@ -3340,6 +3353,7 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		if (recordChannel == 4) {
+			++spokenRuntimeGeneration;
 			spokenCallsignEnabled = false;
 			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
 			if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
@@ -3360,6 +3374,7 @@ public class MainActivity extends AppCompatActivity {
 	private void startSpokenCallsignRuntime() {
 		if (!spokenCallsignEnabled || spokenRuntime != null || spokenCallsignStarting) return;
 		if (speechExecutor.isShutdown()) return;
+		final long startupGeneration = ++spokenRuntimeGeneration;
 		spokenCallsignStarting = true;
 		ProgressDialog progress = new ProgressDialog(this);
 		spokenCallsignProgress = progress;
@@ -3385,7 +3400,8 @@ public class MainActivity extends AppCompatActivity {
 						new SpokenCallsignRuntime.Listener() {
 							@Override public void onTranscript(String transcript, Set<String> confirmed) {
 								handler.post(() -> {
-									if (!spokenCallsignEnabled || isFinishing() || isDestroyed()) return;
+									if (startupGeneration != spokenRuntimeGeneration
+										|| !spokenCallsignEnabled || isFinishing() || isDestroyed()) return;
 									boolean changed = false;
 									if (cwAutoRetainContacts && cwContacts != null) {
 										for (String call : confirmed)
@@ -3400,7 +3416,7 @@ public class MainActivity extends AppCompatActivity {
 							}
 							@Override public void onFailure(Exception failure) {
 								handler.post(() -> {
-									if (!spokenCallsignEnabled) return;
+									if (startupGeneration != spokenRuntimeGeneration || !spokenCallsignEnabled) return;
 									spokenRuntime = null;
 									speechAudioBridge = null;
 									spokenCallsignEnabled = false;
@@ -3412,6 +3428,7 @@ public class MainActivity extends AppCompatActivity {
 							}
 						});
 				handler.post(() -> {
+						if (startupGeneration != spokenRuntimeGeneration) { created.stop(); return; }
 						spokenCallsignStarting = false;
 						if (!progress.isShowing() || isFinishing() || isDestroyed()) { created.stop(); return; }
 						progress.dismiss();
@@ -3432,6 +3449,7 @@ public class MainActivity extends AppCompatActivity {
 				});
 			} catch (Exception failure) {
 				handler.post(() -> {
+					if (startupGeneration != spokenRuntimeGeneration) return;
 					spokenCallsignStarting = false;
 					if (!progress.isShowing() || isFinishing() || isDestroyed()) return;
 					progress.dismiss();
@@ -3444,6 +3462,7 @@ public class MainActivity extends AppCompatActivity {
 				});
 			} catch (OutOfMemoryError exhausted) {
 				handler.post(() -> {
+					if (startupGeneration != spokenRuntimeGeneration) return;
 					spokenCallsignStarting = false;
 					if (!progress.isShowing() || isFinishing() || isDestroyed()) return;
 					progress.dismiss();
@@ -3775,6 +3794,7 @@ public class MainActivity extends AppCompatActivity {
 			if (repeaterStart != null) handler.removeCallbacks(repeaterStart);
 		}
 		repeaterStart = null;
+		++spokenRuntimeGeneration;
 		spokenCallsignEnabled = false;
 		spokenCallsignStarting = false;
 		if (spokenCallsignProgress != null) {
