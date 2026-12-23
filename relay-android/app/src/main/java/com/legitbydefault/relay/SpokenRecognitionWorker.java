@@ -7,8 +7,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Consumes queued mono PCM on a dedicated thread and promotes only repeated,
- * independently finalized callsign transcripts. The engine is deliberately
+ * Consumes queued mono PCM on a dedicated thread and promotes valid callsign candidates from each finalized speech utterance. The engine is deliberately
  * injected: the worker never opens a microphone or depends on a particular
  * speech-recognition vendor.
  */
