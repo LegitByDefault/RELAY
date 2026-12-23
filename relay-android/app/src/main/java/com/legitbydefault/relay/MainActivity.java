@@ -704,8 +704,17 @@ public class MainActivity extends AppCompatActivity {
 
 	private void addString(String str) {
 		int count = MESSAGE_HISTORY_LIMIT;
-		if (messages.getCount() >= count)
-			messages.remove(messages.getItem(count - 1));
+		if (messages.getCount() >= count) {
+			// ArrayAdapter.remove(Object) removes the first equal value, not the
+			// last row. Rebuild the retained range so duplicate log entries do
+			// not cause the newest copy to be discarded instead of the oldest.
+			ArrayList<String> retained = new ArrayList<>(count - 1);
+			for (int i = 0; i < count - 1; ++i)
+				retained.add(messages.getItem(i));
+			messages.clear();
+			for (String entry : retained)
+				messages.add(entry);
+		}
 		messages.insert(str, 0);
 		storeSettings();
 	}
