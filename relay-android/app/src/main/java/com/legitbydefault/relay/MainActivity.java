@@ -1434,6 +1434,7 @@ public class MainActivity extends AppCompatActivity {
 		cwDecoded.setText(cwDecoder.getText());
 		startCwCountdown();
 		setContentView(binding.getRoot());
+		if (getSupportActionBar() != null) getSupportActionBar().setDisplayShowTitleEnabled(false);
 		radioTranscriptionPanel = findViewById(R.id.radioTranscriptionPanel);
 		radioTranscriptionText = findViewById(R.id.radioTranscriptionText);
 		if (radioTranscriptionPanel != null) radioTranscriptionPanel.setVisibility(radioTranscriptionEnabled ? View.VISIBLE : View.GONE);
