@@ -3717,7 +3717,7 @@ public class MainActivity extends AppCompatActivity {
 		android.widget.TextView field = new android.widget.TextView(this);
 		String value = rawValue == null || rawValue.trim().isEmpty()
 				? getString(R.string.callsign_lookup_unknown) : rawValue.trim();
-		field.setText(label.toUpperCase(Locale.US) + "\\n" + value);
+		field.setText(label.toUpperCase(Locale.US) + "\n" + value);
 		field.setTextColor(Color.WHITE);
 		field.setTextSize(15);
 		field.setPadding(0, 0, 0, 12);
