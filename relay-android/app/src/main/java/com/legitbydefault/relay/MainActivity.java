@@ -1147,7 +1147,9 @@ public class MainActivity extends AppCompatActivity {
 				if (permissions[i].equals(Manifest.permission.RECORD_AUDIO)
 						&& grantResults[i] == PackageManager.PERMISSION_GRANTED) {
 					microphoneGranted = true;
-					initAudioRecord(false);
+					// Permission results arrive after the initial onResume path; start
+					// the newly created recorder immediately instead of leaving it idle.
+					initAudioRecord(true);
 				}
 			}
 			// Spoken recognition may have been enabled and persisted before Android
