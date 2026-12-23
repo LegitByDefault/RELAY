@@ -64,6 +64,16 @@ public class CwDecoderTest {
         }
     }
 
+    @Test public void rejectsUnmodulatedCarrierWithoutMorseTiming() {
+        CwDecoder decoder = new CwDecoder();
+        Signal signal = new Signal(decoder, 150, 700);
+        signal.tone(1800);
+        signal.silence(2300);
+        signal.finish();
+        assertTrue("continuous carrier must not become a callsign: " + decoder.getDebug(),
+                decoder.getText().isEmpty());
+    }
+
     @Test public void rejectsNoiseOnlyInput() {
         System.out.println("CW_TEST_START rejectsNoiseOnlyInput");
         CwDecoder decoder = new CwDecoder();
