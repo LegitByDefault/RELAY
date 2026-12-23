@@ -30,7 +30,7 @@ SENDING A MESSAGE
 
 Broadcast messages can contain up to 170 UTF-8 bytes. Direct-message text is limited to 128 UTF-8 bytes because the direct-message packet also carries addressing and delivery-control information. The composer checks the applicable limit and prevents an overlength transmission.
 
-Direct messages automatically request delivery confirmation. The confirmation control is displayed in the composer but is not user-editable. Broadcast messages do not use direct-message delivery acknowledgements. A confirmation means the other RELAY app received and committed the message; it does not mean a person read it.
+Direct messages request delivery confirmation by default. The Request delivery confirmation checkbox is enabled for direct messages and can be cleared before transmission if you do not want an acknowledgement or automatic retries. Broadcast messages do not use direct-message delivery acknowledgements. A confirmation means the other RELAY app received and committed the message; it does not mean a person read it.
 
 RELAY keeps a draft when you save or leave the composer. Discard clears the current draft. A message that cannot be sent because the radio or audio path is busy may remain available as a draft for another attempt.
 
