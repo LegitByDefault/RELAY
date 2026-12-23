@@ -2474,7 +2474,7 @@ public class MainActivity extends AppCompatActivity {
 		if (info.startsWith(directPrefix))
 			return RelayConversationKey.normalize(info.substring(directPrefix.length()).replaceFirst(":$", ""));
 		if (info.startsWith(waitingPrefix))
-			return info.substring(waitingPrefix.length()).trim();
+			return RelayConversationKey.normalize(info.substring(waitingPrefix.length()));
 		return RelayConversationKey.normalize(parts[1]);
 	}
 
