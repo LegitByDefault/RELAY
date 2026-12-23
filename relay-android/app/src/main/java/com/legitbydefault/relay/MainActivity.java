@@ -856,8 +856,17 @@ public class MainActivity extends AppCompatActivity {
 			recordChannel = newChannelSelect;
 			updateRecordChannelMenu();
 			initAudioRecord(true);
-			if (spokenCallsignEnabled && newChannelSelect != 4 && spokenRuntime == null)
+			// The analytic/spectrum-only input has no PCM stream for speech
+			// recognition. Tear down an existing runtime when entering it, and
+			// allow a fresh runtime to start when returning to an audio channel.
+			if (newChannelSelect == 4) {
+				speechAudioBridge = null;
+				SpokenCallsignRuntime previous = spokenRuntime;
+				spokenRuntime = null;
+				if (previous != null) previous.stop();
+			} else if (spokenCallsignEnabled && spokenRuntime == null) {
 				startSpokenCallsignRuntime();
+			}
 		}
 	}
 
@@ -3407,7 +3416,8 @@ public class MainActivity extends AppCompatActivity {
 						if (!progress.isShowing() || isFinishing() || isDestroyed()) { created.stop(); return; }
 						progress.dismiss();
 						if (spokenCallsignProgress == progress) spokenCallsignProgress = null;
-						if (!spokenCallsignEnabled || isFinishing() || isDestroyed()) {
+						if (!spokenCallsignEnabled || isFinishing() || isDestroyed()
+								|| recordChannel == 4) {
 							created.stop();
 							return;
 						}
