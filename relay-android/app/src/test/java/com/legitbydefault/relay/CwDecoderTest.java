@@ -74,6 +74,24 @@ public class CwDecoderTest {
                 decoder.getText().isEmpty());
     }
 
+    @Test public void decodesCallsignWithStrongBroadbandNoise() {
+        System.out.println("CW_TEST_START decodesCallsignWithStrongBroadbandNoise");
+        assertEquals("K6GWE", decode("K6GWE", 20, 900));
+    }
+
+    @Test public void rejectsStrongBroadbandNoiseOnly() {
+        System.out.println("CW_TEST_START rejectsStrongBroadbandNoiseOnly");
+        CwDecoder decoder = new CwDecoder();
+        Random random = new Random(1701);
+        for (int i = 0; i < 400; i++) {
+            short[] frame = new short[FRAME];
+            for (int j = 0; j < FRAME; j++) frame[j] = (short)(random.nextGaussian() * 1800);
+            decoder.process(frame, FRAME, 0, RATE);
+        }
+        assertTrue("strong broadband noise must not decode: " + decoder.getDebug(),
+                decoder.getText().isEmpty());
+    }
+
     @Test public void rejectsNoiseOnlyInput() {
         System.out.println("CW_TEST_START rejectsNoiseOnlyInput");
         CwDecoder decoder = new CwDecoder();
