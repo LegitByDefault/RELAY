@@ -18,8 +18,6 @@ final class SpokenCallsignRuntime {
     }
 
     private static final int AUDIO_QUEUE_CAPACITY = 50;
-    private static final int REQUIRED_MATCHES = 2;
-    private static final long CONFIRMATION_WINDOW_MS = 30000L;
 
     private final SpeechAudioQueue queue;
     private final SpokenRecognitionWorker worker;
@@ -33,7 +31,7 @@ final class SpokenCallsignRuntime {
         VoskSpeechEngine engine = new VoskSpeechEngine(modelDirectory.getAbsolutePath());
         worker = new SpokenRecognitionWorker(queue, engine,
                 mode,
-                new SpokenCallsignConfirmation(REQUIRED_MATCHES, CONFIRMATION_WINDOW_MS),
+                new SpokenCallsignConfirmation(),
                 SystemClock::elapsedRealtime,
                 new SpokenRecognitionWorker.Listener() {
                     @Override public void onFinalTranscript(String transcript,
