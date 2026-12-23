@@ -50,8 +50,8 @@
 	<string name="spoken_callsign_analytic_unavailable">Spoken callsign recognition is unavailable in Analytic input mode.</string>
 	<string name="spoken_callsign_input_error">Spoken callsign input configuration is not supported.</string>
 	<string name="spoken_callsign_confirmed">Spoken callsign heard twice (format match): %1$s</string>
-	<string name="spoken_callsign_failed">Spoken callsign recognition failed: %1$s</string>
-	<string name="spoken_callsign_memory_error">Not enough memory to load the offline speech model. Recognition was disabled.</string>
+	<string name="spoken_callsign_failed">Offline speech processing failed: %1$s</string>
+	<string name="spoken_callsign_memory_error">Not enough memory to load the offline speech model. Speech recognition and transcription were disabled.</string>
 	<string name="cw_decoder_settings">CW Decoder</string>
 	<string name="cw_decoder_enable">Enable CW decoding</string>
 	<string name="cw_decoder_pause">Pause CW listening</string>
@@ -292,6 +292,8 @@ Message history and retained callsigns are stored in app data on your device. De
 	<string name="radio_transcription_title">Radio Audio Transcription</string>
 	<string name="radio_transcription_toggle">Enable transcription</string>
 	<string name="radio_transcription_waiting">Listening for speech. Finalized words will appear here.</string>
+	<string name="radio_transcription_paused">Transcription is enabled. Resume listening to begin.</string>
+	<string name="radio_transcription_preparing">Preparing offline transcription…</string>
 	<string name="menu_messaging">Messaging</string>
 	<string name="menu_audio">Audio Configuration</string>
 	<string name="menu_radio">Radio Operations</string>

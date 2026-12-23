@@ -3518,7 +3518,7 @@ public class MainActivity extends AppCompatActivity {
 		ProgressDialog progress = new ProgressDialog(this);
 		spokenCallsignProgress = progress;
 		progress.setTitle(spokenCallsignEnabled ? R.string.spoken_callsign_title : R.string.radio_transcription_title);
-		progress.setMessage(getString(R.string.spoken_callsign_preparing));
+		progress.setMessage(getString(spokenCallsignEnabled ? R.string.spoken_callsign_preparing : R.string.radio_transcription_preparing));
 		progress.setIndeterminate(true);
 		progress.setCancelable(false);
 		progress.show();
@@ -3632,8 +3632,14 @@ public class MainActivity extends AppCompatActivity {
 					progress.dismiss();
 					if (spokenCallsignProgress == progress) spokenCallsignProgress = null;
 					spokenCallsignEnabled = false;
-					getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
-					if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+					radioTranscriptionEnabled = false;
+					getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false)
+						.putBoolean("radioTranscriptionEnabled", false).apply();
+					if (menu != null) {
+						menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+						menu.findItem(R.id.action_radio_transcription_toggle).setChecked(false);
+					}
+					if (radioTranscriptionPanel != null) radioTranscriptionPanel.setVisibility(View.GONE);
 					setStatus(getString(R.string.spoken_callsign_failed,
 						failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()), true);
 				});
@@ -3645,8 +3651,14 @@ public class MainActivity extends AppCompatActivity {
 					progress.dismiss();
 					if (spokenCallsignProgress == progress) spokenCallsignProgress = null;
 					spokenCallsignEnabled = false;
-					getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
-					if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+					radioTranscriptionEnabled = false;
+					getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false)
+						.putBoolean("radioTranscriptionEnabled", false).apply();
+					if (menu != null) {
+						menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+						menu.findItem(R.id.action_radio_transcription_toggle).setChecked(false);
+					}
+					if (radioTranscriptionPanel != null) radioTranscriptionPanel.setVisibility(View.GONE);
 					setStatus(getString(R.string.spoken_callsign_memory_error), true);
 				});
 			}
@@ -3685,7 +3697,7 @@ public class MainActivity extends AppCompatActivity {
 		if (menu != null) menu.findItem(R.id.action_radio_transcription_toggle).setChecked(enabled);
 		if (radioTranscriptionPanel != null) radioTranscriptionPanel.setVisibility(enabled ? View.VISIBLE : View.GONE);
 		if (enabled) {
-			if (radioTranscriptionText != null) radioTranscriptionText.setText(R.string.radio_transcription_waiting);
+			if (radioTranscriptionText != null) radioTranscriptionText.setText(listeningPaused ? R.string.radio_transcription_paused : R.string.radio_transcription_waiting);
 			if (listeningPaused) setStatus(getString(R.string.listening_paused), true);
 			else startSpokenCallsignRuntime();
 		} else {
