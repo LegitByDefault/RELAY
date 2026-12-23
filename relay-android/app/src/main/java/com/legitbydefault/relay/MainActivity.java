@@ -3766,6 +3766,12 @@ public class MainActivity extends AppCompatActivity {
 				Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
 		if (microphoneGranted && audioRecord == null)
 			initAudioRecord(false);
+		// A permission grant made in Android Settings does not invoke
+		// onRequestPermissionsResult(). Restore the saved speech feature here
+		// as well, once the receive recorder is available.
+		if (microphoneGranted && audioRecord != null
+				&& spokenCallsignEnabled && recordChannel != 4)
+			startSpokenCallsignRuntime();
 		if (!modemTxBusy && cwAudioTrack == null) resumeListeningOrControl();
 		scheduleDeliveryRetryCheck(1000L);
 		super.onResume();
