@@ -62,4 +62,25 @@ public class SpokenCallsignParserTest {
         assertTrue(SpokenCallsignParser.extractCandidates(
                 "   ", CallsignRecognizer.Mode.UNKNOWN).isEmpty());
     }
+    @Test public void decodesHyphenSeparatedNatoSpelling() {
+        Set<String> calls = SpokenCallsignParser.extractCandidates(
+                "SIERRA-YANKEE-KILO-ECHO-FOUR-FIVE-TWO",
+                CallsignRecognizer.Mode.GMRS);
+        assertTrue(calls.contains("SYKE452"));
+    }
+
+    @Test public void stillAcceptsHyphenatedCompactGmrsCallsign() {
+        Set<String> calls = SpokenCallsignParser.extractCandidates(
+                "SYKE-452", CallsignRecognizer.Mode.GMRS);
+        assertTrue(calls.contains("SYKE452"));
+    }
+
+    @Test public void decodesMixedPunctuationWithoutJoiningUnrelatedWords() {
+        Set<String> calls = SpokenCallsignParser.extractCandidates(
+                "Station: SIERRA, YANKEE, KILO, ECHO; FOUR, FIVE, TWO. Over.",
+                CallsignRecognizer.Mode.GMRS);
+        assertTrue(calls.contains("SYKE452"));
+        assertFalse(calls.contains("OVER452"));
+    }
+
 }
