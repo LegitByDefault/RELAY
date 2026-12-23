@@ -97,9 +97,9 @@ To use it:
 3. Open Receive Tools > Spoken Callsign Recognition and enable it.
 4. Wait for model preparation to finish and for the status strip to report that recognition is enabled.
 5. Select the expected callsign format: HAM, GMRS, or Unknown / accept either.
-6. Feed clear radio audio into the selected input. One clear, finalized utterance of a valid callsign is enough.
+6. Feed clear radio audio into the selected input. RELAY requires two separate, finalized utterances of the same valid callsign within 30 seconds.
 
-RELAY accepts a valid callsign after one finalized speech utterance. It does not require the operator to repeat the callsign. RELAY ignores interim speech hypotheses and suppresses repeated alerts for callsigns it has already recognized. It can recognize common spoken letter/number and phonetic forms. Noise, clipping, low volume, radio bandwidth, microphone routing, and the selected format filter all affect results. Recognition checks the callsign format; it does not verify FCC assignment or prove who was speaking.
+RELAY confirms a valid callsign only after two independent finalized speech utterances match within 30 seconds. Repeated callbacks or interim hypotheses from one utterance do not count as a second observation. A dropped-audio gap clears an unconfirmed observation, so two clean utterances are then required again. After confirmation, repeated mentions are suppressed to avoid duplicate alerts. It can recognize common spoken letter/number and phonetic forms. Noise, clipping, low volume, radio bandwidth, microphone routing, and the selected format filter all affect results. Recognition checks the callsign format; it does not verify FCC assignment or prove who was speaking.
 
 Changing the HAM, GMRS, or Unknown filter restarts recognition with the selected format. Spoken recognition is unavailable when Decoder Settings > Channel Select is set to Analytic. Recognition uses additional phone memory.
 
@@ -231,9 +231,9 @@ Spoken callsign recognition reports nothing:
 - Confirm the selected input device actually receives radio audio.
 - Do not use Analytic channel mode.
 - Select the correct HAM or GMRS filter, or Unknown to accept either.
-- Speak the callsign once, clearly, as a complete utterance. A second repetition is not required.
+- Speak the same callsign clearly twice as two separate utterances, with the second completed within 30 seconds of the first.
 - Reduce background noise and avoid clipping or excessively low audio levels.
-- Ordinary conversation, unclear speech, and incomplete callsigns may not produce a result. One clear, valid callsign utterance is sufficient.
+- Ordinary conversation, unclear speech, and incomplete callsigns may not produce a result. Both utterances must independently decode to the same valid callsign.
 
 CW decoder reports nothing or poor text:
 - Confirm CW decoding is enabled and not paused.
