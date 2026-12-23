@@ -89,6 +89,12 @@ public class CwDecoderTest {
         assertEquals("K6GWE", decoder.getText().trim());
     }
 
+    @Test public void rejectsMorsePatternOutsideConfiguredToneBand() {
+        System.out.println("CW_TEST_START rejectsMorsePatternOutsideConfiguredToneBand");
+        assertTrue("out-of-band Morse must not decode: " + decode("K6GWE", 20, 150, 1800),
+                decode("K6GWE", 20, 150, 1800).isEmpty());
+    }
+
     @Test public void rejectsUnmodulatedCarrierWithoutMorseTiming() {
         CwDecoder decoder = new CwDecoder();
         Signal signal = new Signal(decoder, 150, 700);
