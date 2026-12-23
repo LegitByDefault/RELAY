@@ -71,6 +71,12 @@ jobs:
         run: |
           ./gradlew --no-daemon --console=plain --stacktrace --info --warning-mode all testDebugUnitTest
 
+      - name: Run Android lint
+        working-directory: relay-android
+        timeout-minutes: 10
+        run: |
+          ./gradlew --no-daemon --console=plain --stacktrace lintDebug
+
       - name: Build debug APK
         working-directory: relay-android
         timeout-minutes: 15
