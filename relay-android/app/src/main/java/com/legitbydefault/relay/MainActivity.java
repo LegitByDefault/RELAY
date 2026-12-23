@@ -3419,9 +3419,14 @@ public class MainActivity extends AppCompatActivity {
 									}
 									if (changed) getPreferences(Context.MODE_PRIVATE).edit()
 										.putString("cwContacts", cwContacts.serialize()).apply();
-									if (!confirmed.isEmpty())
+									if (!confirmed.isEmpty()) {
 										setStatus(getString(R.string.spoken_callsign_confirmed,
 											android.text.TextUtils.join(", ", confirmed)), true);
+										// A spoken callsign is only promoted after independent
+										// transcript confirmation. Reuse the existing FCC
+										// callbook flow so the operator can inspect the record.
+										for (String call : confirmed) lookupCallsign(call);
+									}
 								});
 							}
 							@Override public void onFailure(Exception failure) {
