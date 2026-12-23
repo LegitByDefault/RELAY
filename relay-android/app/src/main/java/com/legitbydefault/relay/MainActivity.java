@@ -1245,6 +1245,17 @@ public class MainActivity extends AppCompatActivity {
 				.putString("pendingDeliveries", deliveryTracker.serialize()).commit();
 	}
 
+	/** Best-effort cleanup when a first-send record cannot be made durable. */
+	private void rollbackUnstartedDelivery(String messageId) {
+		if (deliveryTracker == null) return;
+		deliveryTracker.forget(messageId);
+		try {
+			persistDeliveryTrackerSynchronously();
+		} catch (RuntimeException rollbackFailure) {
+			// Transmission remains blocked; a failed rollback must not crash the UI.
+		}
+	}
+
 	private void persistControlPacketQueue() {
 		if (pendingControlPackets != null)
 			getPreferences(Context.MODE_PRIVATE).edit()
@@ -2938,12 +2949,14 @@ public class MainActivity extends AppCompatActivity {
 				deliveryTracker.trackBeforeTransmission(destination, messageId, modemPayload,
 						System.currentTimeMillis());
 				if (!persistDeliveryTrackerSynchronously()) {
-					deliveryTracker.forget(messageId);
-					persistDeliveryTrackerSynchronously(); // best-effort rollback of a failed commit
+					rollbackUnstartedDelivery(messageId);
 					setStatus(getString(R.string.delivery_tracking_unavailable), true);
 					return false;
 				}
 			} catch (RuntimeException trackingFailure) {
+				// Never leave a half-registered record eligible for an automatic retry
+				// when setup or serialization failed before the first transmission.
+				rollbackUnstartedDelivery(messageId);
 				setStatus(getString(R.string.delivery_tracking_unavailable), true);
 				return false;
 			}
