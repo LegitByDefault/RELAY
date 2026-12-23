@@ -85,6 +85,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -120,6 +121,10 @@ public class MainActivity extends AppCompatActivity {
 	private CwDecoder cwDecoder;
 	private CwContactBook cwContacts;
 	private volatile SpokenCallsignRuntime spokenRuntime;
+	// Includes a just-created runtime until its worker has fully closed. This
+	// prevents rapid mode changes from loading a second Vosk model while the
+	// previous worker is still draining and releasing native resources.
+	private volatile SpokenCallsignRuntime spokenRuntimeAwaitingShutdown;
 	private volatile SpeechAudioBridge speechAudioBridge;
 	private volatile boolean spokenCallsignEnabled;
 	private volatile boolean spokenCallsignStarting;
@@ -3423,6 +3428,16 @@ public class MainActivity extends AppCompatActivity {
 		progress.show();
 		speechExecutor.execute(() -> {
 			try {
+				// Runtime workers have their own thread, so serializing model
+				// construction on speechExecutor alone is not enough. Wait for
+				// the previous worker to drain and close its native Vosk objects.
+				SpokenCallsignRuntime retiring = spokenRuntimeAwaitingShutdown;
+				if (retiring != null) {
+					if (!retiring.awaitStopped(30, TimeUnit.SECONDS))
+						throw new IllegalStateException("Previous offline speech recognizer did not stop.");
+					if (spokenRuntimeAwaitingShutdown == retiring)
+						spokenRuntimeAwaitingShutdown = null;
+				}
 				java.io.File modelDirectory;
 				if (VoskModelInstaller.isInstalled(getFilesDir())) {
 					modelDirectory = VoskModelInstaller.installedModelDirectory(getFilesDir());
@@ -3431,6 +3446,10 @@ public class MainActivity extends AppCompatActivity {
 						modelDirectory = VoskModelInstaller.installBundled(bundledModel, getFilesDir());
 					}
 				}
+				// A canceled startup may have been superseded while the model was
+				// being installed. Do not create a worker that cannot be adopted.
+				if (startupGeneration != spokenRuntimeGeneration || !spokenCallsignEnabled)
+					return;
 				// Capture the filter used by this engine so a selection change during
 				// asynchronous startup cannot leave the UI attached to a stale mode.
 				final CallsignRecognizer.Mode requestedMode = spokenCallsignMode;
@@ -3470,6 +3489,7 @@ public class MainActivity extends AppCompatActivity {
 								});
 							}
 						});
+				spokenRuntimeAwaitingShutdown = created;
 				handler.post(() -> {
 						if (startupGeneration != spokenRuntimeGeneration) { created.stop(); return; }
 						spokenCallsignStarting = false;
