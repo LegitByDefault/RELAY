@@ -2462,16 +2462,9 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private String callFromLog(String entry) {
-		String[] parts = entry.split(" - ", 3);
-		if (parts.length < 3) return "";
-		String info = parts[2].split("\\n", 2)[0].trim();
-		String directPrefix = getString(R.string.transmitted_to, "");
-		String waitingPrefix = getString(R.string.delivery_waiting, "");
-		if (info.startsWith(directPrefix))
-			return RelayConversationKey.normalize(info.substring(directPrefix.length()).replaceFirst(":$", ""));
-		if (info.startsWith(waitingPrefix))
-			return RelayConversationKey.normalize(info.substring(waitingPrefix.length()));
-		return RelayConversationKey.normalize(parts[1]);
+		return RelayConversationKey.fromLog(entry,
+				getString(R.string.transmitted_to, ""),
+				getString(R.string.delivery_waiting, ""));
 	}
 
 	private String replyDestinationFromLog(String entry) {
