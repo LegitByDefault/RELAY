@@ -35,7 +35,7 @@ Direct messages request delivery confirmation by default. The Request delivery c
 RELAY keeps a draft when you save or leave the composer. Discard clears the current draft. A message that cannot be sent because the radio or audio path is busy may remain available as a draft for another attempt.
 
 DELIVERY CONFIRMATIONS AND RETRIES
-For a direct message, RELAY records a pending delivery and waits for an acknowledgement from the addressed station. If no acknowledgement arrives, RELAY retries automatically, up to three retries after the initial transmission. The retry process is saved so pending delivery tracking can survive an app restart.
+For a direct message, RELAY records a pending delivery and waits for an acknowledgement from the addressed station. Before starting the first modem-audio transmission, it synchronously saves that pending record. If the record cannot be saved, RELAY blocks the transmission rather than sending a message without reliable delivery tracking. If no acknowledgement arrives, RELAY retries automatically, up to three retries after the initial transmission. The retry process is saved so pending delivery tracking can survive an app restart.
 
 A retry is counted only after its complete modem audio transmission has played. If playback is interrupted, RELAY makes the message eligible for another attempt without treating the interrupted audio as a completed retry. An acknowledgement must match the destination station, this station, and the message ID; unrelated acknowledgements are ignored.
 
