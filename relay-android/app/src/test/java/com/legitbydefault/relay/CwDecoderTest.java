@@ -116,6 +116,28 @@ public class CwDecoderTest {
                 decode("K6GWE", 20, 150, 1800).isEmpty());
     }
 
+    @Test public void rejectsCallsignWhenCarrierFrequencyJumpsBetweenMarks() {
+        System.out.println("CW_TEST_START rejectsCallsignWhenCarrierFrequencyJumpsBetweenMarks");
+        CwDecoder decoder = new CwDecoder();
+        Signal signal = new Signal(decoder, 100, 500);
+        int dit = 60;
+        String message = "K6GWE";
+        int markIndex = 0;
+        for (int c = 0; c < message.length(); c++) {
+            if (c > 0) signal.silence(3 * dit);
+            String code = CODES[CHARS.indexOf(message.charAt(c))];
+            for (int mark = 0; mark < code.length(); mark++) {
+                if (mark > 0) signal.silence(dit);
+                signal.toneAtFrequency(code.charAt(mark) == '-' ? 3 * dit : dit,
+                        (markIndex++ % 2 == 0) ? 500 : 1100);
+            }
+        }
+        signal.silence(2300);
+        signal.finish();
+        assertTrue("a rapidly changing carrier must not be accepted as one station: "
+                + decoder.getDebug(), decoder.getText().trim().isEmpty());
+    }
+
     @Test public void rejectsUnmodulatedCarrierWithoutMorseTiming() {
         CwDecoder decoder = new CwDecoder();
         Signal signal = new Signal(decoder, 150, 700);
@@ -260,6 +282,15 @@ public class CwDecoderTest {
             emit(first, true);
             emit(dropoutMs, false);
             emit(Math.max(0, ms - first - dropoutMs), true);
+        }
+        void toneAtFrequency(int ms, int frequencyHz) {
+            int samples = (int)Math.round(RATE * ms / 1000.0);
+            for (int i = 0; i < samples; i++) {
+                double value = 7000 * Math.sin(phase);
+                pending[used++] = (short)Math.round(value + noise * random.nextGaussian());
+                phase += 2 * Math.PI * frequencyHz / RATE;
+                if (used == FRAME) flush();
+            }
         }
         private void emit(int ms, boolean on) {
             int samples = (int)Math.round(RATE * ms / 1000.0);
