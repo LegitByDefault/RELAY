@@ -78,8 +78,18 @@ final class SpokenCallsignParser {
             if (token.matches("[A-Z]{4}-[0-9]{3}") || "X-RAY".equals(token)) {
                 tokens.add(token);
             } else {
-                for (String part : token.split("-")) {
-                    if (!part.isEmpty()) tokens.add(part);
+                String[] parts = token.split("-");
+                for (int partIndex = 0; partIndex < parts.length; partIndex++) {
+                    if (parts[partIndex].isEmpty()) continue;
+                    // Preserve X-RAY even when the recognizer hyphenates an
+                    // entire phonetic callsign, not just the individual word.
+                    if ("X".equals(parts[partIndex]) && partIndex + 1 < parts.length
+                            && "RAY".equals(parts[partIndex + 1])) {
+                        tokens.add("X-RAY");
+                        partIndex++;
+                    } else {
+                        tokens.add(parts[partIndex]);
+                    }
                 }
             }
         }
