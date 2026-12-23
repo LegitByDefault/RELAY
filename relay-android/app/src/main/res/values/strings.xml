@@ -44,7 +44,8 @@
 	<string name="spoken_callsign_enable">Enable spoken callsign recognition</string>
 	<string name="spoken_callsign_enable_description">Uses the existing microphone stream and the speech model included in RELAY to listen for callsigns. The model is installed locally from the app package; no internet connection or separate download is required. Audio is processed on this device and is not uploaded or saved. Recognition checks callsign format and requires you to speak the same valid callsign clearly twice as separate utterances before it reports a match. It does not respond to your ordinary name or act as a general voice assistant, and it does not verify FCC assignment or license status. Speech recognition uses additional memory.</string>
 	<string name="spoken_callsign_preparing">Preparing offline speech recognition…</string>
-	<string name="spoken_callsign_ready">Spoken callsign recognition enabled (offline).</string>
+	<string name="spoken_callsign_ready">Spoken callsign recognition is ready. Listening for radio callsigns.</string>
+	<string name="spoken_callsign_heard">Speech heard: %1$s (not yet confirmed as a callsign).</string>
 	<string name="spoken_callsign_disabled">Spoken callsign recognition disabled.</string>
 	<string name="spoken_callsign_analytic_unavailable">Spoken callsign recognition is unavailable in Analytic input mode.</string>
 	<string name="spoken_callsign_input_error">Spoken callsign input configuration is not supported.</string>
@@ -55,9 +56,9 @@
 	<string name="cw_decoder_enable">Enable CW decoding</string>
 	<string name="cw_decoder_clear">Clear decoded text</string>
 	<string name="cw_decoder_idle">Decoded CW will appear here when enabled.</string>
-	<string name="cw_id_settings">CW Identification</string>
-	<string name="cw_id_configure">Configure CW ID</string>
-	<string name="cw_id_station_id">Station ID to transmit (Morse)</string>
+	<string name="cw_id_settings">Self CW ID - transmit your station callsign in Morse</string>
+	<string name="cw_id_configure">Configure Self CW ID</string>
+	<string name="cw_id_station_id">Your callsign to transmit in Morse</string>
 	<string name="cw_id_speed_label">Sending speed (words per minute)</string>
 	<string name="cw_id_tone_label">Audio tone (hertz)</string>
 	<string name="cw_id_interval_label">Automatic transmit interval (minutes)</string>
@@ -66,7 +67,7 @@
 	<string name="cw_id_tone">Tone (300–1200 Hz)</string>
 	<string name="cw_id_interval">Automatic interval (1–60 minutes)</string>
 	<string name="cw_id_automatic">Enable automatic CW ID</string>
-	<string name="cw_id_auto_off">CW ID automatic transmit: OFF</string>
+	<string name="cw_id_auto_off">Self CW ID automatic transmission: OFF</string>
 	<string name="cw_id_countdown">Next CW ID in %1$d:%2$02d</string>
 	<string name="cw_id_queued">CW ID queued until the current transmission finishes.</string>
 	<string name="cw_id_busy">CW ID is transmitting. Try again when it finishes.</string>
