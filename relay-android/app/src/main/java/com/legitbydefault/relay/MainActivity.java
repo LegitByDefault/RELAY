@@ -100,6 +100,7 @@ public class MainActivity extends AppCompatActivity {
 	private final int notificationPermissionID = 2;
 	private final int locationPermissionID = 3;
 	private EditText activeComposerEdit;
+	private EditText pendingLocationComposer;
 	private LocationListener locationListener;
 	private Runnable locationTimeout;
 	private final int audioFormat = AudioFormat.ENCODING_PCM_16BIT;
@@ -1135,8 +1136,10 @@ public class MainActivity extends AppCompatActivity {
 			for (int i = 0; i < permissions.length; ++i)
 				if ((permissions[i].equals(Manifest.permission.ACCESS_FINE_LOCATION) || permissions[i].equals(Manifest.permission.ACCESS_COARSE_LOCATION)) && grantResults[i] == PackageManager.PERMISSION_GRANTED)
 					granted = true;
-			if (granted)
-				getCurrentLocationForComposer();
+			EditText requestedComposer = pendingLocationComposer;
+			pendingLocationComposer = null;
+			if (granted && requestedComposer != null && requestedComposer == activeComposerEdit)
+				getCurrentLocationForComposer(requestedComposer);
 			else
 				setStatus(getString(R.string.location_permission_denied), true);
 			return;
@@ -2593,16 +2596,20 @@ public class MainActivity extends AppCompatActivity {
 
 
 	private void insertGpsLocation(EditText edit) {
+		if (edit == null || edit != activeComposerEdit)
+			return;
+		pendingLocationComposer = edit;
 		if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
 				ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
 			ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, locationPermissionID);
 			return;
 		}
-		getCurrentLocationForComposer();
+		pendingLocationComposer = null;
+		getCurrentLocationForComposer(edit);
 	}
 
-	private void getCurrentLocationForComposer() {
-		if (activeComposerEdit == null)
+	private void getCurrentLocationForComposer(EditText edit) {
+		if (edit == null || edit != activeComposerEdit)
 			return;
 		LocationManager manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
 		Location best = null;
@@ -2619,8 +2626,9 @@ public class MainActivity extends AppCompatActivity {
 			setStatus(getString(R.string.location_permission_denied), true);
 			return;
 		}
-		if (best != null && System.currentTimeMillis() - best.getTime() < 120000L) {
-			appendLocationToComposer(best);
+		if (best != null && best.getTime() <= System.currentTimeMillis()
+				&& System.currentTimeMillis() - best.getTime() < 120000L) {
+			appendLocationToComposer(edit, best);
 			return;
 		}
 		if (locationListener != null)
@@ -2630,8 +2638,8 @@ public class MainActivity extends AppCompatActivity {
 		locationListener = new LocationListener() {
 			@Override public void onLocationChanged(@NonNull Location location) {
 				stopLocationRequest(manager);
-				if (activeComposerEdit != null)
-					appendLocationToComposer(location);
+				if (activeComposerEdit == edit)
+					appendLocationToComposer(edit, location);
 			}
 		};
 		try {
@@ -2670,9 +2678,8 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
-	private void appendLocationToComposer(Location location) {
-		EditText edit = activeComposerEdit;
-		if (edit == null)
+	private void appendLocationToComposer(EditText edit, Location location) {
+		if (edit == null || edit != activeComposerEdit)
 			return;
 		String coordinates = String.format(Locale.US, "GPS: %.5f, %.5f", location.getLatitude(), location.getLongitude());
 		String current = edit.getText().toString();
@@ -2729,6 +2736,7 @@ public class MainActivity extends AppCompatActivity {
 		dialog.setOnDismissListener(d -> {
 			if (activeComposerEdit == edit) {
 				activeComposerEdit = null;
+				if (pendingLocationComposer == edit) pendingLocationComposer = null;
 				LocationManager manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
 				stopLocationRequest(manager);
 			}
