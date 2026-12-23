@@ -1142,9 +1142,19 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		if (requestCode == permissionID) {
-			for (int i = 0; i < permissions.length; ++i)
-				if (permissions[i].equals(Manifest.permission.RECORD_AUDIO) && grantResults[i] == PackageManager.PERMISSION_GRANTED)
+			boolean microphoneGranted = false;
+			for (int i = 0; i < permissions.length; ++i) {
+				if (permissions[i].equals(Manifest.permission.RECORD_AUDIO)
+						&& grantResults[i] == PackageManager.PERMISSION_GRANTED) {
+					microphoneGranted = true;
 					initAudioRecord(false);
+				}
+			}
+			// Spoken recognition may have been enabled and persisted before Android
+			// granted microphone access. Resume its offline runtime now rather than
+			// leaving the menu checked while recognition remains inactive.
+			if (microphoneGranted && spokenCallsignEnabled && recordChannel != 4)
+				startSpokenCallsignRuntime();
 		}
 	}
 
