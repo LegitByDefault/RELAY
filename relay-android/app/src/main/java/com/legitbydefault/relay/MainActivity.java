@@ -2613,6 +2613,9 @@ public class MainActivity extends AppCompatActivity {
 		if (edit == null || edit != activeComposerEdit)
 			return;
 		LocationManager manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+		// A second tap supersedes any outstanding fix even when a fresh cached
+		// location is available; otherwise the first listener could append later.
+		stopLocationRequest(manager);
 		Location best = null;
 		try {
 			boolean finePermission = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
