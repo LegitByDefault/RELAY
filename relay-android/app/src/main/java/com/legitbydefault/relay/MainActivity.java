@@ -2638,9 +2638,16 @@ public class MainActivity extends AppCompatActivity {
 			handler.removeCallbacks(locationTimeout);
 		locationListener = new LocationListener() {
 			@Override public void onLocationChanged(@NonNull Location location) {
+				// A provider can deliver a queued callback after its listener was
+				// replaced. Do not let that callback stop or populate a newer request.
+				if (locationListener != this || activeComposerEdit != edit)
+					return;
 				stopLocationRequest(manager);
-				if (activeComposerEdit == edit)
+				long now = System.currentTimeMillis();
+				if (location.getTime() <= now && now - location.getTime() < 120000L)
 					appendLocationToComposer(edit, location);
+				else
+					setStatus(getString(R.string.location_unavailable), true);
 			}
 		};
 		try {
@@ -2657,9 +2664,14 @@ public class MainActivity extends AppCompatActivity {
 				stopLocationRequest(manager);
 				return;
 			}
-			locationTimeout = () -> {
-				setStatus(getString(R.string.location_unavailable), true);
-				stopLocationRequest(manager);
+			locationTimeout = new Runnable() {
+				@Override public void run() {
+					// Ignore a timeout already queued for a superseded GPS request.
+					if (locationTimeout != this || locationListener == null)
+						return;
+					setStatus(getString(R.string.location_unavailable), true);
+					stopLocationRequest(manager);
+				}
 			};
 			handler.postDelayed(locationTimeout, 15000L);
 		} catch (SecurityException e) {
