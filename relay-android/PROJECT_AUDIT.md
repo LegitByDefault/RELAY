@@ -1,4 +1,4 @@
-# RELAY project audit — 2026-12-22
+# RELAY project audit — 2026-12-23
 
 ## Scope
 This repository is for RELAY only. Preserve the RELAY app identity, native audio modem, user settings, message history, and supplied app icon.
@@ -39,10 +39,11 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 18. Explicit output-route readiness gating. When a wired/USB/built-in output is selected, RELAY holds modem transmissions, queued ACKs, delivery retries, and CW IDs unless that output route was successfully applied and remains available. At startup, modem and CW AudioTracks begin with a silent lead-in, then poll `getRoutedDevice()` for the exact selected sink before asserting USB serial PTT; failure aborts playback and preserves queued work. The repeater path uses the same startup route check and PTT sequence. Removing the active selected output aborts incomplete modem output and preserves pending work; a packet whose playback marker completed is not reclassified as interrupted. CW output loss stops the track, releases USB PTT, and preserves a manual ID request. System Default remains the opt-in fallback route. Android CI verifies compilation and regression tests; actual route negotiation, silence duration, PTT timing, and RF behavior remain hardware-test items.
 
 ## Build verification
-- Latest source on `main` at audit update: `6df4716dbaa1d2a09b42dc59469de5c38ca09ab3` — serializes input startup against AudioRecord callbacks and makes route-generation visibility explicit across callback threads.
-- GitHub Actions run `50964412738` completed successfully. All steps passed: Android SDK setup, JVM unit regression tests, Android debug APK build, bundled Vosk model checksum verification, and APK artifact upload.
-- Artifact: `RELAY-debug-apk`, artifact ID `17506914444`, 61,620,492 bytes, expires 2027-01-05. SHA-256: `38c1d3909440d7986cdf053ddef30edd162530c331e3dfa077b0bc5cba84a29b`. This is a debug APK, not a release-signed build.
-- Run: https://github.com/LegitByDefault/RELAY/actions/runs/50964412738
+- Latest source on `main` at audit update: `fb421320943aab53dfccf27178b22edcb232dcbe` — restores the saved spoken-callsign runtime when microphone permission is granted later through Android Settings, where `onRequestPermissionsResult()` is not delivered.
+- GitHub Actions run `51308182820` completed successfully on this exact commit. All steps passed: Android SDK setup, isolated CW decoder regression tests, full JVM unit regression suite, Android debug APK build, bundled Vosk model checksum verification, and APK artifact upload.
+- Artifact: `RELAY-debug-apk`, artifact ID `17651764107`, 61,633,343 bytes, expires 2027-01-06. Artifact ZIP SHA-256: `413b9f6196f0b6343a1d5cb8d42ce80a9e65e929241afcab9c2e389062c6f856`. The APK's embedded speech-model archive also passed its pinned SHA-256 check: `30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498`. This is a debug APK, not a release-signed build.
+- Run: https://github.com/LegitByDefault/RELAY/actions/runs/51308182820
+- Microphone permission recovery now covers both the in-app permission prompt and a permission change made externally in Android Settings. On resume, RELAY rechecks permission, initializes capture if needed, and restores the saved spoken-recognition runtime without opening a second recorder.
 - Input route confirmation no longer waits synchronously for up to 500 ms. `startListening()` starts capture, gates decoding/speech for explicit routes, and schedules exact routed-device ID/type confirmation on the main Handler. A volatile generation token invalidates stale checks after stop/restart, including when stop is initiated by the AudioRecord callback thread. The normal `AudioRecord` periodic callback remains the sole reader. The initial system-default settling read is serialized on the same callback monitor to prevent concurrent reads into the shared buffer. If the selected input is not confirmed by the deadline, recording stops and the route-unavailable status is shown.
 - Physical external-input routing remains unverified on hardware.
 - Worker lifecycle regression coverage verifies queued audio drains before recognizer flush and close, discontinuities reset the engine before the next block, and engine failures are reported while cleanup still closes the engine.
