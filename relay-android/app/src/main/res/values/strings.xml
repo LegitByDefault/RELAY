@@ -215,13 +215,16 @@
 \n\nWARNING:\nThe higher sampling rates (44.1 and 48 kHz) enable carrier frequencies above 16 kHz for ultrasonic transmissions. Prolonged exposure to high pitched sounds can damage your hearing, even if you can\'t hear them.
 	</string>
 	<string name="privacy_policy">Privacy Policy</string>
-	<string name="privacy_policy_text">To be able to decode COFDMTV encoded text messages, RELAY needs access to the microphone.
-Having access to the microphone is considered to be a sensitive permission and you have the right to know what RELAY does with that access:
-The data recorded from the microphone is used to feed the COFDMTV decoder and spectrum analyzer for the visualization of its frequency content.
-RELAY uses a small temporary buffer in volatile memory and constantly overwrites that buffer with new data from the microphone.
-The resulting text message from the COFDMTV decoder is stored in persistent storage on your device.
+	<string name="privacy_policy_text">To decode COFDMTV text messages, RELAY uses the microphone.
+The microphone audio feeds the COFDMTV decoder and spectrum analyzer. RELAY uses a small temporary buffer in volatile memory and continuously overwrites it with new microphone data. Audio is not uploaded by the COFDMTV decoder. Decoded text messages are stored in persistent storage on your device.
 
-Spoken callsign recognition is optional. When enabled, RELAY processes the same microphone stream locally using the offline speech model bundled with RELAY. Audio is not uploaded or stored. The speech model is bundled with the app and installed locally on first use; no network access is required for recognition. Confirmed callsigns may be retained in your local contacts when automatic callsign retention is enabled.</string>
+Spoken callsign recognition is optional. When enabled, RELAY processes the microphone stream locally using the offline speech model bundled with the app. Audio is not uploaded or stored by speech recognition. The model is installed locally on first use; internet access is not required for recognition. Confirmed callsigns may be retained in local contacts when automatic callsign retention is enabled.
+
+Location is accessed only when you press the GPS button while composing a message. RELAY requests a current device location and inserts the coordinates into the message draft. It does not use location access for continuous background tracking. If you transmit or share a message containing those coordinates, the recipients of that message will receive them.
+
+When you request a callsign lookup, either manually or after a spoken callsign has been confirmed while recognition is enabled, RELAY sends that callsign to OpenCallbook over the internet to retrieve available public license information. OpenCallbook handles the lookup request under its own privacy practices, available at https://opencallbook.com/privacy. No callsign lookup is required for local speech recognition.
+
+Message history and retained callsigns are stored locally on your device. When you export a message log, you choose where to save the text file; any later sharing or handling of that file is controlled by the destination or app you choose. You can delete message history and retained callsigns using the relevant in-app controls.</string>
 	<string name="about">About RELAY</string>
 	<string name="about_text">RELAY %1$s\nDeveloper: LegitByDefault\nProject source and issue tracking:\nhttps://github.com/LegitByDefault/RELAY\n\nCALLSIGN LOOKUP DATA:\nOpenCallbook provides the lookup API and a weekly snapshot of FCC ULS license data. Search requests are sent only when a lookup is requested.\nhttps://opencallbook.com/\nhttps://opencallbook.com/privacy\n\nOfficial licensing records and current status should be verified with the FCC Universal Licensing System (ULS):\nhttps://wireless2.fcc.gov/UlsApp/UlsSearch/searchLicense.jsp\n\nOriginal modem implementation copyright 2022 Ahmet Inan, aicodix GmbH
 \n\nPlease read DISCLAIMER at the bottom of this page.
