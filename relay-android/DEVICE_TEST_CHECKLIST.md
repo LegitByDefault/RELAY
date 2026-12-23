@@ -76,10 +76,11 @@ Use this after installing a debug APK built from the commit being tested. Debug 
 - [ ] Recognize ASR grouped suffix forms: “SYKE 452” and “SYKE-452.”
 - [ ] Recognize individually spoken characters/digits: “S Y K E 4 5 2.”
 - [ ] Recognize a US amateur callsign such as KL4RCS, including NATO spelling.
-- [ ] Confirm one clear, valid finalized utterance is sufficient for acceptance; no second utterance or 30-second confirmation window is required.
+- [ ] Confirm two independent finalized utterances of the same valid callsign within 30 seconds are required for acceptance.
 - [ ] Confirm interim recognition hypotheses are never accepted as callsigns.
-- [ ] Confirm duplicate callbacks and repeated mentions of a recently accepted callsign do not generate repeated alerts/duplicate contact entries; the suppression cache remains bounded.
-- [ ] Confirm an audio discontinuity does not invalidate a callsign already accepted from a finalized utterance.
+- [ ] Confirm duplicate callbacks from one utterance cannot count as the second observation; repeated mentions after confirmation do not generate repeated alerts/duplicate contact entries; the suppression cache remains bounded.
+- [ ] Confirm an audio discontinuity clears an unconfirmed first observation and requires two fresh finalized utterances.
+- [ ] Confirm a second matching utterance after 30 seconds does not confirm the first; it starts a new 30-second window.
 - [ ] Confirm ordinary phrases such as “please call 452” do not create CALL452 as a candidate.
 - [ ] Noise and ordinary conversation do not add false contacts.
 - [ ] Confirm format recognition does not display or imply FCC license verification.
