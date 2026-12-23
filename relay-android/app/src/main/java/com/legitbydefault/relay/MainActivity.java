@@ -2468,7 +2468,7 @@ public class MainActivity extends AppCompatActivity {
 			return info.substring(directPrefix.length()).replaceFirst(":$", "").trim();
 		if (info.startsWith(waitingPrefix))
 			return info.substring(waitingPrefix.length()).trim();
-		return parts[1].trim();
+		return RelayConversationKey.normalize(parts[1]);
 	}
 
 	private String replyDestinationFromLog(String entry) {
