@@ -861,6 +861,12 @@ public class MainActivity extends AppCompatActivity {
 			// recognition. Tear down an existing runtime when entering it, and
 			// allow a fresh runtime to start when returning to an audio channel.
 			if (newChannelSelect == 4) {
+				++spokenRuntimeGeneration;
+				spokenCallsignStarting = false;
+				if (spokenCallsignProgress != null) {
+					if (spokenCallsignProgress.isShowing()) spokenCallsignProgress.dismiss();
+					spokenCallsignProgress = null;
+				}
 				speechAudioBridge = null;
 				SpokenCallsignRuntime previous = spokenRuntime;
 				spokenRuntime = null;
