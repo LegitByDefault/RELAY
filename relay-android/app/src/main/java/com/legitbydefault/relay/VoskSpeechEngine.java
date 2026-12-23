@@ -72,7 +72,7 @@ final class VoskSpeechEngine implements SpokenRecognitionWorker.Engine {
         }
     }
 
-    private static String transcriptWithUnknowns(String json) {
+    static String transcriptWithUnknowns(String json) {
         String fallback = VoskResultParser.extractText(json);
         if (json == null || json.trim().isEmpty()) return fallback;
         try {

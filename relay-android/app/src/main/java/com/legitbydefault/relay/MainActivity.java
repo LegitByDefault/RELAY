@@ -3622,7 +3622,7 @@ public class MainActivity extends AppCompatActivity {
 						}
 					spokenRuntime = created;
 					updateSpeechAudioBridge();
-					setStatus(getString(R.string.spoken_callsign_ready), true);
+					setStatus(getString(spokenCallsignEnabled ? R.string.spoken_callsign_ready : R.string.radio_transcription_ready), true);
 				});
 			} catch (Exception failure) {
 				handler.post(() -> {
@@ -3677,8 +3677,19 @@ public class MainActivity extends AppCompatActivity {
 				|| radioTranscriptionText == null) return;
 		if (radioTranscriptBuffer.length() > 0) radioTranscriptBuffer.append('\n');
 		radioTranscriptBuffer.append(transcript.trim());
-		if (radioTranscriptBuffer.length() > 1800)
-			radioTranscriptBuffer.delete(0, radioTranscriptBuffer.length() - 1500);
+		// Keep the most recent five finalized utterances visible; older text
+		// is intentionally discarded because this panel is a live scratch area.
+		int lineBreaks = 0;
+		for (int i = 0; i < radioTranscriptBuffer.length(); i++)
+			if (radioTranscriptBuffer.charAt(i) == '\n') lineBreaks++;
+		while (lineBreaks > 4) {
+			int firstBreak = radioTranscriptBuffer.indexOf("\n");
+			if (firstBreak < 0) break;
+			radioTranscriptBuffer.delete(0, firstBreak + 1);
+			lineBreaks--;
+		}
+		if (radioTranscriptBuffer.length() > 1200)
+			radioTranscriptBuffer.delete(0, radioTranscriptBuffer.length() - 1200);
 		radioTranscriptionText.setText(radioTranscriptBuffer.toString());
 	}
 

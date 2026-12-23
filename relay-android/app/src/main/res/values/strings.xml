@@ -292,6 +292,7 @@ Message history and retained callsigns are stored in app data on your device. De
 	<string name="radio_transcription_title">Radio Audio Transcription</string>
 	<string name="radio_transcription_toggle">Enable transcription</string>
 	<string name="radio_transcription_waiting">Listening for speech. Finalized words will appear here.</string>
+	<string name="radio_transcription_ready">Radio audio transcription is ready.</string>
 	<string name="radio_transcription_paused">Transcription is enabled. Resume listening to begin.</string>
 	<string name="radio_transcription_preparing">Preparing offline transcription…</string>
 	<string name="menu_messaging">Messaging</string>
