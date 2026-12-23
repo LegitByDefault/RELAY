@@ -75,7 +75,7 @@ final class SpokenCallsignParser {
             // Keep a hyphenated GMRS ID intact for the compact-token pass.
             // For everything else, treat hyphens as speech-token separators:
             // recognizers commonly emit NATO spelling with punctuation.
-            if (token.matches("[A-Z]{4}-[0-9]{3}")) {
+            if (token.matches("[A-Z]{4}-[0-9]{3}") || "X-RAY".equals(token)) {
                 tokens.add(token);
             } else {
                 for (String part : token.split("-")) {
