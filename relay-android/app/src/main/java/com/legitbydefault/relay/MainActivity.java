@@ -155,6 +155,8 @@ public class MainActivity extends AppCompatActivity {
 	private boolean cwAutoRetainContacts;
 	private volatile boolean cwDecoderEnabled;
 	private volatile boolean cwDecoderPaused;
+	// Fresh launches require an explicit operator action before receive starts.
+	private volatile boolean listeningPaused = true;
 	private volatile boolean modemTxBusy, txDrainPending, txMarkerReached, activityResumed, repeaterMode, showSpectrum, repeaterTransmissionActive;
 	private boolean cwAutoEnabled, cwManualPending, cwActiveManual;
 	private long txFramesWritten;
@@ -742,7 +744,7 @@ public class MainActivity extends AppCompatActivity {
 	private volatile long inputRouteCheckGeneration;
 
 	private void startListening() {
-		if (audioRecord == null) return;
+		if (listeningPaused || audioRecord == null) return;
 		// Invalidate any pending confirmation for a previous start/route.
 		final long generation;
 		synchronized (recordListener) {
@@ -1398,6 +1400,7 @@ public class MainActivity extends AppCompatActivity {
 		cwDecoded.setText(cwDecoder.getText());
 		startCwCountdown();
 		setContentView(binding.getRoot());
+		setStatus(getString(R.string.listening_paused), true);
 		handleInsets();
 		stagedCFO = new float[1];
 		stagedMode = new int[1];
@@ -1438,7 +1441,7 @@ public class MainActivity extends AppCompatActivity {
 		if (!permissions.isEmpty())
 			ActivityCompat.requestPermissions(this, permissions.toArray(new String[0]), permissionID);
 		createNotificationChannels();
-		if (spokenCallsignEnabled && recordChannel != 4
+		if (spokenCallsignEnabled && !listeningPaused && recordChannel != 4
 				&& ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
 			startSpokenCallsignRuntime();
 		}
@@ -1938,6 +1941,9 @@ public class MainActivity extends AppCompatActivity {
 		updateFancyHeaderMenu();
 		updateRepeaterModeMenu();
 		updateNotificationMenu();
+		MenuItem listeningItem = menu.findItem(R.id.action_listening_toggle);
+		listeningItem.setChecked(false);
+		listeningItem.setTitle(R.string.resume_listening);
 		menu.findItem(R.id.action_cw_decoder_toggle).setChecked(cwDecoderEnabled);
 		MenuItem cwPauseItem = menu.findItem(R.id.action_cw_decoder_pause);
 		cwPauseItem.setEnabled(cwDecoderEnabled);
@@ -1956,6 +1962,10 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	public boolean onOptionsItemSelected(MenuItem item) {
 		int id = item.getItemId();
+		if (id == R.id.action_listening_toggle) {
+			setListeningPaused(!listeningPaused);
+			return true;
+		}
 		if (id == R.id.action_cw_decoder_toggle) {
 			cwDecoderEnabled = !cwDecoderEnabled;
 			getPreferences(Context.MODE_PRIVATE).edit().putBoolean("cwDecoderEnabled", cwDecoderEnabled).apply();
@@ -3004,8 +3014,26 @@ public class MainActivity extends AppCompatActivity {
 		return false;
 	}
 
+	private void setListeningPaused(boolean paused) {
+		if (listeningPaused == paused) return;
+		listeningPaused = paused;
+		if (menu != null) {
+			MenuItem item = menu.findItem(R.id.action_listening_toggle);
+			item.setChecked(!paused);
+			item.setTitle(paused ? R.string.resume_listening : R.string.pause_listening);
+		}
+		if (paused) {
+			stopListening();
+			markSpeechAudioDiscontinuity();
+			setStatus(getString(R.string.listening_paused), true);
+		} else {
+			if (spokenCallsignEnabled) startSpokenCallsignRuntime();
+			resumeListeningOrControl();
+		}
+	}
+
 	private void resumeListeningOrControl() {
-		if (!activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return;
+		if (listeningPaused || !activityResumed || modemTxBusy || decoderBusy || cwAudioTrack != null) return;
 		if (pumpControlPackets()) return;
 		startListening();
 	}
@@ -3455,7 +3483,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void startSpokenCallsignRuntime() {
-		if (!spokenCallsignEnabled || spokenRuntime != null || spokenCallsignStarting) return;
+		if (!spokenCallsignEnabled || listeningPaused || spokenRuntime != null || spokenCallsignStarting) return;
 		if (speechExecutor.isShutdown()) return;
 		final long startupGeneration = ++spokenRuntimeGeneration;
 		spokenCallsignStarting = true;
@@ -3884,7 +3912,7 @@ public class MainActivity extends AppCompatActivity {
 		// onRequestPermissionsResult(). Restore the saved speech feature here
 		// as well, once the receive recorder is available.
 		if (microphoneGranted && audioRecord != null
-				&& spokenCallsignEnabled && recordChannel != 4)
+				&& spokenCallsignEnabled && !listeningPaused && recordChannel != 4)
 			startSpokenCallsignRuntime();
 		if (!modemTxBusy && cwAudioTrack == null) resumeListeningOrControl();
 		scheduleDeliveryRetryCheck(1000L);

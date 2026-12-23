@@ -285,4 +285,7 @@ Message history and retained callsigns are stored in app data on your device. De
 	<string name="ptt_change_after_transmit">Change PTT settings after the current transmission finishes.</string>
 	<string name="ptt_disabled">App-controlled PTT disabled. Manual PTT or interface VOX may be used.</string>
 	<string name="ptt_mode_unsupported">Unsupported PTT mode; the current setting was left unchanged.</string>
+	<string name="listening_paused">Listening paused. Select Resume listening when ready.</string>
+	<string name="resume_listening">Resume listening</string>
+	<string name="pause_listening">Pause listening</string>
 </resources>
