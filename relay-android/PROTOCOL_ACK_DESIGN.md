@@ -33,7 +33,7 @@ The 20-character Base32 field has a 100-bit namespace. `RelayMessageId` generate
 
 1. The composer accepts a destination callsign and enforces the 128-byte UTF-8 body limit for direct packets.
 2. Delivery confirmation is requested by default for direct messages, but the checkbox can be cleared.
-3. The app starts pending-delivery tracking only after the initial audio transmission completes.
+3. The app registers the pending packet before the initial transmission begins with attempt count zero. The initial attempt and its response deadline are committed only after the complete AudioTrack playback marker is reached; an interrupted initial transmission remains pending and is made eligible for a prompt full retry.
 4. The receiver accepts data only when the envelope destination matches its configured station callsign.
 5. If the request flag is set, the receiver queues an ACK addressed to the original sender and containing the exact original message ID.
 6. ACK frames do not request ACKs and are not shown as ordinary chat.
