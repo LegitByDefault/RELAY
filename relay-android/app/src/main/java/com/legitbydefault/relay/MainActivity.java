@@ -1941,6 +1941,7 @@ public class MainActivity extends AppCompatActivity {
 			return true;
 		}
 		if (id == R.id.action_cw_contacts_show) { showCwContacts(); return true; }
+		if (id == R.id.action_cw_contacts_clear) { confirmClearCwContacts(); return true; }
 		if (id == R.id.action_callsign_lookup) { showCallsignLookup(); return true; }
 		if (id == R.id.action_callsign_result_in_app || id == R.id.action_callsign_result_browser) {
 			boolean inApp = id == R.id.action_callsign_result_in_app;
@@ -3522,6 +3523,23 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (changed)
 			getPreferences(Context.MODE_PRIVATE).edit().putString("cwContacts", cwContacts.serialize()).apply();
+	}
+
+	private void confirmClearCwContacts() {
+		if (cwContacts == null || cwContacts.size() == 0) {
+			setStatus(getString(R.string.cw_contacts_empty), true);
+			return;
+		}
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.cw_contacts_clear)
+			.setMessage(R.string.cw_contacts_clear_prompt)
+			.setNegativeButton(R.string.cancel, null)
+			.setPositiveButton(R.string.delete, (dialog, which) -> {
+				cwContacts = new CwContactBook("");
+				getPreferences(Context.MODE_PRIVATE).edit().remove("cwContacts").apply();
+				setStatus(getString(R.string.cw_contacts_cleared), true);
+			})
+			.show();
 	}
 
 	private void showCwContacts() {
