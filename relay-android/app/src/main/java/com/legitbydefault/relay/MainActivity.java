@@ -2465,7 +2465,7 @@ public class MainActivity extends AppCompatActivity {
 		String directPrefix = getString(R.string.transmitted_to, "");
 		String waitingPrefix = getString(R.string.delivery_waiting, "");
 		if (info.startsWith(directPrefix))
-			return info.substring(directPrefix.length()).replaceFirst(":$", "").trim();
+			return RelayConversationKey.normalize(info.substring(directPrefix.length()).replaceFirst(":$", ""));
 		if (info.startsWith(waitingPrefix))
 			return info.substring(waitingPrefix.length()).trim();
 		return RelayConversationKey.normalize(parts[1]);
