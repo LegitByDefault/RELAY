@@ -95,6 +95,7 @@ public class MainActivity extends AppCompatActivity {
 
 
 	private static final long ACK_TURNAROUND_DELAY_MS = 2000L;
+	private static final int MESSAGE_HISTORY_LIMIT = 500;
 	private final int permissionID = 1;
 	private final int notificationPermissionID = 2;
 	private final int locationPermissionID = 3;
@@ -702,7 +703,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void addString(String str) {
-		int count = 100;
+		int count = MESSAGE_HISTORY_LIMIT;
 		if (messages.getCount() >= count)
 			messages.remove(messages.getItem(count - 1));
 		messages.insert(str, 0);
@@ -1255,7 +1256,7 @@ public class MainActivity extends AppCompatActivity {
 			draftText = pref.getString("draftText", defaultDraftText);
 			fancyHeader = pref.getBoolean("fancyHeader", defaultFancyHeader);
 			repeaterMode = pref.getBoolean("repeaterMode", defaultRepeaterMode);
-			for (int i = 0; i < 100; ++i) {
+			for (int i = 0; i < MESSAGE_HISTORY_LIMIT; ++i) {
 				String mesg = pref.getString("m" + i, null);
 				if (mesg != null)
 					messages.add(mesg);
@@ -1284,7 +1285,7 @@ public class MainActivity extends AppCompatActivity {
 			pendingExportText = state.getString("pendingExportText");
 			fancyHeader = state.getBoolean("fancyHeader", defaultFancyHeader);
 			repeaterMode = state.getBoolean("repeaterMode", defaultRepeaterMode);
-			for (int i = 0; i < 100; ++i) {
+			for (int i = 0; i < MESSAGE_HISTORY_LIMIT; ++i) {
 				String mesg = state.getString("m" + i, null);
 				if (mesg != null)
 					messages.add(mesg);
@@ -2344,7 +2345,7 @@ public class MainActivity extends AppCompatActivity {
 				messages.clear();
 				SharedPreferences pref = getPreferences(Context.MODE_PRIVATE);
 				SharedPreferences.Editor editor = pref.edit();
-				for (int i = 0; i < 100; ++i)
+				for (int i = 0; i < MESSAGE_HISTORY_LIMIT; ++i)
 					editor.remove("m" + i);
 				editor.apply();
 			})
