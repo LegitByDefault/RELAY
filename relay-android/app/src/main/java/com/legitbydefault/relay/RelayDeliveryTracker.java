@@ -285,6 +285,11 @@ final class RelayDeliveryTracker {
         return result;
     }
 
+    /** Remove a just-registered record when its required durable commit fails. */
+    synchronized boolean forget(String messageId) {
+        return pending.remove(messageId) != null;
+    }
+
     synchronized boolean isPending(String messageId) {
         return pending.containsKey(messageId);
     }

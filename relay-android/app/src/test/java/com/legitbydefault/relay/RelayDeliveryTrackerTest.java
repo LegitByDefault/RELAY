@@ -24,6 +24,16 @@ public class RelayDeliveryTrackerTest {
         assertFalse(tracker.isPending(ID));
     }
 
+    @Test public void uncommittedInitialRecordCanBeRemovedBeforeTransmission() {
+        RelayDeliveryTracker tracker = new RelayDeliveryTracker();
+        tracker.trackBeforeTransmission(PEER, ID, packet(), 100L);
+        assertTrue(tracker.isPending(ID));
+        assertTrue(tracker.forget(ID));
+        assertFalse(tracker.isPending(ID));
+        assertEquals(0, tracker.size());
+        assertFalse(tracker.forget(ID));
+    }
+
     @Test public void interruptedInitialTransmissionIsRetriedAfterRestoreWithoutLosingTracking() {
         RelayDeliveryTracker original = new RelayDeliveryTracker();
         original.trackBeforeTransmission(PEER, ID, packet(), 100L);
