@@ -1138,10 +1138,11 @@ public class MainActivity extends AppCompatActivity {
 					granted = true;
 			EditText requestedComposer = pendingLocationComposer;
 			pendingLocationComposer = null;
-			if (granted && requestedComposer != null && requestedComposer == activeComposerEdit)
-				getCurrentLocationForComposer(requestedComposer);
-			else
+			if (!granted) {
 				setStatus(getString(R.string.location_permission_denied), true);
+			} else if (requestedComposer != null && requestedComposer == activeComposerEdit) {
+				getCurrentLocationForComposer(requestedComposer);
+			}
 			return;
 		}
 		if (requestCode == permissionID) {
