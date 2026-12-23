@@ -64,6 +64,25 @@ public class CwDecoderTest {
         }
     }
 
+    @Test public void decodesCallsignAcrossBriefTenMillisecondCarrierDropouts() {
+        System.out.println("CW_TEST_START decodesCallsignAcrossBriefTenMillisecondCarrierDropouts");
+        CwDecoder decoder = new CwDecoder();
+        Signal signal = new Signal(decoder, 150, 700);
+        int dit = 60;
+        for (int c = 0; c < "K6GWE".length(); c++) {
+            if (c > 0) signal.silence(3 * dit);
+            String code = CODES[CHARS.indexOf("K6GWE".charAt(c))];
+            for (int mark = 0; mark < code.length(); mark++) {
+                if (mark > 0) signal.silence(dit);
+                if (code.charAt(mark) == '-') signal.toneWithBriefDropout(3 * dit);
+                else signal.tone(dit);
+            }
+        }
+        signal.silence(2300);
+        signal.finish();
+        assertEquals("K6GWE", decoder.getText().trim());
+    }
+
     @Test public void rejectsUnmodulatedCarrierWithoutMorseTiming() {
         CwDecoder decoder = new CwDecoder();
         Signal signal = new Signal(decoder, 150, 700);
@@ -130,6 +149,12 @@ public class CwDecoderTest {
         StereoSignal(CwDecoder decoder, int channel) { this.decoder = decoder; this.channel = channel; }
         void tone(int ms) { emit(ms, true); }
         void silence(int ms) { emit(ms, false); }
+        void toneWithBriefDropout(int ms) {
+            int first = Math.max(10, ms / 2);
+            emit(first, true);
+            emit(10, false);
+            emit(Math.max(0, ms - first - 10), true);
+        }
         private void emit(int ms, boolean on) {
             int samples = (int)Math.round(RATE * ms / 1000.0);
             for (int i = 0; i < samples; i++) {
