@@ -44,7 +44,7 @@ public class SpokenRecognitionWorkerTest {
     private static SpokenRecognitionWorker worker(SpeechAudioQueue queue,
             RecordingEngine engine, AtomicReference<Exception> failure) {
         return new SpokenRecognitionWorker(queue, engine, CallsignRecognizer.Mode.UNKNOWN,
-                new SpokenCallsignConfirmation(2, 30_000L), () -> 1_000L,
+                new SpokenCallsignConfirmation(), () -> 1_000L,
                 new SpokenRecognitionWorker.Listener() {
                     @Override public void onFinalTranscript(String transcript, Set<String> confirmed) { }
                     @Override public void onFailure(Exception error) { failure.set(error); }
