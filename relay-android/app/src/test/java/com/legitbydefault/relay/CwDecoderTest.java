@@ -89,6 +89,27 @@ public class CwDecoderTest {
         assertEquals("K6GWE", decoder.getText().trim());
     }
 
+    @Test public void rejectsCallsignWhenDashHasThirtyMillisecondCarrierDropout() {
+        System.out.println("CW_TEST_START rejectsCallsignWhenDashHasThirtyMillisecondCarrierDropout");
+        CwDecoder decoder = new CwDecoder();
+        Signal signal = new Signal(decoder, 150, 700);
+        int dit = 60;
+        String message = "K6GWE";
+        for (int c = 0; c < message.length(); c++) {
+            if (c > 0) signal.silence(3 * dit);
+            String code = CODES[CHARS.indexOf(message.charAt(c))];
+            for (int mark = 0; mark < code.length(); mark++) {
+                if (mark > 0) signal.silence(dit);
+                if (code.charAt(mark) == '-') signal.toneWithDropout(3 * dit, 30);
+                else signal.tone(dit);
+            }
+        }
+        signal.silence(2300);
+        signal.finish();
+        assertTrue("a multi-frame carrier dropout must not be bridged into K6GWE: "
+                + decoder.getDebug(), ! "K6GWE".equals(decoder.getText().trim()));
+    }
+
     @Test public void rejectsMorsePatternOutsideConfiguredToneBand() {
         System.out.println("CW_TEST_START rejectsMorsePatternOutsideConfiguredToneBand");
         assertTrue("out-of-band Morse must not decode: " + decode("K6GWE", 20, 150, 1800),
@@ -233,6 +254,12 @@ public class CwDecoderTest {
             emit(first, true);
             emit(10, false);
             emit(Math.max(0, ms - first - 10), true);
+        }
+        void toneWithDropout(int ms, int dropoutMs) {
+            int first = Math.max(10, ms / 2);
+            emit(first, true);
+            emit(dropoutMs, false);
+            emit(Math.max(0, ms - first - dropoutMs), true);
         }
         private void emit(int ms, boolean on) {
             int samples = (int)Math.round(RATE * ms / 1000.0);
