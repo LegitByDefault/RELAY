@@ -85,7 +85,7 @@ public class SpokenCallsignParserTest {
 
     @Test public void preservesHyphenatedXrayPhoneticWord() {
         Set<String> calls = SpokenCallsignParser.extractCandidates(
-                "XRAY ONE ALFA BRAVO CHARLIE", CallsignRecognizer.Mode.HAM);
+                "X-RAY ONE ALFA BRAVO CHARLIE", CallsignRecognizer.Mode.HAM);
         assertTrue(calls.contains("X1ABC"));
     }
 
