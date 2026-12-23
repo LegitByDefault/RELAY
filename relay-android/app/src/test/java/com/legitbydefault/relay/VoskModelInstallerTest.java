@@ -79,17 +79,20 @@ public class VoskModelInstallerTest {
     }
 
     @Test
-    public void installedModelRequiresCoreAcousticAndConfigFiles() throws Exception {
+    public void installedModelRequiresNonEmptyCoreAcousticAndConfigFiles() throws Exception {
         File model = VoskModelInstaller.installedModelDirectory(temporaryFolder.getRoot());
         File acoustic = new File(model, "am/final.mdl");
         File config = new File(model, "conf/model.conf");
         assertTrue(acoustic.getParentFile().mkdirs());
         assertTrue(config.getParentFile().mkdirs());
         try (FileOutputStream output = new FileOutputStream(acoustic)) {
+            // An empty/truncated model file must not pass installation checks.
+        }
+        try (FileOutputStream output = new FileOutputStream(config)) {
             output.write(1);
         }
         assertFalse(VoskModelInstaller.isInstalled(temporaryFolder.getRoot()));
-        try (FileOutputStream output = new FileOutputStream(config)) {
+        try (FileOutputStream output = new FileOutputStream(acoustic)) {
             output.write(1);
         }
         assertTrue(VoskModelInstaller.isInstalled(temporaryFolder.getRoot()));
