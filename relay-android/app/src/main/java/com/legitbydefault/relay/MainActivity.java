@@ -53,6 +53,7 @@ import androidx.core.app.NotificationManagerCompat;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputType;
@@ -233,6 +234,10 @@ public class MainActivity extends AppCompatActivity {
 	private short[] outputBuffer;
 	private Menu menu;
 	private Handler handler;
+	// Keep the 20 ms AudioRecord decoder callback off the UI thread. It performs
+	// native modem decoding and optional CW/speech processing for every block.
+	private HandlerThread audioCallbackThread;
+	private Handler audioCallbackHandler;
 	private Runnable statusTimer;
 	private Runnable repeaterStart;
 	private Runnable repeaterHandoff;
@@ -843,7 +848,7 @@ public class MainActivity extends AppCompatActivity {
 					recordCount = recordRate / 50;
 					recordBuffer = new short[recordCount * channelCount];
 					updateSpeechAudioBridge();
-					audioRecord.setRecordPositionUpdateListener(recordListener);
+					audioRecord.setRecordPositionUpdateListener(recordListener, audioCallbackHandler);
 					audioRecord.setPositionNotificationPeriod(recordCount);
 					if (restart)
 						startListening();
@@ -1338,6 +1343,9 @@ public class MainActivity extends AppCompatActivity {
 		ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
 		status = binding.status;
 		handler = new Handler(getMainLooper());
+		audioCallbackThread = new HandlerThread("RELAY-audio-decoder");
+		audioCallbackThread.start();
+		audioCallbackHandler = new Handler(audioCallbackThread.getLooper());
 		audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
 		usbPttController = new UsbSerialPttController(this);
 		audioDeviceCallback = new AudioDeviceCallback() {
