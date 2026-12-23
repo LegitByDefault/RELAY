@@ -2944,6 +2944,12 @@ public class MainActivity extends AppCompatActivity {
 					return false;
 				}
 			} catch (RuntimeException trackingFailure) {
+				// Never leave a half-registered record eligible for an automatic retry
+				// when setup or serialization failed before the first transmission.
+				if (deliveryTracker != null) {
+					deliveryTracker.forget(messageId);
+					persistDeliveryTrackerSynchronously();
+				}
 				setStatus(getString(R.string.delivery_tracking_unavailable), true);
 				return false;
 			}
