@@ -1953,7 +1953,7 @@ public class MainActivity extends AppCompatActivity {
 			return true;
 		}
 		if (id == R.id.action_help) {
-			showTextPage(getString(R.string.help), getString(R.string.help_text));
+			showTextPage(getString(R.string.help), getString(R.string.relay_help_content));
 			return true;
 		}
 		if (id == R.id.action_cw_id_settings) { showCwIdSettings(); return true; }
