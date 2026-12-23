@@ -81,6 +81,11 @@ This repository is for RELAY only. Preserve the RELAY app identity, native audio
 The VOX, code-phrase, and radio-screen items appeared in earlier scope brainstorming but were not confirmed as required implementation work. Do not treat them as blockers or add behavior for them without a clear user decision.
 
 ## Additional verified RELAY behavior
+
+- Follow-up source review of modem TX, Parrot Mode interruption, CW ID scheduling, and USB PTT lifecycle found no confirmed defect requiring a source change. The review verified that incomplete modem frames are aborted and flushed; outgoing ACKs remain queued until the full playback marker; interrupted retry attempts are returned to pending state; and a partially repeated Parrot frame is removed from the duplicate cache so it can be retried.
+- CW manual requests remain pending if delivery control traffic or a due retry has priority, and an interrupted manual ID is re-queued. Automatic CW scheduling advances only after a completed playback marker. The CW path checks the selected output route before asserting external PTT and releases PTT on completion, interruption, route loss, pause, and destruction.
+- Activity pause handling drains AudioRecord callbacks before inspecting decoder/repeater state, cancels a delayed Parrot start, and prevents stale playback callbacks from completing a newer transmission. Resume restores receive and delivery scheduling after permission and route checks.
+- These additional findings are source-review results, not new hardware verification. The last successful executable-code CI run remains run 51308182820 on code commit `fb421320943aab53dfccf27178b22edcb232dcbe`; the current `main` head is a documentation-only audit update.
 - Full message-log export and individual callsign-conversation export use Android's Create Document picker to save UTF-8 `.txt` files.
 - Pending export content is included in saved instance state so an Activity recreation while the document picker is open does not silently produce an empty file.
 - Launcher foreground PNGs in the mipmap resource folders show the supplied red-and-white mark on black. The obsolete green upstream vector asset has been removed from the active source tree.
