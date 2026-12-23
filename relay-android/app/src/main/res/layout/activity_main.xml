@@ -6,7 +6,7 @@
 	android:layout_height="match_parent"
 	android:keepScreenOn="true"
 	android:orientation="vertical"
-	android:background="@color/white"
+	android:background="@color/black"
 	tools:context=".MainActivity">
 
 	<ListView
