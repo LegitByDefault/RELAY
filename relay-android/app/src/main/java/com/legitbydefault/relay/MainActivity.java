@@ -1317,7 +1317,7 @@ public class MainActivity extends AppCompatActivity {
 		final boolean defaultRepeaterMode = false;
 		if (state == null) {
 			SharedPreferences pref = getPreferences(Context.MODE_PRIVATE);
-			AppCompatDelegate.setDefaultNightMode(pref.getInt("nightMode", AppCompatDelegate.getDefaultNightMode()));
+			AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
 			outputRate = pref.getInt("outputRate", defaultSampleRate);
 			outputChannel = pref.getInt("outputChannel", defaultChannelSelect);
 			recordRate = pref.getInt("recordRate", defaultSampleRate);
@@ -1340,7 +1340,7 @@ public class MainActivity extends AppCompatActivity {
 			fancyHeader = pref.getBoolean("fancyHeader", defaultFancyHeader);
 			repeaterMode = pref.getBoolean("repeaterMode", defaultRepeaterMode);
 		} else {
-			AppCompatDelegate.setDefaultNightMode(state.getInt("nightMode", AppCompatDelegate.getDefaultNightMode()));
+			AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
 			outputRate = state.getInt("outputRate", defaultSampleRate);
 			outputChannel = state.getInt("outputChannel", defaultChannelSelect);
 			recordRate = state.getInt("recordRate", defaultSampleRate);
@@ -2336,7 +2336,7 @@ public class MainActivity extends AppCompatActivity {
 			return true;
 		}
 		if (id == R.id.action_disable_night_mode) {
-			AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+			AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
 			return true;
 		}
 		if (id == R.id.action_force_quit) {
