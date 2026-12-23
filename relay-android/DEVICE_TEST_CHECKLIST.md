@@ -1,6 +1,6 @@
 # RELAY 1.20 device-test checklist
 
-Use this after installing a debug APK built from the commit being tested. Record the commit SHA and APK SHA-256 with the results. CI tests are not hardware verification.
+Use this after installing a debug APK built from the commit being tested. Debug builds install as a separate `com.legitbydefault.relay.debug` package and display as RELAY TEST, so they can coexist with an existing RELAY installation without replacing its data. They are isolated test installs; settings and message history are not shared with the normal RELAY package. Record the commit SHA and APK SHA-256 with the results. CI tests are not hardware verification.
 
 ## Installation and identity
 - [ ] Installs and launches without crashing.

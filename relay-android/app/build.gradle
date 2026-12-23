@@ -69,6 +69,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Install test builds beside any existing RELAY installation without
+            // replacing its package or risking its local message history.
+            applicationIdSuffix ".debug"
+        }
         release {
             crunchPngs = false
             minifyEnabled = false
