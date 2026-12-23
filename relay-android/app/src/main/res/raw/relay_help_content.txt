@@ -22,7 +22,7 @@ The identifier may contain letters and numbers and is limited to 9 characters. O
 The station callsign used for digital messages and the Station ID saved under Self CW ID are separate settings. Check both before operating if you use CW identification.
 
 SENDING A MESSAGE
-1. Select Compose (the chat icon on the main screen or Messaging > Compose).
+1. Select the Compose chat icon on the main screen.
 2. Leave the destination callsign blank to send a broadcast message, or enter a destination callsign for a direct message to that station.
 3. Type the message. The byte counter shows how much of the modem payload is available. Capacity is measured in UTF-8 bytes, not simply the number of visible characters; some accented or non-Latin characters use more than one byte.
 4. Optionally select Insert GPS Location to append the phone's current coordinates to the draft. See GPS LOCATION below.
