@@ -82,7 +82,7 @@ Under Receive Tools > CW Decoder:
 - Enable CW decoding starts or stops decoding.
 - Pause/Resume CW Decoder temporarily suspends or resumes decoding without turning the feature off.
 - Clear decoded text clears the displayed decode.
-- Automatically retain recognized callsigns controls whether recognized callsigns are saved in the local Recognized Callsigns list.
+- Automatically retain recognized callsigns controls whether recognized callsigns are saved in the local Recognized Callsigns list; it is enabled by default.
 - Recognized Callsigns opens the retained list.
 - Clear Recognized Callsigns removes that local list after confirmation.
 
@@ -99,7 +99,7 @@ To use it:
 5. Select the expected callsign format: HAM, GMRS, or Unknown / accept either.
 6. Feed clear radio audio into the selected input. Speak a valid callsign clearly twice as two separate utterances, with a pause between them.
 
-RELAY requires two matching finalized utterances within its confirmation window before accepting a spoken callsign. It can recognize common spoken letter/number and phonetic forms. Noise, clipping, low volume, radio bandwidth, microphone routing, and the selected format filter all affect results. Recognition checks the format and repeated audio; it does not verify FCC assignment or prove who was speaking.
+RELAY requires two matching finalized utterances within 30 seconds before accepting a spoken callsign. It can recognize common spoken letter/number and phonetic forms. Noise, clipping, low volume, radio bandwidth, microphone routing, and the selected format filter all affect results. Recognition checks the format and repeated audio; it does not verify FCC assignment or prove who was speaking.
 
 Changing the HAM, GMRS, or Unknown filter restarts recognition with the selected format. Spoken recognition is unavailable when Decoder Settings > Channel Select is set to Analytic. Recognition uses additional phone memory.
 
@@ -179,10 +179,10 @@ Available controls:
 - Debounce: suppresses repeated copies of the same message to help prevent loops. The default is 60 seconds. Choices are Allow Bouncing, 15, 30, 60, or 120 seconds.
 - Blocked Callsigns: enter one callsign per line. Messages from those callsigns are not retransmitted.
 
-Use a nonzero debounce interval when there is any possibility that another station may repeat the same message back to you. Review the blocked-callsign list before enabling Parrot Mode. Retransmission requires a working receive and transmit audio path and appropriate PTT handling. Keep RELAY in the foreground while relying on Parrot Mode; leaving the app can interrupt an active retransmission. A partially received or interrupted packet may need to be received again before it can be repeated.
+Use a nonzero debounce interval when there is any possibility that another station may repeat the same message back to you. Review the blocked-callsign list before enabling Parrot Mode. Retransmission requires a working receive and transmit audio path and appropriate PTT handling. Keep RELAY in the foreground while relying on Parrot Mode; leaving the app can interrupt an active retransmission. If a retransmission is interrupted, RELAY reports the interruption; keep the app in the foreground while a repeat is in progress.
 
 CALLSIGN LOOKUP
-Contacts and Lookup > Callsign Lookup lets you enter a callsign and request public license information from OpenCallbook. The lookup is an online request; it is not part of offline speech recognition. You can choose whether results appear as an in-app callsign card or open in a browser.
+Contacts and Lookup > Callsign Lookup lets you enter a callsign and request public license information from OpenCallbook. Enter 3 to 10 letters or numbers. The lookup is an online request; it is not part of offline speech recognition. You can choose whether results appear as an in-app callsign card or open in a browser.
 
 The in-app card can show the callsign, licensee name, license status, service, and expiration date, plus an option to verify with the official FCC Universal Licensing System (ULS). OpenCallbook uses a periodically refreshed snapshot of public FCC data (published as a weekly refresh) and may lag the current FCC record. Use Verify with FCC for current official licensing information.
 
