@@ -4,7 +4,7 @@ Use this after installing a debug APK built from the commit being tested. Debug 
 
 ## Installation and identity
 - [ ] Installs and launches without crashing.
-- [ ] App label is RELAY; About shows developer LegitByDefault and retained modem attribution.
+- [ ] Test build appears as RELAY TEST; About shows developer LegitByDefault and retained modem attribution. Confirm it is the separate .debug package and the existing RELAY app and its history remain installed.
 - [ ] Main status strip displays white text on red against the black interface and reports operating state clearly.
 - [ ] Launcher icon is the supplied red-and-white mark on black.
 - [ ] Existing settings and message history survive an app update.
@@ -49,6 +49,17 @@ Use this after installing a debug APK built from the commit being tested. Debug 
 - [ ] UTF-8 text survives encode/decode without truncation or broken characters.
 - [ ] RX/TX channel and sample-rate selections behave as configured.
 - [ ] Spectrum/spectrogram can be opened and closed without interrupting normal receive.
+
+
+## RELAY v1 direct-message delivery and ACK
+- [ ] Install the same test build on two compatible Android/radio stations; use distinct station callsigns and verify each is configured correctly.
+- [ ] Send a short direct message with the ACK option enabled (default); verify the recipient receives it once and the sender reports delivery only after a valid ACK is received.
+- [ ] Verify the recipient's ACK is sent only after the received message has been durably saved; restart the recipient after receipt and confirm the message remains in history.
+- [ ] Verify the sender retains a pending delivery record across an app restart before ACK receipt and retries only within the configured bounded retry policy.
+- [ ] Confirm a failed/absent ACK never causes the sender to mark the message delivered.
+- [ ] Send a direct message with the ACK option unchecked; verify the message sends without creating an ACK-tracked delivery state.
+- [ ] Send a broadcast message; verify it does not use direct-message ACK behavior.
+- [ ] Confirm unrelated senders or mismatched message IDs cannot satisfy a pending delivery.
 
 ## CW decoder
 - [ ] Decode a known callsign at 10, 20, 35, and 40 WPM.
