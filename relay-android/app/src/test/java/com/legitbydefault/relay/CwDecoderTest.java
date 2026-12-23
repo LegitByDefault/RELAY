@@ -149,12 +149,6 @@ public class CwDecoderTest {
         StereoSignal(CwDecoder decoder, int channel) { this.decoder = decoder; this.channel = channel; }
         void tone(int ms) { emit(ms, true); }
         void silence(int ms) { emit(ms, false); }
-        void toneWithBriefDropout(int ms) {
-            int first = Math.max(10, ms / 2);
-            emit(first, true);
-            emit(10, false);
-            emit(Math.max(0, ms - first - 10), true);
-        }
         private void emit(int ms, boolean on) {
             int samples = (int)Math.round(RATE * ms / 1000.0);
             for (int i = 0; i < samples; i++) {
@@ -222,6 +216,12 @@ public class CwDecoderTest {
         Signal(CwDecoder decoder, int noise, int toneHz) { this.decoder = decoder; this.noise = noise; this.toneHz = toneHz; }
         void tone(int ms) { emit(ms, true); }
         void silence(int ms) { emit(ms, false); }
+        void toneWithBriefDropout(int ms) {
+            int first = Math.max(10, ms / 2);
+            emit(first, true);
+            emit(10, false);
+            emit(Math.max(0, ms - first - 10), true);
+        }
         private void emit(int ms, boolean on) {
             int samples = (int)Math.round(RATE * ms / 1000.0);
             for (int i = 0; i < samples; i++) {
