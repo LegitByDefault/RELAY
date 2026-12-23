@@ -159,9 +159,13 @@ final class VoskModelInstaller {
     }
 
     private static boolean isValidModel(File directory) {
-        return directory != null && directory.isDirectory()
-                && new File(directory, "am/final.mdl").isFile()
-                && new File(directory, "conf/model.conf").isFile();
+        if (directory == null || !directory.isDirectory()) return false;
+        File acousticModel = new File(directory, "am/final.mdl");
+        File modelConfig = new File(directory, "conf/model.conf");
+        // Existence alone can accept a truncated/empty extraction as installed.
+        // Vosk cannot load either of these required core files when empty.
+        return acousticModel.isFile() && acousticModel.length() > 0L
+                && modelConfig.isFile() && modelConfig.length() > 0L;
     }
 
     private static void deleteRecursively(File file) {
