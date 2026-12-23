@@ -1239,6 +1239,12 @@ public class MainActivity extends AppCompatActivity {
 				.putString("pendingDeliveries", deliveryTracker.serialize()).apply();
 	}
 
+	/** A first-send record must reach disk before any modem audio is started. */
+	private boolean persistDeliveryTrackerSynchronously() {
+		return deliveryTracker != null && getPreferences(Context.MODE_PRIVATE).edit()
+				.putString("pendingDeliveries", deliveryTracker.serialize()).commit();
+	}
+
 	private void persistControlPacketQueue() {
 		if (pendingControlPackets != null)
 			getPreferences(Context.MODE_PRIVATE).edit()
@@ -2931,7 +2937,12 @@ public class MainActivity extends AppCompatActivity {
 			try {
 				deliveryTracker.trackBeforeTransmission(destination, messageId, modemPayload,
 						System.currentTimeMillis());
-				persistDeliveryTracker();
+				if (!persistDeliveryTrackerSynchronously()) {
+					deliveryTracker.forget(messageId);
+					persistDeliveryTrackerSynchronously(); // best-effort rollback of a failed commit
+					setStatus(getString(R.string.delivery_tracking_unavailable), true);
+					return false;
+				}
 			} catch (RuntimeException trackingFailure) {
 				setStatus(getString(R.string.delivery_tracking_unavailable), true);
 				return false;
