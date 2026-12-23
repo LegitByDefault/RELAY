@@ -1,0 +1,47 @@
+RELAY HELP AND OPERATOR GUIDE
+
+WHAT RELAY DOES
+RELAY sends and receives short digital text messages encoded as audio. It is not a voice radio, a conventional RF repeater, or a general voice-activated assistant. It needs a radio/audio connection that passes the modem audio between the phone and radio.
+
+MAIN SCREEN: LISTENING
+Listening means the digital modem receiver is monitoring the selected audio input for RELAY data transmissions. It does not mean that CW ID or spoken callsign recognition is active. RELAY can remain in Listening while both optional callsign-recognition features are off. When a digital message is decoded, it is added to the message history.
+
+YOUR CALLSIGN
+The Call Sign setting near the bottom of the main menu is the identifier RELAY uses as the sender of your digital messages and for relevant message functions. The factory default is ANONYMOUS. Replace it with your own authorized callsign before transmitting. The modem accepts up to 9 letters or digits. With Open mode off, RELAY requires a supported common US Amateur or GMRS callsign format; Open mode allows custom alphanumeric identifiers but does not change the modem character limit.
+
+SELF CW ID (YOUR TRANSMITTED MORSE CALLSIGN)
+CW Identification is what RELAY transmits as its own station identifier in Morse code. It is not the callsign of a station you are receiving. Configure Self CW ID opens four settings: Station ID is the identifier RELAY will send (initially based on your configured Call Sign, which may be ANONYMOUS); Speed is Morse sending speed in words per minute (default 20 WPM); Tone is the audio pitch in hertz (default 700 Hz); Automatic interval is how often an automatic ID is due in minutes (default 10 minutes). Enable automatic CW ID makes RELAY send that identifier at the configured interval. If it is unchecked, automatic transmissions are off; the status line says CW ID: automatic identification disabled. Send Self CW ID Now manually sends the configured identifier once. Your Self CW ID is transmitted as audio through the selected output device and requires the radio/interface to be able to transmit that audio.
+
+CW DECODER (RECEIVED MORSE CODE)
+CW Decoder is separate from CW Identification. Enable CW decoding turns on the receiver that attempts to decode incoming Morse-code audio. Decoded text appears in the CW decoded-text area. It does not transmit your identifier. Clear decoded text clears the displayed decode. Automatically retain recognized callsigns stores callsigns that pass the recognition checks in the local Recognized Callsigns list. CW decoding is not the same as decoding RELAY digital text messages.
+
+SPOKEN CALLSIGN RECOGNITION (RECEIVED VOICE AUDIO)
+This is separate from both CW features. When enabled, RELAY feeds the selected microphone/audio input to the bundled offline speech recognizer and looks for spoken radio callsigns. It is intended to hear a callsign spoken over the radio through your radio-to-phone audio connection; it is not listening for your ordinary name, a wake word, or arbitrary conversation. For a basic test, select the correct callsign format filter, enable the feature, wait until the status says spoken callsign recognition enabled, then clearly speak a valid callsign twice as two separate utterances into the selected audio input. RELAY requires two independent matching utterances before it accepts a callsign. It can understand common spoken letter/number and phonetic forms, but background noise, radio audio quality, microphone routing, and the selected format filter affect results.
+
+The Callsign format filter has Amateur radio (HAM), GMRS, and Unknown / accept either. Choose the type of callsign you expect to hear. The filter checks whether the spoken result resembles a supported callsign format; it does not prove who transmitted it or verify an FCC license. After confirmation, RELAY can retain the callsign locally and automatically request an online OpenCallbook lookup. Spoken recognition itself runs on the phone using the bundled model; no internet is needed for recognition. The lookup does need internet. Spoken recognition is unavailable when Decoder Settings uses the Analytic channel selection.
+
+RECOGNIZED CALLSIGNS
+The Recognized Callsigns list contains callsigns accepted by the CW or spoken recognition paths, with last-heard information. Automatic callsign retention controls whether newly recognized callsigns are saved. This list is a recognition history, not a verified station log or proof of identity.
+
+MESSAGING
+Use Compose to create a message. Set a destination callsign for a direct message or leave it blank for a broadcast. Request delivery confirmation when you want RELAY at the other end to acknowledge receipt. An acknowledgement confirms that the other app received and committed the message; it does not mean a person read it. Conversations groups message history by callsign. Export Message Log saves the message history as a text file. Quick Messages lets you create reusable message snippets. The modem supports up to 170 UTF-8 bytes for ordinary broadcast text and 128 UTF-8 bytes for direct-message payloads. The GPS button inserts the phone's current coordinates into the draft only when pressed; it does not continuously track or transmit your location.
+
+AUDIO AND RADIO CONNECTIONS
+Encoder Settings control outgoing modem audio; Decoder Settings control incoming audio. Sample Rate controls audio sampling. Channel Select chooses which input/output channel is used: Default lets RELAY choose, First or Second selects one channel, Summation combines stereo input, and Analytic is a special decoder mode that disables spoken recognition. Audio Source selects Android's recording mode. Audio Input Device and Audio Output Device independently select System Default, a wired headset connection, USB audio, or the phone's built-in microphone/speaker. A selected device must actually be connected and supported.
+
+The phone does not automatically control every radio's PTT. With PTT set to Off, use a compatible radio interface's VOX or operate PTT manually. USB Serial RTS/DTR options are for supported USB serial PTT interfaces; select the correct device and polarity and verify the wiring before connecting it to a transmitter. Incorrect PTT wiring or polarity can key a transmitter unexpectedly.
+
+PARROT MODE
+Parrot Mode repeats eligible received RELAY digital text messages after the configured delay. It is a store-and-forward digital message feature, not a voice repeater and not an RF repeater controller. Debounce controls how long a repeated message is suppressed to reduce loops; blocked callsigns are excluded from retransmission.
+
+OTHER CONTROLS
+Leading Noise adds a short audio lead-in to outgoing modem transmissions to help some radio/audio paths settle. Fancy Header changes the modem transmission header presentation. Carrier Frequency selects the modem audio carrier. Spectrum Analyzer displays the incoming audio spectrum and spectrogram. Ping sends a short test transmission. Incoming Notifications controls message sound and vibration. Night Mode changes the app appearance.
+
+CALLSIGN LOOKUP
+A lookup is an explicit online request to OpenCallbook using public FCC license data refreshed periodically. The data can lag current FCC records. Use Verify with FCC to open the official FCC ULS record. A format match or a callbook result does not prove that a particular person was the station actually heard.
+
+TROUBLESHOOTING SPOKEN RECOGNITION
+If no callsign is reported: confirm the feature is checked; wait for the Preparing message to finish and for the enabled status; make sure Android microphone permission is granted; make sure the correct input device is selected and receives the radio audio; do not use Analytic channel mode; select the right HAM or GMRS filter (or Unknown); speak a valid callsign clearly twice, with a pause between repetitions. The feature does not continuously display a transcript of everything heard. It reports a callsign only after the confirmation rule is met.
+
+PRIVACY
+The modem receiver uses microphone audio to decode digital messages. Optional CW and spoken recognition process incoming audio locally. Spoken audio is not uploaded or stored by the recognition feature. Confirmed callsign lookup requests are sent to OpenCallbook only when a lookup is initiated. Location is accessed only when you press the GPS button. See Privacy Policy and About RELAY for details and third-party credits.

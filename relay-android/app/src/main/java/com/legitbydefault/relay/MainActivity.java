@@ -683,6 +683,18 @@ public class MainActivity extends AppCompatActivity {
 		}
 	};
 
+	private String readHelpGuide() {
+		try (java.io.InputStream input = getResources().openRawResource(R.raw.relay_help_content);
+				java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+			byte[] buffer = new byte[2048];
+			int count;
+			while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+			return output.toString("UTF-8");
+		} catch (java.io.IOException failure) {
+			return getString(R.string.help_content_unavailable);
+		}
+	}
+
 	private void setStatus(String str, boolean tmp) {
 		if (statusTimer != null)
 			handler.removeCallbacks(statusTimer);
@@ -2025,7 +2037,7 @@ public class MainActivity extends AppCompatActivity {
 			return true;
 		}
 		if (id == R.id.action_help) {
-			showTextPage(getString(R.string.help), getString(R.string.relay_help_content));
+			showTextPage(getString(R.string.help), readHelpGuide());
 			return true;
 		}
 		if (id == R.id.action_cw_id_settings) { showCwIdSettings(); return true; }
