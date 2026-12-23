@@ -131,6 +131,10 @@ public class MainActivity extends AppCompatActivity {
 	private boolean spokenActivityDestroyed;
 	private volatile SpeechAudioBridge speechAudioBridge;
 	private volatile boolean spokenCallsignEnabled;
+	private volatile boolean radioTranscriptionEnabled;
+	private TextView radioTranscriptionText;
+	private View radioTranscriptionPanel;
+	private final StringBuilder radioTranscriptBuffer = new StringBuilder();
 	private volatile boolean spokenCallsignStarting;
 	private volatile long spokenRuntimeGeneration;
 	private volatile CallsignRecognizer.Mode spokenCallsignMode = CallsignRecognizer.Mode.UNKNOWN;
@@ -518,7 +522,7 @@ public class MainActivity extends AppCompatActivity {
 			// bounded to the current 20 ms block; Vosk itself runs on its worker.
 			SpokenCallsignRuntime speech = spokenRuntime;
 			SpeechAudioBridge speechBridge = speechAudioBridge;
-			if (spokenCallsignEnabled && speech != null && speechBridge != null && recordChannel != 4) {
+			if ((spokenCallsignEnabled || radioTranscriptionEnabled) && !listeningPaused && speech != null && speechBridge != null && recordChannel != 4) {
 				try {
 					byte[] speechPcm = speechBridge.process(recordBuffer, samplesRead);
 					if (speechPcm.length > 0) speech.offerPcm16(speechPcm);
@@ -915,7 +919,7 @@ public class MainActivity extends AppCompatActivity {
 				SpokenCallsignRuntime previous = spokenRuntime;
 				spokenRuntime = null;
 				if (previous != null) previous.stop();
-			} else if (spokenCallsignEnabled && spokenRuntime == null) {
+			} else if ((spokenCallsignEnabled || radioTranscriptionEnabled) && !listeningPaused && spokenRuntime == null) {
 				startSpokenCallsignRuntime();
 			}
 		}
@@ -1195,7 +1199,7 @@ public class MainActivity extends AppCompatActivity {
 			// Spoken recognition may have been enabled and persisted before Android
 			// granted microphone access. Resume its offline runtime now rather than
 			// leaving the menu checked while recognition remains inactive.
-			if (microphoneGranted && spokenCallsignEnabled && recordChannel != 4)
+			if (microphoneGranted && (spokenCallsignEnabled || radioTranscriptionEnabled) && !listeningPaused && recordChannel != 4)
 				startSpokenCallsignRuntime();
 		}
 	}
@@ -1399,6 +1403,7 @@ public class MainActivity extends AppCompatActivity {
 		cwDecoder = new CwDecoder();
 		cwDecoderEnabled = cwPrefs.getBoolean("cwDecoderEnabled", false);
 		cwDecoderPaused = cwPrefs.getBoolean("cwDecoderPaused", false);
+		radioTranscriptionEnabled = cwPrefs.getBoolean("radioTranscriptionEnabled", false);
 		cwAutoRetainContacts = cwPrefs.getBoolean("cwAutoRetainContacts", true);
 		cwContacts = new CwContactBook(cwPrefs.getString("cwContacts", ""));
 		spokenCallsignEnabled = cwPrefs.getBoolean("spokenCallsignEnabled", false);
@@ -1412,7 +1417,11 @@ public class MainActivity extends AppCompatActivity {
 		cwDecoded.setText(cwDecoder.getText());
 		startCwCountdown();
 		setContentView(binding.getRoot());
-		setStatus(getString(R.string.listening_paused), true);
+		radioTranscriptionPanel = findViewById(R.id.radioTranscriptionPanel);
+		radioTranscriptionText = findViewById(R.id.radioTranscriptionText);
+		if (radioTranscriptionPanel != null) radioTranscriptionPanel.setVisibility(radioTranscriptionEnabled ? View.VISIBLE : View.GONE);
+		if (radioTranscriptionEnabled && radioTranscriptionText != null) radioTranscriptionText.setText(R.string.radio_transcription_waiting);
+		setStatus(getString(R.string.listening_paused));
 		handleInsets();
 		stagedCFO = new float[1];
 		stagedMode = new int[1];
@@ -1453,7 +1462,7 @@ public class MainActivity extends AppCompatActivity {
 		if (!permissions.isEmpty())
 			ActivityCompat.requestPermissions(this, permissions.toArray(new String[0]), permissionID);
 		createNotificationChannels();
-		if (spokenCallsignEnabled && !listeningPaused && recordChannel != 4
+		if ((spokenCallsignEnabled || radioTranscriptionEnabled) && !listeningPaused && recordChannel != 4
 				&& ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
 			startSpokenCallsignRuntime();
 		}
@@ -1963,6 +1972,7 @@ public class MainActivity extends AppCompatActivity {
 		cwPauseItem.setTitle(cwDecoderPaused ? R.string.cw_decoder_resume : R.string.cw_decoder_pause);
 		menu.findItem(R.id.action_cw_contacts_auto).setChecked(cwAutoRetainContacts);
 		menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(spokenCallsignEnabled);
+		menu.findItem(R.id.action_radio_transcription_toggle).setChecked(radioTranscriptionEnabled);
 		SharedPreferences displayPreferences = getPreferences(Context.MODE_PRIVATE);
 		boolean callsignLookupInApp = displayPreferences.getBoolean("callsignLookupInApp", true);
 		menu.findItem(R.id.action_callsign_result_in_app).setChecked(callsignLookupInApp);
@@ -1996,6 +2006,10 @@ public class MainActivity extends AppCompatActivity {
 			return true;
 		}
 		if (id == R.id.action_cw_decoder_clear) { cwDecoder.reset(); lastCwDecodedText = ""; lastCwContactScanText = ""; cwDecoded.setText(""); return true; }
+		if (id == R.id.action_radio_transcription_toggle) {
+			setRadioTranscriptionEnabled(!radioTranscriptionEnabled);
+			return true;
+		}
 		if (id == R.id.action_spoken_callsign_toggle) {
 			if (spokenCallsignEnabled) setSpokenCallsignEnabled(false);
 			else requestSpokenCallsignEnable();
@@ -3039,7 +3053,7 @@ public class MainActivity extends AppCompatActivity {
 			markSpeechAudioDiscontinuity();
 			setStatus(getString(R.string.listening_paused), true);
 		} else {
-			if (spokenCallsignEnabled) startSpokenCallsignRuntime();
+			if (spokenCallsignEnabled || radioTranscriptionEnabled) startSpokenCallsignRuntime();
 			resumeListeningOrControl();
 		}
 	}
@@ -3462,6 +3476,7 @@ public class MainActivity extends AppCompatActivity {
 			.putBoolean("spokenCallsignEnabled", enabled).apply();
 		if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(enabled);
 		if (!enabled) {
+			if (!radioTranscriptionEnabled) {
 			++spokenRuntimeGeneration;
 			spokenCallsignStarting = false;
 			if (spokenCallsignProgress != null) {
@@ -3472,6 +3487,7 @@ public class MainActivity extends AppCompatActivity {
 			SpokenCallsignRuntime previous = spokenRuntime;
 			spokenRuntime = null;
 			if (previous != null) previous.stop();
+			}
 			setStatus(getString(R.string.spoken_callsign_disabled), true);
 			return;
 		}
@@ -3495,14 +3511,14 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void startSpokenCallsignRuntime() {
-		if (!spokenCallsignEnabled || listeningPaused || spokenRuntime != null || spokenCallsignStarting) return;
+		if ((!spokenCallsignEnabled && !radioTranscriptionEnabled) || listeningPaused || spokenRuntime != null || spokenCallsignStarting || recordChannel == 4) return;
 		if (speechExecutor.isShutdown()) return;
 		final long startupGeneration = ++spokenRuntimeGeneration;
 		spokenCallsignStarting = true;
 		ProgressDialog progress = new ProgressDialog(this);
 		spokenCallsignProgress = progress;
-		progress.setTitle(R.string.spoken_callsign_title);
-		progress.setMessage(getString(R.string.spoken_callsign_preparing));
+		progress.setTitle(spokenCallsignEnabled ? R.string.spoken_callsign_title : R.string.radio_transcription_title);
+		progress.setMessage(getString(spokenCallsignEnabled ? R.string.spoken_callsign_preparing : R.string.radio_transcription_preparing));
 		progress.setIndeterminate(true);
 		progress.setCancelable(false);
 		progress.show();
@@ -3528,7 +3544,7 @@ public class MainActivity extends AppCompatActivity {
 				}
 				// A canceled startup may have been superseded while the model was
 				// being installed. Do not create a worker that cannot be adopted.
-				if (startupGeneration != spokenRuntimeGeneration || !spokenCallsignEnabled)
+				if (startupGeneration != spokenRuntimeGeneration || (!spokenCallsignEnabled && !radioTranscriptionEnabled))
 					return;
 				// Capture the filter used by this engine so a selection change during
 				// asynchronous startup cannot leave the UI attached to a stale mode.
@@ -3538,7 +3554,9 @@ public class MainActivity extends AppCompatActivity {
 							@Override public void onTranscript(String transcript, Set<String> confirmed) {
 								handler.post(() -> {
 									if (startupGeneration != spokenRuntimeGeneration
-										|| !spokenCallsignEnabled || isFinishing() || isDestroyed()) return;
+										|| (!spokenCallsignEnabled && !radioTranscriptionEnabled) || isFinishing() || isDestroyed()) return;
+									if (radioTranscriptionEnabled) appendRadioTranscript(transcript);
+									if (!spokenCallsignEnabled) return;
 									boolean changed = false;
 									if (cwAutoRetainContacts && cwContacts != null) {
 										for (String call : confirmed)
@@ -3562,12 +3580,14 @@ public class MainActivity extends AppCompatActivity {
 							}
 							@Override public void onFailure(Exception failure) {
 								handler.post(() -> {
-									if (startupGeneration != spokenRuntimeGeneration || !spokenCallsignEnabled) return;
+									if (startupGeneration != spokenRuntimeGeneration || (!spokenCallsignEnabled && !radioTranscriptionEnabled)) return;
 									spokenRuntime = null;
 									speechAudioBridge = null;
 									spokenCallsignEnabled = false;
-									getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
-									if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+									radioTranscriptionEnabled = false;
+									getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).putBoolean("radioTranscriptionEnabled", false).apply();
+									if (menu != null) { menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false); menu.findItem(R.id.action_radio_transcription_toggle).setChecked(false); }
+								if (radioTranscriptionPanel != null) radioTranscriptionPanel.setVisibility(View.GONE);
 									setStatus(getString(R.string.spoken_callsign_failed,
 										failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()), true);
 								});
@@ -3578,7 +3598,7 @@ public class MainActivity extends AppCompatActivity {
 				// its reference is stored, leaving a native recognizer orphaned.
 				synchronized (spokenRuntimeLifecycleLock) {
 					if (spokenActivityDestroyed || startupGeneration != spokenRuntimeGeneration
-							|| !spokenCallsignEnabled) {
+							|| (!spokenCallsignEnabled && !radioTranscriptionEnabled)) {
 						created.stop();
 						return;
 					}
@@ -3590,8 +3610,8 @@ public class MainActivity extends AppCompatActivity {
 						if (!progress.isShowing() || isFinishing() || isDestroyed()) { created.stop(); return; }
 						progress.dismiss();
 						if (spokenCallsignProgress == progress) spokenCallsignProgress = null;
-						if (!spokenCallsignEnabled || isFinishing() || isDestroyed()
-								|| recordChannel == 4) {
+						if ((!spokenCallsignEnabled && !radioTranscriptionEnabled) || isFinishing() || isDestroyed()
+								|| recordChannel == 4 || listeningPaused) {
 							created.stop();
 							return;
 						}
@@ -3602,7 +3622,7 @@ public class MainActivity extends AppCompatActivity {
 						}
 					spokenRuntime = created;
 					updateSpeechAudioBridge();
-					setStatus(getString(R.string.spoken_callsign_ready), true);
+					setStatus(getString(spokenCallsignEnabled ? R.string.spoken_callsign_ready : R.string.radio_transcription_ready), true);
 				});
 			} catch (Exception failure) {
 				handler.post(() -> {
@@ -3612,8 +3632,14 @@ public class MainActivity extends AppCompatActivity {
 					progress.dismiss();
 					if (spokenCallsignProgress == progress) spokenCallsignProgress = null;
 					spokenCallsignEnabled = false;
-					getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
-					if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+					radioTranscriptionEnabled = false;
+					getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false)
+						.putBoolean("radioTranscriptionEnabled", false).apply();
+					if (menu != null) {
+						menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+						menu.findItem(R.id.action_radio_transcription_toggle).setChecked(false);
+					}
+					if (radioTranscriptionPanel != null) radioTranscriptionPanel.setVisibility(View.GONE);
 					setStatus(getString(R.string.spoken_callsign_failed,
 						failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()), true);
 				});
@@ -3625,8 +3651,14 @@ public class MainActivity extends AppCompatActivity {
 					progress.dismiss();
 					if (spokenCallsignProgress == progress) spokenCallsignProgress = null;
 					spokenCallsignEnabled = false;
-					getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false).apply();
-					if (menu != null) menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+					radioTranscriptionEnabled = false;
+					getPreferences(Context.MODE_PRIVATE).edit().putBoolean("spokenCallsignEnabled", false)
+						.putBoolean("radioTranscriptionEnabled", false).apply();
+					if (menu != null) {
+						menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(false);
+						menu.findItem(R.id.action_radio_transcription_toggle).setChecked(false);
+					}
+					if (radioTranscriptionPanel != null) radioTranscriptionPanel.setVisibility(View.GONE);
 					setStatus(getString(R.string.spoken_callsign_memory_error), true);
 				});
 			}
@@ -3640,8 +3672,65 @@ public class MainActivity extends AppCompatActivity {
 		if (runtime != null) runtime.markDiscontinuity();
 	}
 
+	private void appendRadioTranscript(String transcript) {
+		if (!radioTranscriptionEnabled || transcript == null || transcript.trim().isEmpty()
+				|| radioTranscriptionText == null) return;
+		if (radioTranscriptBuffer.length() > 0) radioTranscriptBuffer.append('\n');
+		radioTranscriptBuffer.append(transcript.trim());
+		// Keep the most recent five finalized utterances visible; older text
+		// is intentionally discarded because this panel is a live scratch area.
+		int lineBreaks = 0;
+		for (int i = 0; i < radioTranscriptBuffer.length(); i++)
+			if (radioTranscriptBuffer.charAt(i) == '\n') lineBreaks++;
+		while (lineBreaks > 4) {
+			int firstBreak = radioTranscriptBuffer.indexOf("\n");
+			if (firstBreak < 0) break;
+			radioTranscriptBuffer.delete(0, firstBreak + 1);
+			lineBreaks--;
+		}
+		if (radioTranscriptBuffer.length() > 1200)
+			radioTranscriptBuffer.delete(0, radioTranscriptBuffer.length() - 1200);
+		radioTranscriptionText.setText(radioTranscriptBuffer.toString());
+	}
+
+	private void setRadioTranscriptionEnabled(boolean enabled) {
+		if (enabled && recordChannel == 4) {
+			setStatus(getString(R.string.spoken_callsign_analytic_unavailable), true);
+			return;
+		}
+		if (enabled && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+				!= PackageManager.PERMISSION_GRANTED) {
+			setStatus(getString(R.string.audio_permission_denied), true);
+			return;
+		}
+		radioTranscriptionEnabled = enabled;
+		getPreferences(Context.MODE_PRIVATE).edit().putBoolean("radioTranscriptionEnabled", enabled).apply();
+		if (menu != null) menu.findItem(R.id.action_radio_transcription_toggle).setChecked(enabled);
+		if (radioTranscriptionPanel != null) radioTranscriptionPanel.setVisibility(enabled ? View.VISIBLE : View.GONE);
+		if (enabled) {
+			if (radioTranscriptionText != null) radioTranscriptionText.setText(listeningPaused ? R.string.radio_transcription_paused : R.string.radio_transcription_waiting);
+			if (listeningPaused) setStatus(getString(R.string.listening_paused), true);
+			else startSpokenCallsignRuntime();
+		} else {
+			radioTranscriptBuffer.setLength(0);
+			if (radioTranscriptionText != null) radioTranscriptionText.setText("");
+			if (!spokenCallsignEnabled) {
+				++spokenRuntimeGeneration;
+				spokenCallsignStarting = false;
+				if (spokenCallsignProgress != null) {
+					if (spokenCallsignProgress.isShowing()) spokenCallsignProgress.dismiss();
+					spokenCallsignProgress = null;
+				}
+				speechAudioBridge = null;
+				SpokenCallsignRuntime previous = spokenRuntime;
+				spokenRuntime = null;
+				if (previous != null) previous.stop();
+			}
+		}
+	}
+
 	private void updateSpeechAudioBridge() {
-		if (!spokenCallsignEnabled || spokenRuntime == null || recordChannel == 4) {
+		if ((!spokenCallsignEnabled && !radioTranscriptionEnabled) || spokenRuntime == null || recordChannel == 4 || listeningPaused) {
 			speechAudioBridge = null;
 			return;
 		}
@@ -3924,7 +4013,7 @@ public class MainActivity extends AppCompatActivity {
 		// onRequestPermissionsResult(). Restore the saved speech feature here
 		// as well, once the receive recorder is available.
 		if (microphoneGranted && audioRecord != null
-				&& spokenCallsignEnabled && !listeningPaused && recordChannel != 4)
+				&& (spokenCallsignEnabled || radioTranscriptionEnabled) && !listeningPaused && recordChannel != 4)
 			startSpokenCallsignRuntime();
 		if (!modemTxBusy && cwAudioTrack == null) resumeListeningOrControl();
 		scheduleDeliveryRetryCheck(1000L);

@@ -2,21 +2,55 @@
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	xmlns:tools="http://schemas.android.com/tools"
 	tools:context="com.legitbydefault.relay.MainActivity">
-	<item android:id="@+id/action_listening_toggle" android:title="@string/resume_listening" android:checkable="true" />
-	<item
+<item android:id="@+id/action_listening_toggle" android:title="@string/resume_listening" android:checkable="true" />
+<item
 		android:id="@+id/action_ping"
 		android:icon="@drawable/ic_baseline_notifications_none_24"
 		android:title="@string/ping"
 		app:iconTint="@color/tint"
 		app:showAsAction="always"
 		tools:ignore="AlwaysShowAction" />
-	<item
+<item
 		android:id="@+id/action_compose"
 		android:icon="@drawable/ic_baseline_chat_bubble_outline_24"
 		android:title="@string/compose"
 		app:iconTint="@color/tint"
 		app:showAsAction="always" />
-	<item android:title="@string/encoder_settings">
+<item android:title="@string/menu_messaging"><menu>
+<item
+		android:id="@+id/action_conversations"
+		android:title="@string/conversations" />
+<item
+		android:id="@+id/action_quick_messages"
+		android:title="@string/quick_messages" />
+<item
+		android:id="@+id/action_export_messages"
+		android:title="@string/export_messages" />
+</menu></item>
+<item android:title="@string/menu_receive"><menu>
+<item android:title="@string/spoken_callsign_title">
+		<menu>
+			<item android:id="@+id/action_spoken_callsign_toggle" android:title="@string/spoken_callsign_enable" android:checkable="true" />
+			<item android:title="@string/spoken_callsign_mode">
+				<menu>
+					<group android:checkableBehavior="single">
+						<item android:id="@+id/action_spoken_callsign_mode_ham" android:title="@string/spoken_callsign_mode_ham" />
+						<item android:id="@+id/action_spoken_callsign_mode_gmrs" android:title="@string/spoken_callsign_mode_gmrs" />
+						<item android:id="@+id/action_spoken_callsign_mode_unknown" android:title="@string/spoken_callsign_mode_unknown" />
+					</group>
+				</menu>
+			</item>
+		</menu>
+	</item>
+<item android:title="@string/cw_decoder_settings"><menu><item android:id="@+id/action_cw_decoder_toggle" android:title="@string/cw_decoder_enable" android:checkable="true" />
+			<item android:id="@+id/action_cw_decoder_pause" android:title="@string/cw_decoder_pause" android:checkable="true" /><item android:id="@+id/action_cw_contacts_auto" android:title="@string/cw_contacts_auto" android:checkable="true" /><item android:id="@+id/action_cw_contacts_show" android:title="@string/cw_contacts" /><item android:id="@+id/action_cw_contacts_clear" android:title="@string/cw_contacts_clear" /><item android:id="@+id/action_cw_decoder_clear" android:title="@string/cw_decoder_clear" /></menu></item>
+<item android:title="@string/radio_transcription_title"><menu><item android:id="@+id/action_radio_transcription_toggle" android:title="@string/radio_transcription_toggle" android:checkable="true" /></menu></item>
+</menu></item>
+<item android:title="@string/menu_transmit"><menu>
+<item android:title="@string/cw_id_settings"><menu><item android:id="@+id/action_cw_id_settings" android:title="@string/cw_id_configure" /><item android:id="@+id/action_cw_id_now" android:title="@string/cw_id_send_now" /></menu></item>
+</menu></item>
+<item android:title="@string/menu_audio"><menu>
+<item android:title="@string/encoder_settings">
 		<menu>
 			<item android:title="@string/sample_rate">
 				<menu>
@@ -98,7 +132,7 @@
 				android:title="@string/carrier_frequency" />
 		</menu>
 	</item>
-	<item android:title="@string/decoder_settings">
+<item android:title="@string/decoder_settings">
 		<menu>
 			<item android:title="@string/sample_rate">
 				<menu>
@@ -195,7 +229,9 @@
 				android:title="@string/spectrum_analyzer" />
 		</menu>
 	</item>
-	<item android:title="@string/repeater_mode">
+</menu></item>
+<item android:title="@string/menu_radio"><menu>
+<item android:title="@string/repeater_mode">
 		<menu>
 			<group android:checkableBehavior="single">
 				<item
@@ -252,24 +288,25 @@
 			</item>
 		</menu>
 	</item>
-	<item android:title="@string/spoken_callsign_title">
+</menu></item>
+<item android:title="@string/menu_contacts"><menu>
+<item android:id="@+id/action_callsign_lookup" android:title="@string/callsign_lookup" />
+<item android:title="@string/callsign_result_display">
 		<menu>
-			<item android:id="@+id/action_spoken_callsign_toggle" android:title="@string/spoken_callsign_enable" android:checkable="true" />
-			<item android:title="@string/spoken_callsign_mode">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item android:id="@+id/action_spoken_callsign_mode_ham" android:title="@string/spoken_callsign_mode_ham" />
-						<item android:id="@+id/action_spoken_callsign_mode_gmrs" android:title="@string/spoken_callsign_mode_gmrs" />
-						<item android:id="@+id/action_spoken_callsign_mode_unknown" android:title="@string/spoken_callsign_mode_unknown" />
-					</group>
-				</menu>
-			</item>
+			<group android:checkableBehavior="single">
+				<item android:id="@+id/action_callsign_result_in_app" android:title="@string/callsign_result_in_app" />
+				<item android:id="@+id/action_callsign_result_browser" android:title="@string/callsign_result_browser" />
+			</group>
 		</menu>
 	</item>
-	<item android:title="@string/cw_decoder_settings"><menu><item android:id="@+id/action_cw_decoder_toggle" android:title="@string/cw_decoder_enable" android:checkable="true" />
-			<item android:id="@+id/action_cw_decoder_pause" android:title="@string/cw_decoder_pause" android:checkable="true" /><item android:id="@+id/action_cw_contacts_auto" android:title="@string/cw_contacts_auto" android:checkable="true" /><item android:id="@+id/action_cw_contacts_show" android:title="@string/cw_contacts" /><item android:id="@+id/action_cw_contacts_clear" android:title="@string/cw_contacts_clear" /><item android:id="@+id/action_cw_decoder_clear" android:title="@string/cw_decoder_clear" /></menu></item>
-	<item android:title="@string/cw_id_settings"><menu><item android:id="@+id/action_cw_id_settings" android:title="@string/cw_id_configure" /><item android:id="@+id/action_cw_id_now" android:title="@string/cw_id_send_now" /></menu></item>
-	<item android:title="@string/night_mode">
+</menu></item>
+<item android:title="@string/menu_station"><menu>
+<item
+		android:id="@+id/action_edit_call_sign"
+		android:title="@string/call_sign" />
+</menu></item>
+<item android:title="@string/menu_preferences"><menu>
+<item android:title="@string/night_mode">
 		<menu>
 			<item
 				android:id="@+id/action_enable_night_mode"
@@ -279,7 +316,7 @@
 				android:title="@string/disable" />
 		</menu>
 	</item>
-	<item android:title="@string/notification_settings">
+<item android:title="@string/notification_settings">
 		<menu>
 			<group android:checkableBehavior="all">
 				<item android:id="@+id/action_incoming_sound" android:title="@string/incoming_sound" android:checkable="true" />
@@ -287,26 +324,18 @@
 			</group>
 		</menu>
 	</item>
-	<item android:id="@+id/action_callsign_lookup" android:title="@string/callsign_lookup" />
-	<item android:title="@string/callsign_result_display">
-		<menu>
-			<group android:checkableBehavior="single">
-				<item android:id="@+id/action_callsign_result_in_app" android:title="@string/callsign_result_in_app" />
-				<item android:id="@+id/action_callsign_result_browser" android:title="@string/callsign_result_browser" />
-			</group>
-		</menu>
-	</item>
-	<item android:id="@+id/action_help" android:title="@string/help" />
-	<item
-		android:id="@+id/action_conversations"
-		android:title="@string/conversations" />
-	<item
-		android:id="@+id/action_quick_messages"
-		android:title="@string/quick_messages" />
-	<item
-		android:id="@+id/action_export_messages"
-		android:title="@string/export_messages" />
-	<item android:title="@string/danger_zone">
+</menu></item>
+<item android:title="@string/menu_information"><menu>
+<item android:id="@+id/action_help" android:title="@string/help" />
+<item
+		android:id="@+id/action_privacy_policy"
+		android:title="@string/privacy_policy" />
+<item
+		android:id="@+id/action_about"
+		android:title="@string/about" />
+</menu></item>
+<item android:title="@string/menu_advanced"><menu>
+<item android:title="@string/danger_zone">
 		<menu>
 			<item
 				android:id="@+id/action_delete_messages"
@@ -319,13 +348,5 @@
 				android:title="@string/force_quit" />
 		</menu>
 	</item>
-	<item
-		android:id="@+id/action_edit_call_sign"
-		android:title="@string/call_sign" />
-	<item
-		android:id="@+id/action_privacy_policy"
-		android:title="@string/privacy_policy" />
-	<item
-		android:id="@+id/action_about"
-		android:title="@string/about" />
+</menu></item>
 </menu>

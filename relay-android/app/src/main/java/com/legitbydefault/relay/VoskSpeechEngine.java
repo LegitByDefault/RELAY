@@ -2,6 +2,9 @@ package com.legitbydefault.relay;
 
 import org.vosk.Model;
 import org.vosk.Recognizer;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * Vosk adapter for RELAY's existing audio worker. It accepts PCM bytes supplied
@@ -27,6 +30,7 @@ final class VoskSpeechEngine implements SpokenRecognitionWorker.Engine {
             throw failure;
         }
         recognizer = created;
+        recognizer.setWords(true);
     }
 
     @Override
@@ -42,13 +46,13 @@ final class VoskSpeechEngine implements SpokenRecognitionWorker.Engine {
     @Override
     public synchronized String getFinalTranscript() throws Exception {
         ensureOpen();
-        return VoskResultParser.extractText(recognizer.getResult());
+        return transcriptWithUnknowns(recognizer.getResult());
     }
 
     @Override
     public synchronized String finish() throws Exception {
         ensureOpen();
-        return VoskResultParser.extractText(recognizer.getFinalResult());
+        return transcriptWithUnknowns(recognizer.getFinalResult());
     }
 
     @Override
@@ -65,6 +69,28 @@ final class VoskSpeechEngine implements SpokenRecognitionWorker.Engine {
             recognizer.close();
         } finally {
             model.close();
+        }
+    }
+
+    static String transcriptWithUnknowns(String json) {
+        String fallback = VoskResultParser.extractText(json);
+        if (json == null || json.trim().isEmpty()) return fallback;
+        try {
+            JSONArray words = new JSONObject(json).optJSONArray("result");
+            if (words == null || words.length() == 0) return fallback;
+            StringBuilder transcript = new StringBuilder();
+            for (int i = 0; i < words.length(); i++) {
+                JSONObject item = words.optJSONObject(i);
+                if (item == null) continue;
+                String word = item.optString("word", "").trim();
+                if (word.isEmpty()) continue;
+                if (item.optDouble("conf", 1.0) < 0.50) word = "[unknown]";
+                if (transcript.length() > 0) transcript.append(' ');
+                transcript.append(word);
+            }
+            return transcript.length() == 0 ? fallback : transcript.toString();
+        } catch (JSONException malformed) {
+            return fallback;
         }
     }
 
