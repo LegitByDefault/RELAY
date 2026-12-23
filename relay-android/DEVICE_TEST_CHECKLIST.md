@@ -5,6 +5,7 @@ Use this after installing a debug APK built from the commit being tested. Record
 ## Installation and identity
 - [ ] Installs and launches without crashing.
 - [ ] App label is RELAY; About shows developer LegitByDefault and retained modem attribution.
+- [ ] Main status strip displays white text on red against the black interface and reports operating state clearly.
 - [ ] Launcher icon is the supplied red-and-white mark on black.
 - [ ] Existing settings and message history survive an app update.
 
@@ -64,9 +65,10 @@ Use this after installing a debug APK built from the commit being tested. Record
 - [ ] Recognize ASR grouped suffix forms: “SYKE 452” and “SYKE-452.”
 - [ ] Recognize individually spoken characters/digits: “S Y K E 4 5 2.”
 - [ ] Recognize a US amateur callsign such as KL4RCS, including NATO spelling.
-- [ ] Confirm one final utterance is insufficient; two independent final utterances within 30 seconds are required.
-- [ ] Confirm repeated callbacks for the same utterance ID cannot count as two observations.
-- [ ] Confirm a pending candidate expires after the confirmation window or an audio discontinuity.
+- [ ] Confirm one clear, valid finalized utterance is sufficient for acceptance; no second utterance or 30-second confirmation window is required.
+- [ ] Confirm interim recognition hypotheses are never accepted as callsigns.
+- [ ] Confirm duplicate callbacks and repeated mentions of a recently accepted callsign do not generate repeated alerts/duplicate contact entries; the suppression cache remains bounded.
+- [ ] Confirm an audio discontinuity does not invalidate a callsign already accepted from a finalized utterance.
 - [ ] Confirm ordinary phrases such as “please call 452” do not create CALL452 as a candidate.
 - [ ] Noise and ordinary conversation do not add false contacts.
 - [ ] Confirm format recognition does not display or imply FCC license verification.
