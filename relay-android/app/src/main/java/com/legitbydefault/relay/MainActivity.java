@@ -125,6 +125,9 @@ public class MainActivity extends AppCompatActivity {
 	// prevents rapid mode changes from loading a second Vosk model while the
 	// previous worker is still draining and releasing native resources.
 	private volatile SpokenCallsignRuntime spokenRuntimeAwaitingShutdown;
+	// Serializes publication of a newly started worker against Activity teardown.
+	private final Object spokenRuntimeLifecycleLock = new Object();
+	private boolean spokenActivityDestroyed;
 	private volatile SpeechAudioBridge speechAudioBridge;
 	private volatile boolean spokenCallsignEnabled;
 	private volatile boolean spokenCallsignStarting;
@@ -3489,7 +3492,17 @@ public class MainActivity extends AppCompatActivity {
 								});
 							}
 						});
-				spokenRuntimeAwaitingShutdown = created;
+				// Publish under the same lock used by onDestroy(). Without this
+				// handoff, teardown can run after the worker starts but just before
+				// its reference is stored, leaving a native recognizer orphaned.
+				synchronized (spokenRuntimeLifecycleLock) {
+					if (spokenActivityDestroyed || startupGeneration != spokenRuntimeGeneration
+							|| !spokenCallsignEnabled) {
+						created.stop();
+						return;
+					}
+					spokenRuntimeAwaitingShutdown = created;
+				}
 				handler.post(() -> {
 						if (startupGeneration != spokenRuntimeGeneration) { created.stop(); return; }
 						spokenCallsignStarting = false;
@@ -3970,9 +3983,15 @@ public class MainActivity extends AppCompatActivity {
 		}
 		speechAudioBridge = null;
 		SpokenCallsignRuntime speechAtDestroy = spokenRuntime;
-		SpokenCallsignRuntime speechAwaitingDestroy = spokenRuntimeAwaitingShutdown;
+		SpokenCallsignRuntime speechAwaitingDestroy;
+		// Mark teardown and take ownership of any pending worker atomically
+		// with the background thread's runtime-publication step.
+		synchronized (spokenRuntimeLifecycleLock) {
+			spokenActivityDestroyed = true;
+			speechAwaitingDestroy = spokenRuntimeAwaitingShutdown;
+			spokenRuntimeAwaitingShutdown = null;
+		}
 		spokenRuntime = null;
-		spokenRuntimeAwaitingShutdown = null;
 		if (speechAtDestroy != null) speechAtDestroy.stop();
 		// A runtime can have started its worker but still be waiting for the
 		// main-thread adoption callback. Destroying the Activity must stop that
