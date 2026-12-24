@@ -47,6 +47,8 @@ final class SpokenCallsignParser {
                 "FIVE", "SIX", "SEVEN", "EIGHT", "NINE"};
         for (int i = 0; i < digits.length; i++) SPOKEN_CHARACTERS.put(digits[i], String.valueOf(i));
         SPOKEN_CHARACTERS.put("OH", "0");
+        SPOKEN_CHARACTERS.put("ESS", "S");
+        SPOKEN_CHARACTERS.put("EFF", "F");
         SPOKEN_CHARACTERS.put("TREE", "3");
         SPOKEN_CHARACTERS.put("FOWER", "4");
         SPOKEN_CHARACTERS.put("NINER", "9");
@@ -152,7 +154,10 @@ final class SpokenCallsignParser {
         if (tokens.get(start).matches("[0-9]{3}")) return true;
         if (start + 2 >= tokens.size()) return false;
         for (int i = start; i < start + 3; i++) {
-            String digit = SPOKEN_CHARACTERS.get(tokens.get(i));
+            String token = tokens.get(i);
+            String digit = SPOKEN_CHARACTERS.get(token);
+            // "For" is a common ASR homophone for the first GMRS digit, four.
+            if (digit == null && i == start && "FOR".equals(token)) digit = "4";
             if (digit == null || !digit.matches("[0-9]")) return false;
         }
         return true;
