@@ -2520,7 +2520,7 @@ public class MainActivity extends AppCompatActivity {
 			.setTitle(R.string.clear_session)
 			.setMultiChoiceItems(labels, selected, (dialog, which, checked) -> selected[which] = checked)
 			.setNegativeButton(R.string.cancel, null)
-			.setPositiveButton(R.string.clear, (dialog, which) -> {
+			.setPositiveButton(R.string.delete, (dialog, which) -> {
 				if (selected[0]) {
 					if (modemTxBusy || cwAudioTrack != null) {
 						setStatus(getString(R.string.clear_session_wait_for_tx), true);
@@ -2838,6 +2838,25 @@ public class MainActivity extends AppCompatActivity {
 		if (edit == null || edit != activeComposerEdit)
 			return;
 		LocationManager manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+		boolean locationEnabled = false;
+		try {
+			locationEnabled = manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+					|| manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+		} catch (RuntimeException ignored) { }
+		if (!locationEnabled) {
+			new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+				.setTitle(R.string.location_services_disabled)
+				.setMessage(R.string.location_services_enable_prompt)
+				.setPositiveButton(R.string.open_location_settings, (dialog, which) -> {
+					try { startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)); }
+					catch (android.content.ActivityNotFoundException unavailable) {
+						setStatus(getString(R.string.location_unavailable), true);
+					}
+				})
+				.setNegativeButton(R.string.cancel, (dialog, which) -> pendingLocationComposer = null)
+				.show();
+			return;
+		}
 		// A second tap supersedes any outstanding fix even when a fresh cached
 		// location is available; otherwise the first listener could append later.
 		stopLocationRequest(manager);
