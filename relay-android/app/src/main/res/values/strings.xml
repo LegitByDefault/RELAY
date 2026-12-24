@@ -328,4 +328,9 @@ Message history and retained callsigns are stored in app data on your device. De
 	<string name="location_services_disabled">Location Services are off</string>
 	<string name="location_services_enable_prompt">Android Location Services must be enabled to obtain a GPS position. RELAY cannot switch the device-wide setting on automatically. Open Android Location settings to enable it, then return to RELAY and tap Insert GPS Location again.</string>
 	<string name="open_location_settings">Open Location settings</string>
+	<string name="radio_transcription_auto_export">Automatically export session TXT</string>
+	<string name="radio_transcription_auto_export_on">Automatic transcription TXT export enabled.</string>
+	<string name="radio_transcription_auto_export_off">Automatic transcription TXT export disabled.</string>
+	<string name="radio_transcription_auto_export_failed">Could not write the automatic transcription TXT export.</string>
+	<string name="transmission_stopped_by_operator">Transmission stopped by operator.</string>
 </resources>
