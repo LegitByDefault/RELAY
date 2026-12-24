@@ -2198,6 +2198,8 @@ public class MainActivity extends AppCompatActivity {
 		int[] ids = categoryActionIds(category);
 		LinearLayout content = new LinearLayout(this);
 		content.setOrientation(LinearLayout.VERTICAL);
+		ArrayList<CheckBox> categoryChecks = new ArrayList<>();
+		ArrayList<MenuItem> categoryCheckItems = new ArrayList<>();
 		int pad = (int)(14 * getResources().getDisplayMetrics().density);
 		content.setPadding(pad, pad, pad, pad);
 		ScrollView scroll = new ScrollView(this);
@@ -2217,9 +2219,12 @@ public class MainActivity extends AppCompatActivity {
 					new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
 					new int[]{Color.rgb(255, 70, 70), Color.LTGRAY}));
 				control.setChecked(item.isChecked());
+				categoryChecks.add(control);
+				categoryCheckItems.add(item);
 				control.setOnClickListener(v -> {
 					onOptionsItemSelected(item);
-					control.setChecked(item.isChecked());
+					for (int checkIndex = 0; checkIndex < categoryChecks.size(); checkIndex++)
+						categoryChecks.get(checkIndex).setChecked(categoryCheckItems.get(checkIndex).isChecked());
 				});
 				row.addView(control);
 			} else {
