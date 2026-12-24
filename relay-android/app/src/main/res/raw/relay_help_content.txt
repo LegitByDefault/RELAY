@@ -16,8 +16,11 @@ The main header uses the RELAY wordmark with RE in bold white and LAY in bold re
 
 The bottom status strip is white text on a red background against the black app interface. It reports the current operating state and important receive/transmit conditions. After a transmission finishes or is stopped, it returns to the current Listening or Listening Paused state. A status such as Listening does not by itself indicate that CW or spoken callsign recognition is active.
 
+MENU ORGANIZATION
+The main menu is grouped by task. Messaging contains conversations, Quick Messages, message export, and Clear Session. Receive & Recognition contains spoken callsign recognition, CW decoding and contacts, and radio transcription with its history and export controls. Transmit & CW ID contains station CW ID configuration and manual sending; the QRA / CWID button is the shortcut. Repeater & Radio contains digital Parrot Mode and its filtering/timing options. Audio & PTT Settings contains modem output, input, audio routing, and push-to-talk configuration. Station & Contacts contains your station callsign and callsign lookup. Preferences contains incoming notification sound and vibration. Help and Information contains this guide and app details. Advanced contains less frequently used or destructive controls.
+
 YOUR STATION CALLSIGN
-Open Station Setup > Call Sign to set the identifier used as the sender of your digital messages and for related station functions. The factory default is ANONYMOUS. Change it to your own authorized callsign before transmitting.
+Open Station & Contacts > Call Sign to set the identifier used as the sender of your digital messages and for related station functions. The factory default is ANONYMOUS. Change it to your own authorized callsign before transmitting.
 
 The identifier may contain letters and numbers and is limited to 9 characters. Open mode is enabled by default. In Open mode, RELAY accepts custom alphanumeric identifiers within that limit. Turn Open mode off to apply RELAY's supported common US Amateur and GMRS callsign-format checks. This is a format check only; it does not confirm that a callsign is assigned to you, that a license is current, or that a particular station transmitted it.
 
@@ -68,7 +71,7 @@ RELAY accesses location only when you press the GPS button. It does not continuo
 SELF CW ID: TRANSMITTING YOUR MORSE IDENTIFIER
 Self CW ID sends your own configured station identifier in Morse code as audio through the selected output device. It is not the CW decoder and it does not identify a station you are receiving.
 
-The blue QRA / CWID button on the main screen sends a manual identification using the saved settings. You can also open Transmit Tools > Self CW ID > Configure Self CW ID. The settings are:
+The blue QRA / CWID button on the main screen sends a manual identification using the saved settings. You can also open Transmit & CW ID > Configure Self CW ID. The settings are:
 - Station ID: the callsign/identifier to send in Morse. It is initially based on the station callsign, but it is stored separately; verify it is correct.
 - Sending speed: 5 to 40 words per minute (default 20 WPM).
 - Audio tone: 300 to 1200 Hz (default 700 Hz).
@@ -82,7 +85,7 @@ A CW ID uses the configured audio output and, if configured, the selected extern
 CW DECODER: RECEIVING MORSE CODE
 CW Decoder attempts to decode Morse-code audio received through the selected input. It is independent of Self CW ID: enabling the decoder does not transmit anything.
 
-Under Receive Tools > CW Decoder:
+Under Receive & Recognition > CW Decoder:
 - Enable CW decoding starts or stops decoding.
 - Pause/Resume CW Decoder temporarily suspends or resumes decoding without turning the feature off.
 - Clear decoded text clears the displayed decode.
@@ -130,7 +133,7 @@ The audio path carries modem sounds; it is not itself a radio-frequency connecti
 
 A practical setup sequence:
 1. Connect the radio/interface to the phone using the appropriate wired audio adapter, USB audio device, or supported interface.
-2. Open Audio Configuration > Decoder Settings and choose the input device that receives radio audio.
+2. Open Audio & PTT Settings > Decoder Settings and choose the input device that receives radio audio.
 3. Choose a suitable input sample rate and channel.
 4. Open Encoder Settings and choose the output device connected to the radio/interface transmit-audio input.
 5. Choose a suitable output sample rate and channel.
@@ -177,7 +180,7 @@ SPECTRUM ANALYZER
 Decoder Settings > Spectrum Analyzer opens the spectrum and spectrogram view for incoming audio. Use it to inspect whether audio is reaching the phone and to observe tones or other signal activity. It is an audio diagnostic display, not an RF spectrum analyzer and not a substitute for decoding a message.
 
 PARROT MODE
-Radio Operations > Parrot Mode enables automatic retransmission of eligible received RELAY digital text messages after a configured delay. It is a digital store-and-forward feature. It is not a voice repeater, an RF repeater controller, or a general audio relay.
+Repeater & Radio > Parrot Mode enables automatic retransmission of eligible received RELAY digital text messages after a configured delay. It is a digital store-and-forward feature. It is not a voice repeater, an RF repeater controller, or a general audio relay.
 
 Available controls:
 - Enable / Disable: turns Parrot Mode on or off.
@@ -188,7 +191,7 @@ Available controls:
 Use a nonzero debounce interval when there is any possibility that another station may repeat the same message back to you. Review the blocked-callsign list before enabling Parrot Mode. Retransmission requires a working receive and transmit audio path and appropriate PTT handling. Keep RELAY in the foreground while relying on Parrot Mode; leaving the app can interrupt an active retransmission. If a retransmission is interrupted, RELAY reports the interruption; keep the app in the foreground while a repeat is in progress.
 
 CALLSIGN LOOKUP
-Contacts and Lookup > Callsign Lookup lets you enter a callsign and request public license information from OpenCallbook. Enter 3 to 10 letters or numbers. The lookup is an online request; it is not part of offline speech recognition. You can choose whether results appear as an in-app callsign card or open in a browser.
+Station & Contacts > Callsign Lookup lets you enter a callsign and request public license information from OpenCallbook. Enter 3 to 10 letters or numbers. The lookup is an online request; it is not part of offline speech recognition. You can choose whether results appear as an in-app callsign card or open in a browser.
 
 The in-app card can show the callsign, licensee name, license status, service, and expiration date, plus an option to verify with the official FCC Universal Licensing System (ULS). OpenCallbook uses a periodically refreshed snapshot of public FCC data (published as a weekly refresh) and may lag the current FCC record. Use Verify with FCC for current official licensing information.
 
