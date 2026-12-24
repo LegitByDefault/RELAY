@@ -317,4 +317,12 @@ Message history and retained callsigns are stored in app data on your device. De
 	<string name="remove">Remove</string>
 	<string name="stop_tx">STOP TX</string>
 	<string name="transmission_cancelled">Transmission canceled by operator; automatic retries canceled.</string>
+	<string name="spoken_callsign_mode_select">Select Callsign Format</string>
+	<string name="clear_session">Clear Session</string>
+	<string name="clear_session_messages">Messages and delivery confirmations</string>
+	<string name="clear_session_transcriptions">Radio transcription history</string>
+	<string name="clear_session_cw_display">CW decoder display</string>
+	<string name="clear_session_callsigns">Recognized callsign contacts</string>
+	<string name="clear_session_wait_for_tx">Wait for the current transmission to finish before clearing message delivery state.</string>
+	<string name="clear_session_complete">Selected session data cleared.</string>
 </resources>
