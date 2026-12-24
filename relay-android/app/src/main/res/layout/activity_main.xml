@@ -100,6 +100,23 @@
         android:paddingTop="4dp"
         android:paddingBottom="4dp" />
 
+    <TextView
+        android:id="@+id/operatorSummary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#202020"
+        android:textColor="@color/white"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.02"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="5dp"
+        android:paddingBottom="5dp"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:text="RX PAUSED  |  PARROT OFF  |  TX IDLE" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="3dp"
