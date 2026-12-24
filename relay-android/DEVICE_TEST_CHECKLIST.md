@@ -1,4 +1,4 @@
-# RELAY 1.25 device-test checklist
+# RELAY 1.27 device-test checklist
 
 Use this after installing a debug APK built from the commit being tested. Debug builds install as a separate `com.legitbydefault.relay.debug` package and display as RELAY TEST, so they can coexist with an existing RELAY installation without replacing its data. They are isolated test installs; settings and message history are not shared with the normal RELAY package. Record the commit SHA and APK SHA-256 with the results. CI tests are not hardware verification.
 
@@ -12,6 +12,7 @@ Use this after installing a debug APK built from the commit being tested. Debug 
 - [ ] Status strip returns to Listening or Listening Paused after completed or stopped transmission.
 - [ ] Sent messages show a blue dot; received messages a white dot; delivery confirmations a green dot; failed/no-confirmation entries a red dot; awaiting-confirmation entries keep their existing appearance.
 - [ ] Main status strip displays white text on red against the black interface and reports operating state clearly.
+- [ ] Operator summary remains visible and correctly reports RX Listening/Paused, Parrot Mode On/Off, and TX Active/Idle.
 - [ ] Launcher icon is the supplied red-and-white mark on black.
 - [ ] Existing settings and message history survive an app update.
 
