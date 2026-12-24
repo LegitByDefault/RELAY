@@ -2741,8 +2741,8 @@ public class MainActivity extends AppCompatActivity {
 				if (phrase.getBytes(StandardCharsets.UTF_8).length > 170) {
 					field.setError(getString(R.string.quick_message_too_long)); return;
 				}
-				if (saved.length() > 0) saved.append('\\n');
-				saved.append(phrase.replace('\\n', ' '));
+				if (saved.length() > 0) saved.append('\n');
+				saved.append(phrase.replace('\n', ' '));
 			}
 			getPreferences(Context.MODE_PRIVATE).edit().putString("quickMessages", saved.toString()).apply();
 			dialog.dismiss();
