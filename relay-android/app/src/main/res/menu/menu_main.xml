@@ -92,8 +92,8 @@
 <item android:id="@+id/action_enable_fancy_header" android:title="@string/enable"/>
 <item android:id="@+id/action_disable_fancy_header" android:title="@string/disable"/>
 </group>
-<item android:title="@string/menu_output_device" android:enabled="false"/>
 <item android:id="@+id/action_set_carrier_frequency" android:title="@string/carrier_frequency"/>
+<item android:title="@string/menu_output_device" android:enabled="false"/>
 <item android:id="@+id/action_output_route_auto" android:title="@string/audio_route_auto"/>
 <item android:id="@+id/action_output_route_wired" android:title="@string/audio_route_wired"/>
 <item android:id="@+id/action_output_route_usb" android:title="@string/audio_route_usb"/>
