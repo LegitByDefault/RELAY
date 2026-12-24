@@ -2207,6 +2207,47 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private String categorySectionTitle(String category, int id) {
+		if ("OPERATE".equals(category)) {
+			if (id == R.id.action_listening_toggle) return "RECEIVE CONTROL";
+			if (id == R.id.action_compose || id == R.id.action_ping) return "QUICK TRANSMIT";
+			if (id == R.id.action_cw_id_now || id == R.id.action_enable_repeater_mode || id == R.id.action_disable_repeater_mode) return "STATION / REPEATER";
+			return "RECENT ACTIVITY";
+		}
+		if ("MESSAGES".equals(category)) {
+			if (id == R.id.action_compose || id == R.id.action_ping || id == R.id.action_quick_messages) return "SEND";
+			if (id == R.id.action_conversations || id == R.id.action_export_messages) return "HISTORY";
+			return "SESSION MAINTENANCE";
+		}
+		if ("RECEIVE".equals(category)) {
+			if (id == R.id.action_listening_toggle) return "RECEIVER";
+			if (id == R.id.action_cw_decoder_toggle || id == R.id.action_cw_decoder_pause || id == R.id.action_cw_decoder_clear) return "MORSE / CW";
+			if (id == R.id.action_spoken_callsign_toggle || id == R.id.action_spoken_callsign_mode_select) return "SPOKEN CALLSIGNS";
+			return "RADIO TRANSCRIPTION";
+		}
+		if ("REPEATER".equals(category)) {
+			if (id == R.id.action_enable_repeater_mode || id == R.id.action_disable_repeater_mode) return "PARROT MODE";
+			if (id == R.id.action_repeater_blocked_callsigns) return "ACCESS CONTROL";
+			if (id == R.id.action_set_repeater_no_delay || id == R.id.action_set_repeater_delay_one_second || id == R.id.action_set_repeater_delay_two_seconds || id == R.id.action_set_repeater_delay_four_seconds || id == R.id.action_set_repeater_delay_eight_seconds) return "RETRANSMIT DELAY";
+			return "DUPLICATE SUPPRESSION";
+		}
+		if ("TRANSMIT".equals(category)) return id == R.id.action_cw_id_now ? "IDENTIFY NOW" : "CW ID CONFIGURATION";
+		if ("AUDIO / PTT".equals(category)) {
+			if (id == R.id.action_set_output_rate_8000 || id == R.id.action_set_output_rate_16000 || id == R.id.action_set_output_rate_32000 || id == R.id.action_set_output_rate_44100 || id == R.id.action_set_output_rate_48000 || id == R.id.action_set_output_channel_default || id == R.id.action_set_output_channel_first || id == R.id.action_set_output_channel_second || id == R.id.action_set_output_channel_analytic || id == R.id.action_disable_noise || id == R.id.action_set_noise_quarter_second || id == R.id.action_set_noise_half_second || id == R.id.action_set_noise_one_second || id == R.id.action_set_noise_two_seconds || id == R.id.action_set_noise_four_seconds || id == R.id.action_enable_fancy_header || id == R.id.action_disable_fancy_header || id == R.id.action_set_carrier_frequency || id == R.id.action_output_route_auto || id == R.id.action_output_route_wired || id == R.id.action_output_route_usb || id == R.id.action_output_route_builtin) return "TRANSMIT AUDIO";
+			if (id == R.id.action_ptt_off || id == R.id.action_ptt_usb_rts || id == R.id.action_ptt_usb_dtr || id == R.id.action_ptt_select_usb || id == R.id.action_ptt_invert) return "PUSH-TO-TALK";
+			if (id == R.id.action_show_spectrum) return "DIAGNOSTICS";
+			return "RECEIVE AUDIO";
+		}
+		if ("STATION".equals(category)) {
+			if (id == R.id.action_edit_call_sign) return "STATION IDENTITY";
+			if (id == R.id.action_callsign_lookup || id == R.id.action_callsign_result_in_app || id == R.id.action_callsign_result_browser) return "CALLSIGN LOOKUP";
+			return "CW CONTACTS";
+		}
+		if ("PREFERENCES".equals(category)) return "ARRIVAL NOTIFICATIONS";
+		if ("HELP".equals(category)) return "DOCUMENTATION";
+		return "DIAGNOSTICS / APP CONTROL";
+	}
+
 	private void showSettingsCategory(String category) {
 		if (menu == null) {
 			setStatus("Settings are still loading. Try again.", true);
@@ -2220,10 +2261,23 @@ public class MainActivity extends AppCompatActivity {
 		int pad = (int)(14 * getResources().getDisplayMetrics().density);
 		content.setPadding(pad, pad, pad, pad);
 		ScrollView scroll = new ScrollView(this);
+		String lastSection = "";
 		for (int id : ids) {
 			MenuItem item;
 			try { item = menu.findItem(id); } catch (RuntimeException missing) { continue; }
 			if (item == null) continue;
+			String section = categorySectionTitle(category, id);
+			if (!section.equals(lastSection)) {
+				TextView heading = new TextView(this);
+				heading.setText(section);
+				heading.setTextColor(Color.rgb(255, 75, 75));
+				heading.setTextSize(11);
+				heading.setTypeface(null, android.graphics.Typeface.BOLD);
+				heading.setLetterSpacing(0.06f);
+				heading.setPadding(0, pad / 2, 0, pad / 4);
+				content.addView(heading);
+				lastSection = section;
+			}
 			LinearLayout row = new LinearLayout(this);
 			row.setOrientation(LinearLayout.VERTICAL);
 			row.setPadding(0, pad / 3, 0, pad / 3);
