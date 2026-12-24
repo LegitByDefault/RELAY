@@ -48,6 +48,8 @@ Select Resume listening and make sure the selected input device is receiving aud
 
 The local message history is retained on the phone and is limited to the newest 500 entries. Deleting message history removes the local history from this device; it does not delete copies already received by another station.
 
+Message-state dots use blue for sent messages, white for received messages, green for delivery confirmations, and red for failed/no-confirmation entries. Awaiting-confirmation entries retain their existing text-only appearance.
+
 CONVERSATIONS AND QUICK MESSAGES
 Messaging > Conversations groups the message history by callsign. Select a callsign to open that station's conversation in chronological order. Select an entry to prepare a reply; the destination is filled in for you. The conversation view also offers an export of that conversation as a TXT file.
 
@@ -98,7 +100,7 @@ To use it:
 2. Confirm Android has granted RELAY microphone/record-audio permission.
 3. Open Receive Tools > Spoken Callsign Recognition and enable it.
 4. Wait for model preparation to finish and for the status strip to report that recognition is enabled.
-5. Select the expected callsign format: HAM, GMRS, or Unknown / accept either.
+5. Open Select Callsign Format and choose HAM, GMRS, or Unknown / accept either.
 6. Feed clear radio audio into the selected input. RELAY requires two separate, finalized utterances of the same valid callsign within 30 seconds.
 
 RELAY confirms a valid callsign only after two independent finalized speech utterances match within 30 seconds. Repeated callbacks or interim hypotheses from one utterance do not count as a second observation. A dropped-audio gap clears an unconfirmed observation, so two clean utterances are then required again. After confirmation, repeated mentions are suppressed to avoid duplicate alerts. It can recognize common spoken letter/number and phonetic forms. Noise, clipping, low volume, radio bandwidth, microphone routing, and the selected format filter all affect results. Recognition checks the callsign format; it does not verify FCC assignment or prove who was speaking.
@@ -109,6 +111,8 @@ After a callsign is confirmed, RELAY can retain it locally and request an OpenCa
 
 RADIO AUDIO TRANSCRIPTION
 Radio Audio Transcription is an optional text display for finalized speech recognized from the selected radio input. Enable it under Receive Tools > Radio Audio Transcription. It uses the same bundled offline speech model and existing audio capture stream as spoken callsign recognition; it does not open a second microphone stream.
+
+The text cursor in message and quick-message editors is red on Android versions that support a custom cursor drawable.
 
 The live transcript panel on the main screen keeps the most recent five finalized utterances. Tap the panel or its title to open a scrollable overlay containing the most recent 25 timestamped transcription entries. The overlay shows the newest entries at the bottom. The full transcription history is retained locally (up to 2,000 entries) independently of the five-line live display; turning off the live transcription feature does not erase the saved history.
 
