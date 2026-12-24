@@ -296,11 +296,11 @@ Message history and retained callsigns are stored in app data on your device. De
 	<string name="radio_transcription_paused">Transcription is enabled. Resume listening to begin.</string>
 	<string name="radio_transcription_preparing">Preparing offline transcription…</string>
 	<string name="menu_messaging">Messaging</string>
-	<string name="menu_audio">Audio Configuration</string>
-	<string name="menu_radio">Radio Operations</string>
-	<string name="menu_receive">Receive Tools</string>
-	<string name="menu_transmit">Transmit Tools</string>
-	<string name="menu_contacts">Contacts and Lookup</string>
+	<string name="menu_audio">Audio &amp; PTT Settings</string>
+	<string name="menu_radio">Repeater &amp; Radio</string>
+	<string name="menu_receive">Receive &amp; Recognition</string>
+	<string name="menu_transmit">Transmit &amp; CW ID</string>
+	<string name="menu_contacts">Station &amp; Contacts</string>
 	<string name="menu_preferences">Preferences</string>
 	<string name="menu_station">Station Setup</string>
 	<string name="menu_information">Help and Information</string>
