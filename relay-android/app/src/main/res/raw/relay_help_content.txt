@@ -12,7 +12,9 @@ Open the main menu and select Resume listening to start the receive path. The ma
 
 Pause listening stops the receive audio processing, including digital message reception and optional receive-side audio features. It does not disable outgoing transmissions. Resume listening when you are ready to monitor again.
 
-The bottom status strip is white text on a red background against the black app interface. It reports the current operating state and important receive/transmit conditions. Read it after starting or pausing listening, changing audio routes, enabling a recognition feature, or attempting a transmission. A status such as Listening does not by itself indicate that CW or spoken callsign recognition is active.
+The main header uses the RELAY wordmark with RE in bold white and LAY in bold red. The blue QRA / CWID button at the upper left sends your configured station CW identification. While a modem or CW transmission is active, a red STOP TX button appears beside it. Stop TX stops the current audio transmission; stopping an ACK-requesting direct message also cancels its automatic delivery retries. A queued acknowledgement packet is preserved if its transmission is interrupted.
+
+The bottom status strip is white text on a red background against the black app interface. It reports the current operating state and important receive/transmit conditions. After a transmission finishes or is stopped, it returns to the current Listening or Listening Paused state. A status such as Listening does not by itself indicate that CW or spoken callsign recognition is active.
 
 YOUR STATION CALLSIGN
 Open Station Setup > Call Sign to set the identifier used as the sender of your digital messages and for related station functions. The factory default is ANONYMOUS. Change it to your own authorized callsign before transmitting.
@@ -49,7 +51,7 @@ The local message history is retained on the phone and is limited to the newest 
 CONVERSATIONS AND QUICK MESSAGES
 Messaging > Conversations groups the message history by callsign. Select a callsign to open that station's conversation in chronological order. Select an entry to prepare a reply; the destination is filled in for you. The conversation view also offers an export of that conversation as a TXT file.
 
-Messaging > Quick Messages displays saved reusable text snippets. Select one to open it in the composer. Choose Edit to add, remove, or change snippets. Enter one message per line and save. Each saved quick message can be up to 170 UTF-8 bytes. If you use a quick message as a direct message, it must also fit the smaller 128-byte direct-message limit.
+Messaging > Quick Messages displays saved reusable text snippets. Select an item to highlight it, then choose Use selected to open it in the composer. Choose Edit to manage each snippet as an independent entry. Add message creates a new entry; Remove deletes only that entry. Save stores each row separately, so editing one quick message does not append text to another. Each saved quick message can be up to 170 UTF-8 bytes. If you use a quick message as a direct message, it must also fit the smaller 128-byte direct-message limit.
 
 Messaging > Export Message Log saves the full local message history as a plain-text TXT file. Android asks where to save it. You can then open, copy, or share that file using Android or another app. Exporting does not remove the history from RELAY.
 
@@ -57,14 +59,14 @@ PING
 The Ping control on the main screen sends a short test transmission without a written message. Use it to check whether another RELAY station can receive a transmission. A successful local transmit does not prove that the other station received it; confirm reception at the other end.
 
 GPS LOCATION
-In the Compose screen, select Insert GPS Location to request a current location and append a line in the form GPS: latitude, longitude to the draft. Android may ask for location permission. If a recent location is unavailable, RELAY requests an updated fix; this can take several seconds and may fail indoors or where location signals are poor.
+In the Compose screen, select Insert GPS Location to request a current location and append a line in the form GPS: latitude, longitude to the draft. Android may ask for location permission the first time. If Android's device-wide Location Services setting is off, RELAY offers to open Android Location settings; you must enable the setting yourself and then tap Insert GPS Location again. Android does not allow RELAY to silently switch the device-wide Location setting on or off. RELAY does not turn Location off when it closes, because that setting may be needed by other apps or services. If a recent location is unavailable, RELAY requests an updated fix; this can take several seconds and may fail indoors or where location signals are poor.
 
 RELAY accesses location only when you press the GPS button. It does not continuously track your position. Coordinates are only sent if you choose to transmit or otherwise share the message containing them. Check the inserted coordinates before transmitting, especially if the location fix was slow or uncertain.
 
 SELF CW ID: TRANSMITTING YOUR MORSE IDENTIFIER
 Self CW ID sends your own configured station identifier in Morse code as audio through the selected output device. It is not the CW decoder and it does not identify a station you are receiving.
 
-Open Transmit Tools > Self CW ID > Configure Self CW ID. The settings are:
+The blue QRA / CWID button on the main screen sends a manual identification using the saved settings. You can also open Transmit Tools > Self CW ID > Configure Self CW ID. The settings are:
 - Station ID: the callsign/identifier to send in Morse. It is initially based on the station callsign, but it is stored separately; verify it is correct.
 - Sending speed: 5 to 40 words per minute (default 20 WPM).
 - Audio tone: 300 to 1200 Hz (default 700 Hz).
@@ -108,9 +110,9 @@ After a callsign is confirmed, RELAY can retain it locally and request an OpenCa
 RADIO AUDIO TRANSCRIPTION
 Radio Audio Transcription is an optional text display for finalized speech recognized from the selected radio input. Enable it under Receive Tools > Radio Audio Transcription. It uses the same bundled offline speech model and existing audio capture stream as spoken callsign recognition; it does not open a second microphone stream.
 
-The temporary transcript panel appears on the main screen. Words that the recognizer cannot identify confidently are shown as [unknown]. The panel is not a verified transcript and may omit, mishear, or mis-segment speech. It is separate from callsign recognition: seeing words in the transcript does not mean RELAY accepted a callsign or identified a station.
+The live transcript panel on the main screen keeps the most recent five finalized utterances. Tap the panel or its title to open a scrollable overlay containing the most recent 25 timestamped transcription entries. The overlay shows the newest entries at the bottom. The full transcription history is retained locally (up to 2,000 entries) independently of the five-line live display; turning off the live transcription feature does not erase the saved history.
 
-Disable Radio Audio Transcription to hide the panel and clear its temporary text. Transcription is processed locally and does not require internet access. Resume listening to provide incoming radio audio to the receive-side features.
+Under Receive Tools > Radio Audio Transcription, use Export Transcription Log to save a TXT copy through Android's file picker. Enable Automatically export session TXT to keep an updated copy at Android/data/com.legitbydefault.relay/files/Documents/RELAY/RELAY-Transcription-Session.txt (the app-specific Documents folder). Clear Transcription History removes the saved history and its automatic export. Transcription is processed locally and does not require internet access. Resume listening to provide incoming radio audio to the receive-side features.
 
 RECOGNIZED CALLSIGNS
 The Recognized Callsigns list is a local history of callsigns accepted by the CW and/or spoken recognition paths. Entries include last-heard information. It is not an FCC license database, a verified contact list, or proof that a station using that callsign was actually heard. Use Callsign Lookup separately when you want to retrieve public license information.
@@ -197,7 +199,7 @@ Location is accessed only when you press Insert GPS Location in the composer. RE
 
 PREFERENCES AND OTHER MENU ITEMS
 - Incoming Notifications: independently enable or disable incoming-message sound and vibration. Android notification permission and system notification settings may also apply.
-- Night Mode: switches the app's appearance mode. The main RELAY interface uses a black background with the selected status-strip styling.
+- Clear Session: choose which local session data to clear: message history and delivery confirmations, radio transcription history, CW decoder display, and/or recognized callsign contacts. Message delivery state can only be cleared when no transmission is active.
 - Help and Information: opens this guide, the Privacy Policy, and About RELAY.
 - Advanced > Delete Messages: clears the local message history after confirmation. It does not delete messages held by other stations.
 - Advanced > Enable Ultrasonic: enables higher carrier-frequency operation. It may require 44.1 or 48 kHz sample rates. High-frequency audio can be harmful even when it is difficult to hear; do not enable or use ultrasonic transmission unless you understand the equipment and exposure risks.
