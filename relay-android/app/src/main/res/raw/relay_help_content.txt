@@ -8,7 +8,7 @@ For reliable operation, configure the audio input and output for the connected i
 MAIN SCREEN AND LISTENING
 A fresh app launch starts with listening PAUSED. This is deliberate: RELAY will not begin monitoring incoming traffic until you choose Resume listening.
 
-Open the main menu and select Resume listening to start the receive path. The main status text then reads Listening for RELAY digital messages. This means the digital modem receiver is monitoring the selected audio input for RELAY transmissions. It does not mean that CW decoding or spoken callsign recognition is enabled.
+Open Operate and select Resume listening to start the receive path. The same control is also available under Receive. The main status text then reads Listening for RELAY digital messages. This means the digital modem receiver is monitoring the selected audio input for RELAY transmissions. It does not mean that CW decoding or spoken callsign recognition is enabled.
 
 Pause listening stops the receive audio processing, including digital message reception and optional receive-side audio features. It does not disable outgoing transmissions. Resume listening when you are ready to monitor again.
 
@@ -19,18 +19,20 @@ Immediately below the thin white header divider is a two-row grid of category bu
 The bottom status strip is white text on a red background against the black app interface. It reports the current operating state and important receive/transmit conditions. After a transmission finishes or is stopped, it returns to the current Listening or Listening Paused state. A status such as Listening does not by itself indicate that CW or spoken callsign recognition is active.
 
 MENU ORGANIZATION
-The horizontal category bar opens these popup panels:
-- Messaging: Compose, Ping, Quick Messages, Conversations, message export, and Clear Session.
+The two-row category bar separates immediate operating tasks from configuration. All categories are visible without horizontal scrolling.
+
+- Operate: one-stop panel for the actions most likely to be needed while on the air: resume/pause listening, Compose, Ping, manual CW ID, enable/disable digital Parrot Mode, recent transcription entries, and retained CW contacts. STOP TX remains visible in the header only while a transmission is active.
+- Messages: Compose, Ping, Quick Messages, Conversations, message export, Clear Session, and message-history maintenance.
 - Receive: listening control, CW decoder, spoken callsign recognition and format selection, and radio transcription/history/export.
+- Repeater: digital Parrot Mode, retransmit delay, blocked callsigns, and duplicate suppression.
 - Transmit: station CW ID configuration and immediate manual CW ID.
-- Repeater: digital Parrot Mode enable/disable, delay, blocked callsigns, and duplicate suppression.
-- Audio / PTT: modem input/output sample rates and channels, audio sources and device routing, leading noise, header, carrier frequency, spectrum diagnostics, and USB serial PTT controls.
+- Audio / PTT: transmit audio settings, receive audio settings, device routing, spectrum diagnostics, and USB serial PTT controls, grouped by task.
 - Station: station callsign, callsign lookup/display destination, and retained CW contacts.
 - Preferences: incoming notification sound and vibration.
 - Help: this guide, privacy policy, and About.
 - Advanced: ultrasonic mode, crash log history, and force quit.
 
-Each popup uses named controls and short descriptions. Action buttons are compact and sized to their labels rather than stretched across the popup. Related controls are grouped within the same category popup to reduce navigation. Checked controls show an obvious red check mark. Some groups represent mutually exclusive choices; selecting one updates the checked state of the other choices in that group.
+The Operate panel is for frequent operating actions; the other panels are organized configuration and maintenance areas. Within each panel, controls are grouped under red section headings such as RECEIVE CONTROL, QUICK TRANSMIT, TRANSMIT AUDIO, RECEIVE AUDIO, and PUSH-TO-TALK. Checkboxes represent independent on/off settings. Radio buttons represent mutually exclusive choices such as a selected audio rate, route, repeater delay, or PTT mode. Action buttons remain compact and content-sized.
 
 Crash Logs is in Advanced. RELAY retains crash reports in its private app storage and appends new reports rather than replacing earlier ones. The report includes the crash time, thread, and stack trace. Open Crash Logs to review the retained records, copy the complete log to the clipboard, or export it as a TXT file. Crash reports remain until you explicitly choose Clear logs and confirm deletion. They are not automatically erased when the app restarts or updates.
 
@@ -76,7 +78,7 @@ Messaging > Quick Messages displays saved reusable text snippets. Select an item
 Messaging > Export Message Log saves the full local message history as a plain-text TXT file. Android asks where to save it. You can then open, copy, or share that file using Android or another app. Exporting does not remove the history from RELAY.
 
 PING
-The Ping control on the main screen sends a short test transmission without a written message. Use it to check whether another RELAY station can receive a transmission. A successful local transmit does not prove that the other station received it; confirm reception at the other end.
+Operate > Ping or Messages > Ping sends a short test transmission without a written message. Use it to check whether another RELAY station can receive a transmission. A successful local transmit does not prove that the other station received it; confirm reception at the other end.
 
 GPS LOCATION
 In the Compose screen, select Insert GPS Location to request a current location and append a line in the form GPS: latitude, longitude to the draft. Android may ask for location permission the first time. If Android's device-wide Location Services setting is off, RELAY offers to open Android Location settings; you must enable the setting yourself and then tap Insert GPS Location again. Android does not allow RELAY to silently switch the device-wide Location setting on or off. RELAY does not turn Location off when it closes, because that setting may be needed by other apps or services. If a recent location is unavailable, RELAY requests an updated fix; this can take several seconds and may fail indoors or where location signals are poor.
@@ -86,7 +88,7 @@ RELAY accesses location only when you press the GPS button. It does not continuo
 SELF CW ID: TRANSMITTING YOUR MORSE IDENTIFIER
 Self CW ID sends your own configured station identifier in Morse code as audio through the selected output device. It is not the CW decoder and it does not identify a station you are receiving.
 
-The blue QRA / CWID button on the main screen sends a manual identification using the saved settings. You can also open Transmit & CW ID > Configure Self CW ID. The settings are:
+The QRA / CW ID button in the main header sends a manual identification using the saved settings. Operate > Send ID Now is an alternate route to the same action. You can also open Transmit & CW ID > Configure Self CW ID. The settings are:
 - Station ID: the callsign/identifier to send in Morse. It is initially based on the station callsign, but it is stored separately; verify it is correct.
 - Sending speed: 5 to 40 words per minute (default 20 WPM).
 - Audio tone: 300 to 1200 Hz (default 700 Hz).
