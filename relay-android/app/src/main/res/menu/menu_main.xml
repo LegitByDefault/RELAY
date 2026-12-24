@@ -306,16 +306,6 @@
 		android:title="@string/call_sign" />
 </menu></item>
 <item android:title="@string/menu_preferences"><menu>
-<item android:title="@string/night_mode">
-		<menu>
-			<item
-				android:id="@+id/action_enable_night_mode"
-				android:title="@string/enable" />
-			<item
-				android:id="@+id/action_disable_night_mode"
-				android:title="@string/disable" />
-		</menu>
-	</item>
 <item android:title="@string/notification_settings">
 		<menu>
 			<group android:checkableBehavior="all">
