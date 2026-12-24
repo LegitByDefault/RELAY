@@ -34,6 +34,21 @@
             android:minHeight="0dp"
             android:padding="2dp" />
 
+        <Button
+            android:id="@+id/stopTxButton"
+            android:layout_width="68dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/relay_stop_button"
+            android:text="@string/stop_tx"
+            android:textColor="@color/white"
+            android:textStyle="bold"
+            android:textSize="12sp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="2dp"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/relayWordmark"
             android:layout_width="0dp"
