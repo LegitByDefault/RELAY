@@ -44,7 +44,7 @@
 	</item>
 <item android:title="@string/cw_decoder_settings"><menu><item android:id="@+id/action_cw_decoder_toggle" android:title="@string/cw_decoder_enable" android:checkable="true" />
 			<item android:id="@+id/action_cw_decoder_pause" android:title="@string/cw_decoder_pause" android:checkable="true" /><item android:id="@+id/action_cw_contacts_auto" android:title="@string/cw_contacts_auto" android:checkable="true" /><item android:id="@+id/action_cw_contacts_show" android:title="@string/cw_contacts" /><item android:id="@+id/action_cw_contacts_clear" android:title="@string/cw_contacts_clear" /><item android:id="@+id/action_cw_decoder_clear" android:title="@string/cw_decoder_clear" /></menu></item>
-<item android:title="@string/radio_transcription_title"><menu><item android:id="@+id/action_radio_transcription_toggle" android:title="@string/radio_transcription_toggle" android:checkable="true" /></menu></item>
+<item android:title="@string/radio_transcription_title"><menu><item android:id="@+id/action_radio_transcription_toggle" android:title="@string/radio_transcription_toggle" android:checkable="true" /><item android:id="@+id/action_radio_transcription_recent" android:title="@string/radio_transcription_recent" /><item android:id="@+id/action_radio_transcription_export" android:title="@string/radio_transcription_export" /><item android:id="@+id/action_radio_transcription_clear" android:title="@string/radio_transcription_clear" /></menu></item>
 </menu></item>
 <item android:title="@string/menu_transmit"><menu>
 <item android:title="@string/cw_id_settings"><menu><item android:id="@+id/action_cw_id_settings" android:title="@string/cw_id_configure" /><item android:id="@+id/action_cw_id_now" android:title="@string/cw_id_send_now" /></menu></item>
