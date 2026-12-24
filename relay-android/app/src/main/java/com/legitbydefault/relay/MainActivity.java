@@ -2086,6 +2086,7 @@ public class MainActivity extends AppCompatActivity {
 			else requestSpokenCallsignEnable();
 			return true;
 		}
+		if (id == R.id.action_spoken_callsign_mode_select) { showSpokenCallsignModeDialog(); return true; }
 		if (id == R.id.action_spoken_callsign_mode_ham) {
 			setSpokenCallsignMode(CallsignRecognizer.Mode.HAM);
 			return true;
@@ -2131,6 +2132,7 @@ public class MainActivity extends AppCompatActivity {
 			transmitMessage("");
 			return true;
 		}
+		if (id == R.id.action_clear_session) { showClearSessionDialog(); return true; }
 		if (id == R.id.action_delete_messages) {
 			if (messages.getCount() > 0)
 				deleteMessages();
@@ -2503,6 +2505,59 @@ public class MainActivity extends AppCompatActivity {
 				editor.apply();
 			})
 			.setNegativeButton(R.string.cancel, null)
+			.show();
+	}
+
+	private void showClearSessionDialog() {
+		String[] labels = {
+				getString(R.string.clear_session_messages),
+				getString(R.string.clear_session_transcriptions),
+				getString(R.string.clear_session_cw_display),
+				getString(R.string.clear_session_callsigns)
+		};
+		boolean[] selected = {true, true, false, false};
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.clear_session)
+			.setMultiChoiceItems(labels, selected, (dialog, which, checked) -> selected[which] = checked)
+			.setNegativeButton(R.string.cancel, null)
+			.setPositiveButton(R.string.clear, (dialog, which) -> {
+				if (selected[0]) {
+					if (modemTxBusy || cwAudioTrack != null) {
+						setStatus(getString(R.string.clear_session_wait_for_tx), true);
+						return;
+					}
+					messages.clear();
+					pendingRetries.clear();
+					pendingControlPackets = new RelayControlPacketQueue();
+					deliveryTracker = new RelayDeliveryTracker();
+					if (deliveryRetryTimer != null) handler.removeCallbacks(deliveryRetryTimer);
+					deliveryRetryTimer = null;
+					deliveryRetryScheduledAtUptime = 0L;
+					SharedPreferences.Editor edit = getPreferences(Context.MODE_PRIVATE).edit()
+							.remove("pendingDeliveries").remove("pendingControlPackets");
+					for (int i = 0; i < MESSAGE_HISTORY_LIMIT; i++) edit.remove("m" + i);
+					edit.apply();
+				}
+				if (selected[1]) {
+					radioTranscriptHistory.clear(); radioTranscriptBuffer.setLength(0);
+					getPreferences(Context.MODE_PRIVATE).edit().remove("radioTranscriptHistory").apply();
+					if (radioTranscriptionText != null) radioTranscriptionText.setText(R.string.radio_transcription_waiting);
+					if (menu != null) {
+						menu.findItem(R.id.action_radio_transcription_recent).setEnabled(false);
+						menu.findItem(R.id.action_radio_transcription_export).setEnabled(false);
+						menu.findItem(R.id.action_radio_transcription_clear).setEnabled(false);
+					}
+				}
+				if (selected[2] && cwDecoder != null) {
+					cwDecoder.reset(); lastCwDecodedText = ""; lastCwContactScanText = "";
+					if (cwDecoded != null) cwDecoded.setText("");
+				}
+				if (selected[3]) {
+					cwContacts = new CwContactBook("");
+					getPreferences(Context.MODE_PRIVATE).edit().remove("cwContacts").apply();
+				}
+				setStatus(getString(R.string.clear_session_complete), true);
+			})
 			.show();
 	}
 
@@ -3555,6 +3610,24 @@ public class MainActivity extends AppCompatActivity {
 			.setPositiveButton(R.string.enable,
 				(dialog, which) -> setSpokenCallsignEnabled(true))
 			.show();
+	}
+
+	private void showSpokenCallsignModeDialog() {
+		String[] modes = {
+				getString(R.string.spoken_callsign_mode_gmrs),
+				getString(R.string.spoken_callsign_mode_ham),
+				getString(R.string.spoken_callsign_mode_unknown)
+		};
+		int selected = spokenCallsignMode == CallsignRecognizer.Mode.GMRS ? 0
+				: spokenCallsignMode == CallsignRecognizer.Mode.HAM ? 1 : 2;
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.spoken_callsign_mode)
+			.setSingleChoiceItems(modes, selected, (dialog, which) -> {
+				setSpokenCallsignMode(which == 0 ? CallsignRecognizer.Mode.GMRS
+						: which == 1 ? CallsignRecognizer.Mode.HAM : CallsignRecognizer.Mode.UNKNOWN);
+				dialog.dismiss();
+			})
+			.setNegativeButton(R.string.close, null).show();
 	}
 
 	private void updateSpokenCallsignModeMenu() {
