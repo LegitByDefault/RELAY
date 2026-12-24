@@ -71,6 +71,7 @@ import android.widget.ImageView;
 import android.widget.NumberPicker;
 import android.widget.TextView;
 import android.widget.ScrollView;
+import android.widget.HorizontalScrollView;
 
 import com.legitbydefault.relay.databinding.ActivityMainBinding;
 import java.io.IOException;
@@ -115,6 +116,10 @@ public class MainActivity extends AppCompatActivity {
 	private ImageView spectrumView, spectrogramView;
 	private TextView status;
 	private Button stopTxButton;
+	private LinearLayout settingsCategoryButtons;
+	private static volatile boolean crashHandlerInstalled;
+	private static Thread.UncaughtExceptionHandler previousCrashHandler;
+	private static final String CRASH_LOG_FILENAME = "relay-crash.log";
 	private AudioRecord audioRecord;
 	private volatile AudioTrack audioTrack;
 	private AudioTrack cwAudioTrack;
@@ -1434,6 +1439,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		ultrasonicEnabled = Math.abs(carrierFrequency) > 3000;
 		super.onCreate(state);
+		installCrashLogHandler();
 		EdgeToEdge.enable(this);
 		ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
 		status = binding.status;
@@ -1495,8 +1501,11 @@ public class MainActivity extends AppCompatActivity {
 		startCwCountdown();
 		setContentView(binding.getRoot());
 		if (getSupportActionBar() != null) getSupportActionBar().setDisplayShowTitleEnabled(false);
+		Button composeButton = findViewById(R.id.composeButton);
+		if (composeButton != null) composeButton.setOnClickListener(v -> composeMessage(null));
 		Button qraCwidButton = findViewById(R.id.qraCwidButton);
 		if (qraCwidButton != null) qraCwidButton.setOnClickListener(v -> sendManualCwId());
+		buildSettingsCategoryButtons();
 		stopTxButton = findViewById(R.id.stopTxButton);
 		if (stopTxButton != null) stopTxButton.setOnClickListener(v -> stopCurrentTransmission());
 		updateStopTransmissionButton();
@@ -1507,6 +1516,8 @@ public class MainActivity extends AppCompatActivity {
 			wordmark.setSpan(new android.text.style.ForegroundColorSpan(ContextCompat.getColor(this, R.color.red)), 2, 5, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			wordmark.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, 5, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			relayWordmark.setText(wordmark);
+			relayWordmark.setGravity(android.view.Gravity.START);
+			relayWordmark.setTextSize(70);
 		}
 		radioTranscriptionPanel = findViewById(R.id.radioTranscriptionPanel);
 		radioTranscriptionText = findViewById(R.id.radioTranscriptionText);
@@ -2077,7 +2088,259 @@ public class MainActivity extends AppCompatActivity {
 		menu.findItem(R.id.action_callsign_result_in_app).setChecked(callsignLookupInApp);
 		menu.findItem(R.id.action_callsign_result_browser).setChecked(!callsignLookupInApp);
 		updateSpokenCallsignModeMenu();
+		// The legacy Android overflow menu is intentionally hidden. Its MenuItems
+		// remain the action registry used by the new category popup interface.
+		for (int i = 0; i < menu.size(); i++) menu.getItem(i).setVisible(false);
 		return true;
+	}
+
+	private void buildSettingsCategoryButtons() {
+		settingsCategoryButtons = findViewById(R.id.settingsCategoryButtons);
+		if (settingsCategoryButtons == null) return;
+		String[] names = {"MESSAGES", "RECEIVE", "TRANSMIT", "REPEATER", "AUDIO / PTT", "STATION", "PREFERENCES", "HELP", "ADVANCED"};
+		for (String name : names) {
+			Button button = new Button(this);
+			button.setText(name);
+			button.setAllCaps(false);
+			button.setTextSize(11);
+			button.setTextColor(Color.WHITE);
+			button.setMinWidth(0);
+			button.setMinHeight(0);
+			button.setPadding(10, 2, 10, 2);
+			button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55, 55, 55)));
+			LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, (int)(42 * getResources().getDisplayMetrics().density));
+			params.setMargins(3, 0, 3, 0);
+			settingsCategoryButtons.addView(button, params);
+			button.setOnClickListener(v -> showSettingsCategory(name));
+		}
+	}
+
+	private int[] categoryActionIds(String category) {
+		switch (category) {
+			case "MESSAGES": return new int[]{R.id.action_compose,R.id.action_ping,R.id.action_quick_messages,R.id.action_conversations,R.id.action_export_messages,R.id.action_clear_session,R.id.action_delete_messages};
+			case "RECEIVE": return new int[]{R.id.action_listening_toggle,R.id.action_cw_decoder_toggle,R.id.action_cw_decoder_pause,R.id.action_cw_decoder_clear,R.id.action_spoken_callsign_toggle,R.id.action_spoken_callsign_mode_select,R.id.action_radio_transcription_toggle,R.id.action_radio_transcription_auto_export,R.id.action_radio_transcription_recent,R.id.action_radio_transcription_export,R.id.action_radio_transcription_clear};
+			case "TRANSMIT": return new int[]{R.id.action_cw_id_settings,R.id.action_cw_id_now};
+			case "REPEATER": return new int[]{R.id.action_enable_repeater_mode,R.id.action_disable_repeater_mode,R.id.action_set_repeater_no_delay,R.id.action_set_repeater_delay_one_second,R.id.action_set_repeater_delay_two_seconds,R.id.action_set_repeater_delay_four_seconds,R.id.action_set_repeater_delay_eight_seconds,R.id.action_repeater_blocked_callsigns,R.id.action_set_repeater_allow_bouncing,R.id.action_set_repeater_debounce_quarter_minute,R.id.action_set_repeater_debounce_half_minute,R.id.action_set_repeater_debounce_one_minute,R.id.action_set_repeater_debounce_two_minutes};
+			case "AUDIO / PTT": return new int[]{R.id.action_set_output_rate_8000,R.id.action_set_output_rate_16000,R.id.action_set_output_rate_32000,R.id.action_set_output_rate_44100,R.id.action_set_output_rate_48000,R.id.action_set_output_channel_default,R.id.action_set_output_channel_first,R.id.action_set_output_channel_second,R.id.action_set_output_channel_analytic,R.id.action_disable_noise,R.id.action_set_noise_quarter_second,R.id.action_set_noise_half_second,R.id.action_set_noise_one_second,R.id.action_set_noise_two_seconds,R.id.action_set_noise_four_seconds,R.id.action_enable_fancy_header,R.id.action_disable_fancy_header,R.id.action_set_carrier_frequency,R.id.action_output_route_auto,R.id.action_output_route_wired,R.id.action_output_route_usb,R.id.action_output_route_builtin,R.id.action_set_record_rate_8000,R.id.action_set_record_rate_16000,R.id.action_set_record_rate_32000,R.id.action_set_record_rate_44100,R.id.action_set_record_rate_48000,R.id.action_set_record_channel_default,R.id.action_set_record_channel_first,R.id.action_set_record_channel_second,R.id.action_set_record_channel_summation,R.id.action_set_record_channel_analytic,R.id.action_set_source_default,R.id.action_set_source_microphone,R.id.action_set_source_camcorder,R.id.action_set_source_voice_recognition,R.id.action_set_source_unprocessed,R.id.action_input_route_auto,R.id.action_input_route_wired,R.id.action_input_route_usb,R.id.action_input_route_builtin,R.id.action_show_spectrum,R.id.action_ptt_off,R.id.action_ptt_usb_rts,R.id.action_ptt_usb_dtr,R.id.action_ptt_select_usb,R.id.action_ptt_invert};
+			case "STATION": return new int[]{R.id.action_edit_call_sign,R.id.action_callsign_lookup,R.id.action_callsign_result_in_app,R.id.action_callsign_result_browser,R.id.action_cw_contacts_auto,R.id.action_cw_contacts_show,R.id.action_cw_contacts_clear};
+			case "PREFERENCES": return new int[]{R.id.action_incoming_sound,R.id.action_incoming_vibration};
+			case "HELP": return new int[]{R.id.action_help,R.id.action_privacy_policy,R.id.action_about};
+			default: return new int[]{R.id.action_enable_ultrasonic,R.id.action_crash_logs,R.id.action_force_quit};
+		}
+	}
+
+	private String settingDescription(int id) {
+		switch (id) {
+			case R.id.action_compose: return "Write a message, choose a destination callsign, and transmit.";
+			case R.id.action_ping: return "Send a short signal to let other stations know you are listening.";
+			case R.id.action_quick_messages: return "Choose or edit saved message templates.";
+			case R.id.action_conversations: return "View message history grouped by callsign.";
+			case R.id.action_export_messages: return "Save the message history as a plain-text file.";
+			case R.id.action_clear_session: return "Select which session records to erase.";
+			case R.id.action_delete_messages: return "Permanently clear the message list and saved message history.";
+			case R.id.action_listening_toggle: return "Start or pause modem reception and decoding.";
+			case R.id.action_cw_decoder_toggle: return "Enable or disable Morse code decoding from the audio input.";
+			case R.id.action_cw_decoder_pause: return "Temporarily pause CW decoding without disabling it.";
+			case R.id.action_cw_decoder_clear: return "Clear the current decoded Morse text.";
+			case R.id.action_spoken_callsign_toggle: return "Listen for spoken station callsigns using the bundled offline speech model.";
+			case R.id.action_spoken_callsign_mode_select: return "Choose whether callsign validation targets GMRS, amateur radio, or either.";
+			case R.id.action_radio_transcription_toggle: return "Turn rolling radio-audio transcription on or off.";
+			case R.id.action_radio_transcription_auto_export: return "Automatically save transcription sessions as text files.";
+			case R.id.action_radio_transcription_recent: return "Open the most recent retained transcription lines.";
+			case R.id.action_radio_transcription_export: return "Export the retained transcription history to TXT.";
+			case R.id.action_radio_transcription_clear: return "Erase the retained transcription history.";
+			case R.id.action_cw_id_settings: return "Set the station ID, CW speed, tone, interval, and automatic ID behavior.";
+			case R.id.action_cw_id_now: return "Queue an immediate Morse station identification.";
+			case R.id.action_enable_repeater_mode: return "Enable digital Parrot Mode: decode and retransmit eligible packets.";
+			case R.id.action_disable_repeater_mode: return "Disable digital Parrot Mode.";
+			case R.id.action_repeater_blocked_callsigns: return "Maintain callsigns that Parrot Mode must not retransmit.";
+			case R.id.action_set_carrier_frequency: return "Set the modem audio carrier frequency.";
+			case R.id.action_show_spectrum: return "Display live spectrum and spectrogram diagnostics.";
+			case R.id.action_ptt_select_usb: return "Choose the USB serial interface used for external push-to-talk.";
+			case R.id.action_ptt_invert: return "Invert the active electrical level for the selected PTT line.";
+			case R.id.action_edit_call_sign: return "Set the callsign RELAY places in outgoing packets.";
+			case R.id.action_callsign_lookup: return "Look up a callsign in the available callbook.";
+			case R.id.action_cw_contacts_auto: return "Automatically retain callsigns decoded from CW.";
+			case R.id.action_cw_contacts_show: return "View callsigns retained from CW reception.";
+			case R.id.action_cw_contacts_clear: return "Clear the retained CW contact list.";
+			case R.id.action_incoming_sound: return "Play the Android notification sound when a message arrives.";
+			case R.id.action_incoming_vibration: return "Vibrate the phone when a message arrives.";
+			case R.id.action_help: return "Read the in-app operating guide and setting explanations.";
+			case R.id.action_privacy_policy: return "View RELAY's privacy policy.";
+			case R.id.action_about: return "View app version and developer information.";
+			case R.id.action_enable_ultrasonic: return "Configure the optional ultrasonic decoder mode.";
+			case R.id.action_crash_logs: return "Review retained crash reports, copy them, export them to TXT, or clear them explicitly.";
+			case R.id.action_force_quit: return "Force-close RELAY. Use only if normal exit is unavailable.";
+			default:
+				if (id == R.id.action_set_output_rate_8000 || id == R.id.action_set_output_rate_16000 || id == R.id.action_set_output_rate_32000 || id == R.id.action_set_output_rate_44100 || id == R.id.action_set_output_rate_48000) return "Select the audio sample rate used for transmitted modem audio.";
+				if (id == R.id.action_set_record_rate_8000 || id == R.id.action_set_record_rate_16000 || id == R.id.action_set_record_rate_32000 || id == R.id.action_set_record_rate_44100 || id == R.id.action_set_record_rate_48000) return "Select the sample rate used to capture incoming radio audio.";
+				if (id == R.id.action_set_output_channel_default || id == R.id.action_set_output_channel_first || id == R.id.action_set_output_channel_second || id == R.id.action_set_output_channel_analytic) return "Choose which output audio channel carries the modem signal.";
+				if (id == R.id.action_set_record_channel_default || id == R.id.action_set_record_channel_first || id == R.id.action_set_record_channel_second || id == R.id.action_set_record_channel_summation || id == R.id.action_set_record_channel_analytic) return "Choose how RELAY uses the captured input audio channels.";
+				if (id == R.id.action_set_source_default || id == R.id.action_set_source_microphone || id == R.id.action_set_source_camcorder || id == R.id.action_set_source_voice_recognition || id == R.id.action_set_source_unprocessed) return "Choose the Android audio capture processing profile.";
+				if (id == R.id.action_output_route_auto || id == R.id.action_output_route_wired || id == R.id.action_output_route_usb || id == R.id.action_output_route_builtin) return "Choose where transmitted modem and CW audio is routed.";
+				if (id == R.id.action_input_route_auto || id == R.id.action_input_route_wired || id == R.id.action_input_route_usb || id == R.id.action_input_route_builtin) return "Choose which connected device supplies incoming radio audio.";
+				if (id == R.id.action_ptt_off || id == R.id.action_ptt_usb_rts || id == R.id.action_ptt_usb_dtr) return "Choose the external push-to-talk control method.";
+				if (id == R.id.action_set_repeater_no_delay || id == R.id.action_set_repeater_delay_one_second || id == R.id.action_set_repeater_delay_two_seconds || id == R.id.action_set_repeater_delay_four_seconds || id == R.id.action_set_repeater_delay_eight_seconds) return "Set how long Parrot Mode waits before retransmitting a decoded packet.";
+				if (id == R.id.action_set_repeater_allow_bouncing || id == R.id.action_set_repeater_debounce_quarter_minute || id == R.id.action_set_repeater_debounce_half_minute || id == R.id.action_set_repeater_debounce_one_minute || id == R.id.action_set_repeater_debounce_two_minutes) return "Set the duplicate-repeat suppression interval.";
+				if (id == R.id.action_disable_noise || id == R.id.action_set_noise_quarter_second || id == R.id.action_set_noise_half_second || id == R.id.action_set_noise_one_second || id == R.id.action_set_noise_two_seconds || id == R.id.action_set_noise_four_seconds) return "Set the leading quiet interval before the modem packet.";
+				if (id == R.id.action_enable_fancy_header || id == R.id.action_disable_fancy_header) return "Include or omit the optional modem transmission header.";
+				if (id == R.id.action_callsign_result_in_app || id == R.id.action_callsign_result_browser) return "Choose where callsign lookup results are displayed.";
+				return "Select this named option. The current choice is shown with a check mark.";
+		}
+	}
+
+	private void showSettingsCategory(String category) {
+		if (menu == null) {
+			setStatus("Settings are still loading. Try again.", true);
+			return;
+		}
+		int[] ids = categoryActionIds(category);
+		LinearLayout content = new LinearLayout(this);
+		content.setOrientation(LinearLayout.VERTICAL);
+		int pad = (int)(14 * getResources().getDisplayMetrics().density);
+		content.setPadding(pad, pad, pad, pad);
+		ScrollView scroll = new ScrollView(this);
+		for (int id : ids) {
+			MenuItem item;
+			try { item = menu.findItem(id); } catch (RuntimeException missing) { continue; }
+			if (item == null) continue;
+			LinearLayout row = new LinearLayout(this);
+			row.setOrientation(LinearLayout.VERTICAL);
+			row.setPadding(0, pad / 3, 0, pad / 3);
+			String title = item.getTitle() == null ? "Setting" : item.getTitle().toString();
+			if (item.isCheckable()) {
+				CheckBox control = new CheckBox(this);
+				control.setText(title);
+				control.setTextColor(Color.WHITE);
+				control.setButtonTintList(new android.content.res.ColorStateList(
+					new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+					new int[]{Color.rgb(255, 70, 70), Color.LTGRAY}));
+				control.setChecked(item.isChecked());
+				control.setOnClickListener(v -> {
+					onOptionsItemSelected(item);
+					control.setChecked(item.isChecked());
+				});
+				row.addView(control);
+			} else {
+				Button action = new Button(this);
+				action.setText(title);
+				action.setAllCaps(false);
+				action.setTextColor(Color.WHITE);
+				action.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+				action.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(48,48,48)));
+				action.setOnClickListener(v -> {
+					dialogDismissForAction(v);
+					onOptionsItemSelected(item);
+				});
+				row.addView(action, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+			}
+			TextView description = new TextView(this);
+			description.setText(settingDescription(id));
+			description.setTextColor(Color.LTGRAY);
+			description.setTextSize(12);
+			description.setPadding((int)(34 * getResources().getDisplayMetrics().density), 0, pad / 2, pad / 3);
+			row.addView(description);
+			content.addView(row);
+			View separator = new View(this);
+			separator.setBackgroundColor(Color.rgb(75,75,75));
+			content.addView(separator, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+		}
+		scroll.addView(content);
+		AlertDialog dialog = new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(categoryTitle(category))
+			.setView(scroll)
+			.setPositiveButton(R.string.close, null)
+			.create();
+		categoryDialog = dialog;
+		dialog.show();
+	}
+
+	private AlertDialog categoryDialog;
+	private void dialogDismissForAction(View ignored) {
+		if (categoryDialog != null && categoryDialog.isShowing()) categoryDialog.dismiss();
+	}
+
+	private String categoryTitle(String category) {
+		if ("MESSAGES".equals(category)) return "Messaging";
+		if ("RECEIVE".equals(category)) return "Receive & Recognition";
+		if ("TRANSMIT".equals(category)) return "Transmit & CW ID";
+		if ("REPEATER".equals(category)) return "Digital Parrot Mode";
+		if ("AUDIO / PTT".equals(category)) return "Audio Routing & PTT";
+		if ("STATION".equals(category)) return "Station & Contacts";
+		if ("PREFERENCES".equals(category)) return "Notifications & Preferences";
+		if ("HELP".equals(category)) return "Help & Information";
+		return "Advanced & Diagnostics";
+	}
+
+	private java.io.File crashLogFile() { return new java.io.File(getFilesDir(), CRASH_LOG_FILENAME); }
+
+	private void installCrashLogHandler() {
+		synchronized (MainActivity.class) {
+			if (crashHandlerInstalled) return;
+			previousCrashHandler = Thread.getDefaultUncaughtExceptionHandler();
+			Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+				try (java.io.FileOutputStream stream = new java.io.FileOutputStream(crashLogFile(), true);
+						java.io.OutputStreamWriter writer = new java.io.OutputStreamWriter(stream, StandardCharsets.UTF_8)) {
+					writer.write("\n===== RELAY CRASH " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(new Date()) + " =====\n");
+					writer.write("Thread: " + thread.getName() + "\n");
+					java.io.StringWriter trace = new java.io.StringWriter();
+					error.printStackTrace(new java.io.PrintWriter(trace));
+					writer.write(trace.toString());
+					writer.flush();
+					stream.getFD().sync();
+				} catch (Throwable ignored) { }
+				if (previousCrashHandler != null) previousCrashHandler.uncaughtException(thread, error);
+			});
+			crashHandlerInstalled = true;
+		}
+	}
+
+	private String readCrashLog() {
+		java.io.File file = crashLogFile();
+		if (!file.isFile()) return "";
+		try {
+			byte[] bytes = java.nio.file.Files.readAllBytes(file.toPath());
+			return new String(bytes, StandardCharsets.UTF_8);
+		} catch (IOException failure) { return "Unable to read the retained crash log: " + failure.getMessage(); }
+	}
+
+	private void showCrashLogs() {
+		String log = readCrashLog();
+		if (log.trim().isEmpty()) log = "No crash records have been saved.";
+		TextView text = new TextView(this);
+		text.setText(log);
+		text.setTextColor(Color.WHITE);
+		text.setTextSize(12);
+		text.setTextIsSelectable(true);
+		text.setPadding(18, 18, 18, 18);
+		ScrollView scroll = new ScrollView(this);
+		scroll.setMinimumHeight((int)(260 * getResources().getDisplayMetrics().density));
+		scroll.addView(text);
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle("Crash log history")
+			.setView(scroll)
+			.setPositiveButton("Copy all", (d, w) -> {
+				String content = readCrashLog();
+				if (!content.isEmpty()) {
+					android.content.ClipboardManager clipboard = (android.content.ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
+					clipboard.setPrimaryClip(android.content.ClipData.newPlainText("RELAY crash logs", content));
+					setStatus("Crash logs copied to clipboard.", true);
+				}
+			})
+			.setNeutralButton("Export TXT", (d, w) -> {
+				String content = readCrashLog();
+				if (!content.isEmpty()) saveTextDocument("RELAY-crash-logs.txt", content);
+			})
+			.setNegativeButton("Clear logs", (d, w) -> new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+				.setTitle("Clear crash logs?")
+				.setMessage("This permanently deletes all retained crash records.")
+				.setPositiveButton(R.string.delete, (confirm, which) -> {
+					if (crashLogFile().exists() && !crashLogFile().delete()) setStatus("Could not clear crash logs.", true);
+					else setStatus("Crash logs cleared.", true);
+				})
+				.setNegativeButton(R.string.cancel, null).show())
+			.show();
 	}
 
 	@Override
@@ -2142,6 +2405,7 @@ public class MainActivity extends AppCompatActivity {
 			return true;
 		}
 		if (id == R.id.action_cw_contacts_show) { showCwContacts(); return true; }
+		if (id == R.id.action_crash_logs) { showCrashLogs(); return true; }
 		if (id == R.id.action_cw_contacts_clear) { confirmClearCwContacts(); return true; }
 		if (id == R.id.action_callsign_lookup) { showCallsignLookup(); return true; }
 		if (id == R.id.action_callsign_result_in_app || id == R.id.action_callsign_result_browser) {
