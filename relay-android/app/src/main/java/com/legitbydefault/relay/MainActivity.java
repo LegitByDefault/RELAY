@@ -1201,6 +1201,18 @@ public class MainActivity extends AppCompatActivity {
 			// leaving the menu checked while recognition remains inactive.
 			if (microphoneGranted && (spokenCallsignEnabled || radioTranscriptionEnabled) && !listeningPaused && recordChannel != 4)
 				startSpokenCallsignRuntime();
+			if (!microphoneGranted)
+				setStatus(getString(R.string.audio_permission_denied), true);
+			requestNotificationPermissionIfNeeded();
+		}
+	}
+
+	private void requestNotificationPermissionIfNeeded() {
+		if (Build.VERSION.SDK_INT >= 33
+				&& ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+				!= PackageManager.PERMISSION_GRANTED) {
+			ActivityCompat.requestPermissions(this,
+					new String[]{Manifest.permission.POST_NOTIFICATIONS}, notificationPermissionID);
 		}
 	}
 
@@ -1468,17 +1480,15 @@ public class MainActivity extends AppCompatActivity {
 		});
 		initAudioTrack();
 
-		List<String> permissions = new ArrayList<>();
+		// Request microphone access immediately on first launch. Keep this separate
+		// from notifications so Android presents the microphone permission clearly.
 		if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-			permissions.add(Manifest.permission.RECORD_AUDIO);
-			setStatus(getString(R.string.audio_permission_denied));
+			ActivityCompat.requestPermissions(this,
+					new String[]{Manifest.permission.RECORD_AUDIO}, permissionID);
 		} else {
 			initAudioRecord(false);
+			requestNotificationPermissionIfNeeded();
 		}
-		if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-			permissions.add(Manifest.permission.POST_NOTIFICATIONS);
-		if (!permissions.isEmpty())
-			ActivityCompat.requestPermissions(this, permissions.toArray(new String[0]), permissionID);
 		createNotificationChannels();
 		if ((spokenCallsignEnabled || radioTranscriptionEnabled) && !listeningPaused && recordChannel != 4
 				&& ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -2330,14 +2340,6 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (id == R.id.action_disable_repeater_mode) {
 			setRepeaterMode(false);
-			return true;
-		}
-		if (id == R.id.action_enable_night_mode) {
-			AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
-			return true;
-		}
-		if (id == R.id.action_disable_night_mode) {
-			AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
 			return true;
 		}
 		if (id == R.id.action_force_quit) {
