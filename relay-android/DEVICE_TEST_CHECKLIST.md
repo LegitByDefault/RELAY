@@ -1,10 +1,16 @@
-# RELAY 1.20 device-test checklist
+# RELAY 1.22 device-test checklist
 
 Use this after installing a debug APK built from the commit being tested. Debug builds install as a separate `com.legitbydefault.relay.debug` package and display as RELAY TEST, so they can coexist with an existing RELAY installation without replacing its data. They are isolated test installs; settings and message history are not shared with the normal RELAY package. Record the commit SHA and APK SHA-256 with the results. CI tests are not hardware verification.
 
 ## Installation and identity
 - [ ] Installs and launches without crashing.
 - [ ] Test build appears as RELAY TEST; About shows developer LegitByDefault and retained modem attribution. Confirm it is the separate .debug package and the existing RELAY app and its history remain installed.
+- [ ] Main header shows RE in bold white and LAY in bold red.
+- [ ] Blue QRA / CWID button starts the configured manual CW identification.
+- [ ] Red STOP TX button appears only during an active modem/CW transmission; tapping it stops the current audio and releases PTT.
+- [ ] Stopping an ACK-requesting direct message cancels its associated automatic retries; queued acknowledgement control packets remain safely queued.
+- [ ] Status strip returns to Listening or Listening Paused after completed or stopped transmission.
+- [ ] Sent messages show a blue dot; received messages a white dot; delivery confirmations a green dot; failed/no-confirmation entries a red dot; awaiting-confirmation entries keep their existing appearance.
 - [ ] Main status strip displays white text on red against the black interface and reports operating state clearly.
 - [ ] Launcher icon is the supplied red-and-white mark on black.
 - [ ] Existing settings and message history survive an app update.
@@ -14,6 +20,8 @@ Use this after installing a debug APK built from the commit being tested. Debug 
 - [ ] Denying microphone permission produces a clear status instead of a crash.
 - [ ] Notification permission is requested on Android 13+.
 - [ ] Location permission is requested only after tapping Insert GPS Location.
+- [ ] If Android Location Services are off, RELAY offers to open system Location settings; after enabling them manually, tapping Insert GPS Location again inserts coordinates.
+- [ ] Confirm RELAY does not silently toggle the device-wide Location setting or turn it off on exit.
 
 ## External audio interface and PTT
 - [ ] System-default input/output route works with the built-in phone microphone and speaker.
@@ -75,6 +83,8 @@ Use this after installing a debug APK built from the commit being tested. Debug 
 - [ ] Recognize NATO spelling: “Sierra Yankee Kilo Echo Four Five Two.”
 - [ ] Recognize ASR grouped suffix forms: “SYKE 452” and “SYKE-452.”
 - [ ] Recognize individually spoken characters/digits: “S Y K E 4 5 2.”
+- [ ] Recognize “ABCD for six three” as ABCD463 when GMRS or Unknown format is selected.
+- [ ] Select GMRS, HAM, and Unknown from the direct Select Callsign Format dialog; each selection is reflected in the menu and applied to recognition.
 - [ ] Recognize a US amateur callsign such as KL4RCS, including NATO spelling.
 - [ ] Confirm two independent finalized utterances of the same valid callsign within 30 seconds are required for acceptance.
 - [ ] Confirm interim recognition hypotheses are never accepted as callsigns.
@@ -120,12 +130,22 @@ Use this after installing a debug APK built from the commit being tested. Debug 
 - [ ] Conversations group entries by callsign.
 - [ ] Selecting an entry opens its text in the composer without transmitting.
 - [ ] Full message log saves as a UTF-8 TXT file.
+- [ ] Radio Audio Transcription keeps the five-entry live display; tapping it opens the most recent 25 timestamped entries in a scrollable overlay.
+- [ ] Transcription history survives disabling/re-enabling the live panel and app restart.
+- [ ] Manual transcription export saves a UTF-8 TXT file through Android's document picker.
+- [ ] Automatic transcription export creates/updates the RELAY session TXT under app-specific Documents/RELAY; disabling the option stops updates.
+- [ ] Clearing transcription history removes its local history and automatic export file.
+- [ ] Clear Session allows independent selection of message/delivery history, transcription history, CW display, and recognized callsign contacts.
 - [ ] Individual callsign conversation saves as a UTF-8 TXT file in chronological order.
 - [ ] Canceling the document picker does not crash or clear the message log.
 - [ ] Recreating the Activity while the picker is open does not create an empty export.
 
 ## Persistence and lifecycle
 - [ ] Quick messages remain editable and persist after restart.
+- [ ] Add two quick messages without manual line breaks; each remains a separate entry after saving and reopening the editor.
+- [ ] Removing one quick message does not alter adjacent entries.
+- [ ] Selecting a quick message highlights it; Use selected opens only that item in the composer.
+- [ ] Text fields show a red blinking cursor on supported Android versions.
 - [ ] CW ID settings and countdown persist after restart.
 - [ ] Parrot delay, debounce, and blocked callsigns persist after restart.
 - [ ] Notification preferences persist after restart.
