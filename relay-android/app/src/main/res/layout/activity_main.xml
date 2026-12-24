@@ -13,8 +13,8 @@
         android:id="@+id/relayHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:gravity="start"
+        android:orientation="horizontal"
+        android:gravity="top"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
         android:paddingTop="4dp"
@@ -23,8 +23,9 @@
 
         <TextView
             android:id="@+id/relayWordmark"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:gravity="start"
             android:text="RELAY"
             android:textColor="@color/white"
@@ -33,49 +34,44 @@
             android:letterSpacing="0.04" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="start|center_vertical">
+            android:orientation="vertical"
+            android:gravity="end"
+            android:layout_marginStart="8dp">
 
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
+            <Button
+                android:id="@+id/composeButton"
+                android:layout_width="112dp"
+                android:layout_height="44dp"
+                android:text="COMPOSE"
+                android:textColor="@color/white"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:backgroundTint="@color/relay_blue"
+                android:padding="2dp" />
 
-                <Button
-                    android:id="@+id/composeButton"
-                    android:layout_width="112dp"
-                    android:layout_height="44dp"
-                    android:text="COMPOSE"
-                    android:textColor="@color/white"
-                    android:textStyle="bold"
-                    android:textSize="13sp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:backgroundTint="@color/relay_blue"
-                    android:padding="2dp" />
-
-                <Button
-                    android:id="@+id/qraCwidButton"
-                    android:layout_width="112dp"
-                    android:layout_height="44dp"
-                    android:layout_marginTop="5dp"
-                    android:background="@drawable/relay_qra_button"
-                    android:text="QRA / CW ID"
-                    android:textColor="@color/white"
-                    android:textStyle="bold"
-                    android:textSize="12sp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:padding="2dp" />
-            </LinearLayout>
+            <Button
+                android:id="@+id/qraCwidButton"
+                android:layout_width="112dp"
+                android:layout_height="44dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/relay_qra_button"
+                android:text="QRA / CW ID"
+                android:textColor="@color/white"
+                android:textStyle="bold"
+                android:textSize="12sp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="2dp" />
 
             <Button
                 android:id="@+id/stopTxButton"
                 android:layout_width="112dp"
                 android:layout_height="44dp"
-                android:layout_marginStart="12dp"
+                android:layout_marginTop="4dp"
                 android:background="@drawable/relay_stop_button"
                 android:text="@string/stop_tx"
                 android:textColor="@color/white"
@@ -93,25 +89,16 @@
         android:layout_height="1dp"
         android:background="@color/white" />
 
-    <HorizontalScrollView
-        android:id="@+id/settingsCategoryScroll"
+    <LinearLayout
+        android:id="@+id/settingsCategoryButtons"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:fillViewport="false"
-        android:scrollbars="none"
+        android:orientation="vertical"
         android:background="@color/black"
-        android:paddingStart="5dp"
-        android:paddingEnd="5dp">
-
-        <LinearLayout
-            android:id="@+id/settingsCategoryButtons"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp" />
-    </HorizontalScrollView>
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp" />
 
     <View
         android:layout_width="match_parent"
