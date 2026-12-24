@@ -117,6 +117,7 @@ public class MainActivity extends AppCompatActivity {
 	private int[] spectrumPixels, spectrogramPixels;
 	private ImageView spectrumView, spectrogramView;
 	private TextView status;
+	private TextView operatorSummary;
 	private Button stopTxButton;
 	private LinearLayout settingsCategoryButtons;
 	private static volatile boolean crashHandlerInstalled;
@@ -735,6 +736,7 @@ public class MainActivity extends AppCompatActivity {
 			prevStatus = str;
 		}
 		status.setText(str);
+		updateOperatorSummary();
 	}
 
 	private void setStatus(String str) {
@@ -1445,6 +1447,7 @@ public class MainActivity extends AppCompatActivity {
 		EdgeToEdge.enable(this);
 		ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
 		status = binding.status;
+		operatorSummary = binding.operatorSummary;
 		handler = new Handler(getMainLooper());
 		audioCallbackThread = new HandlerThread("RELAY-audio-decoder");
 		audioCallbackThread.start();
@@ -1727,6 +1730,7 @@ public class MainActivity extends AppCompatActivity {
 			abortModemTransmission(audioTrack);
 		}
 		updateRepeaterModeMenu();
+		updateOperatorSummary();
 	}
 
 	private void updateRepeaterModeMenu() {
@@ -3627,6 +3631,7 @@ public class MainActivity extends AppCompatActivity {
 			item.setChecked(!paused);
 			item.setTitle(paused ? R.string.resume_listening : R.string.pause_listening);
 		}
+		updateOperatorSummary();
 		if (paused) {
 			stopListening();
 			markSpeechAudioDiscontinuity();
@@ -3983,8 +3988,17 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private void updateOperatorSummary() {
+		if (operatorSummary == null) return;
+		String rx = listeningPaused ? "RX PAUSED" : "RX LISTENING";
+		String parrot = repeaterMode ? "PARROT ON" : "PARROT OFF";
+		String tx = (modemTxBusy || cwAudioTrack != null) ? "TX ACTIVE" : "TX IDLE";
+		operatorSummary.setText(rx + "  |  " + parrot + "  |  " + tx);
+	}
+
 	private void updateStopTransmissionButton() {
 		if (stopTxButton != null) stopTxButton.setVisibility(modemTxBusy || cwAudioTrack != null ? View.VISIBLE : View.GONE);
+		updateOperatorSummary();
 	}
 
 	private void stopCurrentTransmission() {
