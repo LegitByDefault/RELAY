@@ -2546,6 +2546,7 @@ public class MainActivity extends AppCompatActivity {
 				if (selected[1]) {
 					radioTranscriptHistory.clear(); radioTranscriptBuffer.setLength(0);
 					getPreferences(Context.MODE_PRIVATE).edit().remove("radioTranscriptHistory").apply();
+					deleteAutomaticTranscriptionExport();
 					if (radioTranscriptionText != null) radioTranscriptionText.setText(R.string.radio_transcription_waiting);
 					if (menu != null) {
 						menu.findItem(R.id.action_radio_transcription_recent).setEnabled(false);
@@ -3926,8 +3927,8 @@ public class MainActivity extends AppCompatActivity {
 		}
 		java.io.File file = new java.io.File(directory, "RELAY-Transcription-Session.txt");
 		try (java.io.FileOutputStream output = new java.io.FileOutputStream(file, false)) {
-			StringBuilder log = new StringBuilder("RELAY radio transcription session log\\n\\n");
-			for (String entry : radioTranscriptHistory) log.append(entry).append('\\n');
+			StringBuilder log = new StringBuilder("RELAY radio transcription session log\n\n");
+			for (String entry : radioTranscriptHistory) log.append(entry).append('\n');
 			output.write(log.toString().getBytes(StandardCharsets.UTF_8));
 		} catch (java.io.IOException failure) {
 			setStatus(getString(R.string.radio_transcription_auto_export_failed), true);
