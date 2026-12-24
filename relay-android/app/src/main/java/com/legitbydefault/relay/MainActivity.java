@@ -70,6 +70,7 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.NumberPicker;
 import android.widget.TextView;
+import android.widget.ScrollView;
 
 import com.legitbydefault.relay.databinding.ActivityMainBinding;
 import java.io.IOException;
@@ -2670,49 +2671,84 @@ public class MainActivity extends AppCompatActivity {
 
 	private void showQuickMessages() {
 		String[] choices = getQuickMessages();
-		AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_AlertDialog);
-		builder.setTitle(R.string.quick_messages);
-		if (choices.length == 0)
-			builder.setMessage(R.string.quick_messages_empty);
-		else
-			builder.setItems(choices, (dialog, which) -> composeMessage(choices[which]));
-		builder.setPositiveButton(R.string.edit, (dialog, which) -> editQuickMessages());
-		builder.setNegativeButton(R.string.close, null);
-		builder.show();
+		if (choices.length == 0) {
+			new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+				.setTitle(R.string.quick_messages).setMessage(R.string.quick_messages_empty)
+				.setPositiveButton(R.string.edit, (d, w) -> editQuickMessages())
+				.setNegativeButton(R.string.close, null).show();
+			return;
+		}
+		final int[] selected = {-1};
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.quick_messages)
+			.setSingleChoiceItems(choices, -1, (dialog, which) -> selected[0] = which)
+			.setPositiveButton(R.string.use_quick_message, (dialog, which) -> {
+				if (selected[0] >= 0 && selected[0] < choices.length) composeMessage(choices[selected[0]]);
+			})
+			.setNeutralButton(R.string.edit, (dialog, which) -> editQuickMessages())
+			.setNegativeButton(R.string.close, null).show();
+	}
+
+	private void styleRedCursor(EditText edit) {
+		if (Build.VERSION.SDK_INT >= 29) edit.setTextCursorDrawable(R.drawable.relay_text_cursor);
+	}
+
+	private void addQuickMessageEditorRow(LinearLayout rows, ArrayList<EditText> fields, String value) {
+		LinearLayout row = new LinearLayout(this);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		EditText phrase = new EditText(this);
+		phrase.setSingleLine(true);
+		phrase.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+		phrase.setHint(R.string.quick_message_hint_single);
+		phrase.setText(value);
+		styleRedCursor(phrase);
+		row.addView(phrase, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		Button remove = new Button(this);
+		remove.setText(R.string.remove);
+		remove.setOnClickListener(v -> { fields.remove(phrase); rows.removeView(row); });
+		row.addView(remove, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+		rows.addView(row);
+		fields.add(phrase);
 	}
 
 	private void editQuickMessages() {
-		EditText edit = new EditText(this);
-		edit.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
-		edit.setMinLines(6);
-		edit.setMaxLines(12);
-		edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-		edit.setHint(R.string.quick_messages_hint);
-		edit.setText(android.text.TextUtils.join("\n", getQuickMessages()));
-		AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_AlertDialog);
-		builder.setTitle(R.string.edit_quick_messages);
-		builder.setView(edit);
-		builder.setNegativeButton(R.string.cancel, null);
-		builder.setPositiveButton(R.string.save, (dialog, which) -> {
-			StringBuilder valid = new StringBuilder();
-			String[] lines = edit.getText().toString().split("\\r?\\n");
-			for (String line : lines) {
-				String phrase = line.trim();
-				if (phrase.isEmpty())
-					continue;
-				if (phrase.getBytes(StandardCharsets.UTF_8).length > 170) {
-					setStatus(getString(R.string.quick_message_too_long), true);
-					return;
-				}
-				if (valid.length() > 0)
-					valid.append('\n');
-				valid.append(phrase);
-			}
-			getPreferences(Context.MODE_PRIVATE).edit().putString("quickMessages", valid.toString()).apply();
+		LinearLayout panel = new LinearLayout(this);
+		panel.setOrientation(LinearLayout.VERTICAL);
+		int pad = (int) (16 * getResources().getDisplayMetrics().density);
+		panel.setPadding(pad, pad, pad, 0);
+		LinearLayout rows = new LinearLayout(this);
+		rows.setOrientation(LinearLayout.VERTICAL);
+		ArrayList<EditText> fields = new ArrayList<>();
+		for (String phrase : getQuickMessages()) addQuickMessageEditorRow(rows, fields, phrase);
+		ScrollView scroll = new ScrollView(this);
+		scroll.addView(rows);
+		panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+		Button add = new Button(this);
+		add.setText(R.string.add_quick_message);
+		add.setOnClickListener(v -> {
+			addQuickMessageEditorRow(rows, fields, "");
+			scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
 		});
-		builder.show();
+		panel.addView(add);
+		AlertDialog dialog = new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+			.setTitle(R.string.edit_quick_messages).setView(panel)
+			.setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.save, null).create();
+		dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+			StringBuilder saved = new StringBuilder();
+			for (EditText field : fields) {
+				String phrase = field.getText().toString().trim();
+				if (phrase.isEmpty()) continue;
+				if (phrase.getBytes(StandardCharsets.UTF_8).length > 170) {
+					field.setError(getString(R.string.quick_message_too_long)); return;
+				}
+				if (saved.length() > 0) saved.append('\\n');
+				saved.append(phrase.replace('\\n', ' '));
+			}
+			getPreferences(Context.MODE_PRIVATE).edit().putString("quickMessages", saved.toString()).apply();
+			dialog.dismiss();
+		}));
+		dialog.show();
 	}
-
 
 	private void insertGpsLocation(EditText edit) {
 		if (edit == null || edit != activeComposerEdit)
@@ -2832,6 +2868,8 @@ public class MainActivity extends AppCompatActivity {
 		EditText destination = view.findViewById(R.id.destination);
 		CheckBox requestAck = view.findViewById(R.id.request_ack);
 		activeComposerEdit = edit;
+		styleRedCursor(edit);
+		styleRedCursor(destination);
 		Button gps = view.findViewById(R.id.insert_gps);
 		gps.setOnClickListener(v -> insertGpsLocation(edit));
 		AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_AlertDialog);
@@ -3779,8 +3817,8 @@ public class MainActivity extends AppCompatActivity {
 
 	private void exportRadioTranscriptionHistory() {
 		if (radioTranscriptHistory.isEmpty()) { setStatus(getString(R.string.radio_transcription_empty), true); return; }
-		StringBuilder log = new StringBuilder("RELAY radio transcription session log\\n\\n");
-		for (String entry : radioTranscriptHistory) log.append(entry).append('\\n');
+		StringBuilder log = new StringBuilder("RELAY radio transcription session log\n\n");
+		for (String entry : radioTranscriptHistory) log.append(entry).append('\n');
 		saveTextDocument("RELAY-Transcription-Session.txt", log.toString());
 	}
 
