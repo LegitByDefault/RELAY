@@ -333,4 +333,15 @@ Message history and retained callsigns are stored in app data on your device. De
 	<string name="radio_transcription_auto_export_off">Automatic transcription TXT export disabled.</string>
 	<string name="radio_transcription_auto_export_failed">Could not write the automatic transcription TXT export.</string>
 	<string name="transmission_stopped_by_operator">Transmission stopped by operator.</string>
+	<string name="menu_output_sample_rate">Modem output sample rate</string>
+	<string name="menu_output_channel">Modem output channel</string>
+	<string name="menu_output_noise">Leading noise</string>
+	<string name="menu_output_header">Transmission header</string>
+	<string name="menu_output_device">Audio output device</string>
+	<string name="menu_input_sample_rate">Modem input sample rate</string>
+	<string name="menu_input_channel">Modem input channel</string>
+	<string name="menu_input_source">Audio input source</string>
+	<string name="menu_input_device">Audio input device</string>
+	<string name="menu_repeater_delay">Retransmission delay</string>
+	<string name="menu_repeater_debounce">Repeat suppression interval</string>
 </resources>
