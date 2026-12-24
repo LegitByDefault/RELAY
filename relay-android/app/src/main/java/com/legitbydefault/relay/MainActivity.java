@@ -2103,8 +2103,8 @@ public class MainActivity extends AppCompatActivity {
 		if (settingsCategoryButtons == null) return;
 		settingsCategoryButtons.removeAllViews();
 		String[][] rows = {
-			{"MESSAGES", "RECEIVE", "TRANSMIT", "REPEATER", "AUDIO / PTT"},
-			{"STATION", "PREFERENCES", "HELP", "ADVANCED"}
+			{"OPERATE", "MESSAGES", "RECEIVE", "REPEATER", "TRANSMIT"},
+			{"AUDIO / PTT", "STATION", "PREFERENCES", "HELP", "ADVANCED"}
 		};
 		for (String[] names : rows) {
 			LinearLayout row = new LinearLayout(this);
@@ -2134,6 +2134,7 @@ public class MainActivity extends AppCompatActivity {
 
 	private int[] categoryActionIds(String category) {
 		switch (category) {
+			case "OPERATE": return new int[]{R.id.action_listening_toggle,R.id.action_compose,R.id.action_ping,R.id.action_cw_id_now,R.id.action_enable_repeater_mode,R.id.action_disable_repeater_mode,R.id.action_radio_transcription_recent,R.id.action_cw_contacts_show};
 			case "MESSAGES": return new int[]{R.id.action_compose,R.id.action_ping,R.id.action_quick_messages,R.id.action_conversations,R.id.action_export_messages,R.id.action_clear_session,R.id.action_delete_messages};
 			case "RECEIVE": return new int[]{R.id.action_listening_toggle,R.id.action_cw_decoder_toggle,R.id.action_cw_decoder_pause,R.id.action_cw_decoder_clear,R.id.action_spoken_callsign_toggle,R.id.action_spoken_callsign_mode_select,R.id.action_radio_transcription_toggle,R.id.action_radio_transcription_auto_export,R.id.action_radio_transcription_recent,R.id.action_radio_transcription_export,R.id.action_radio_transcription_clear};
 			case "TRANSMIT": return new int[]{R.id.action_cw_id_settings,R.id.action_cw_id_now};
@@ -2296,6 +2297,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private String categoryTitle(String category) {
+		if ("OPERATE".equals(category)) return "Operating Controls";
 		if ("MESSAGES".equals(category)) return "Messaging";
 		if ("RECEIVE".equals(category)) return "Receive & Recognition";
 		if ("TRANSMIT".equals(category)) return "Transmit & CW ID";
