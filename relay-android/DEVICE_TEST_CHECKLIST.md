@@ -2,6 +2,14 @@
 
 Use this after installing a debug APK built from the commit being tested. Debug builds install as a separate `com.legitbydefault.relay.debug` package and display as RELAY TEST, so they can coexist with an existing RELAY installation without replacing its data. They are isolated test installs; settings and message history are not shared with the normal RELAY package. Record the commit SHA and APK SHA-256 with the results. CI tests are not hardware verification.
 
+## Operator-first controls and menu layout
+- [ ] The two-row category bar shows OPERATE, MESSAGES, RECEIVE, REPEATER, TRANSMIT, AUDIO / PTT, STATION, PREFERENCES, HELP, and ADVANCED without horizontal scrolling.
+- [ ] Operate opens a compact panel with listening, Compose, Ping, manual CW ID, Parrot Mode, recent transcription, and CW contacts.
+- [ ] The operator summary accurately tracks RX Listening/Paused, Parrot Mode On/Off, and TX Active/Idle while controls are changed and transmissions start/finish.
+- [ ] Single-choice settings use radio controls; independent toggles use checkboxes.
+- [ ] Audio / PTT is grouped into transmit audio, receive audio, push-to-talk, and diagnostics sections.
+- [ ] Disabled actions appear disabled and cannot be invoked.
+
 ## Installation and identity
 - [ ] Installs and launches without crashing.
 - [ ] Test build appears as RELAY TEST; About shows developer LegitByDefault and retained modem attribution. Confirm it is the separate .debug package and the existing RELAY app and its history remain installed.
