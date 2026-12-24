@@ -316,4 +316,5 @@ Message history and retained callsigns are stored in app data on your device. De
 	<string name="add_quick_message">Add message</string>
 	<string name="remove">Remove</string>
 	<string name="stop_tx">STOP TX</string>
+	<string name="transmission_cancelled">Transmission canceled by operator; automatic retries canceled.</string>
 </resources>
