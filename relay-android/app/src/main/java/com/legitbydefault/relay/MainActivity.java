@@ -2097,22 +2097,34 @@ public class MainActivity extends AppCompatActivity {
 	private void buildSettingsCategoryButtons() {
 		settingsCategoryButtons = findViewById(R.id.settingsCategoryButtons);
 		if (settingsCategoryButtons == null) return;
-		String[] names = {"MESSAGES", "RECEIVE", "TRANSMIT", "REPEATER", "AUDIO / PTT", "STATION", "PREFERENCES", "HELP", "ADVANCED"};
-		for (String name : names) {
-			Button button = new Button(this);
-			button.setText(name);
-			button.setAllCaps(false);
-			button.setTextSize(11);
-			button.setTextColor(Color.WHITE);
-			button.setMinWidth(0);
-			button.setMinHeight(0);
-			button.setPadding(10, 2, 10, 2);
-			button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55, 55, 55)));
-			LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, (int)(42 * getResources().getDisplayMetrics().density));
-			params.setMargins(3, 0, 3, 0);
-			settingsCategoryButtons.addView(button, params);
-			button.setOnClickListener(v -> showSettingsCategory(name));
+		settingsCategoryButtons.removeAllViews();
+		String[][] rows = {
+			{"MESSAGES", "RECEIVE", "TRANSMIT", "REPEATER", "AUDIO / PTT"},
+			{"STATION", "PREFERENCES", "HELP", "ADVANCED"}
+		};
+		for (String[] names : rows) {
+			LinearLayout row = new LinearLayout(this);
+			row.setOrientation(LinearLayout.HORIZONTAL);
+			row.setGravity(android.view.Gravity.CENTER);
+			for (String name : names) {
+				Button button = new Button(this);
+				button.setText(name);
+				button.setAllCaps(false);
+				button.setTextSize(10);
+				button.setTextColor(Color.WHITE);
+				button.setMinWidth(0);
+				button.setMinHeight(0);
+				button.setPadding(3, 0, 3, 0);
+				button.setSingleLine(true);
+				button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55, 55, 55)));
+				LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+					(int)(38 * getResources().getDisplayMetrics().density), 1f);
+				params.setMargins(2, 2, 2, 2);
+				row.addView(button, params);
+				button.setOnClickListener(v -> showSettingsCategory(name));
+			}
+			settingsCategoryButtons.addView(row, new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 		}
 	}
 
@@ -2232,13 +2244,20 @@ public class MainActivity extends AppCompatActivity {
 				action.setText(title);
 				action.setAllCaps(false);
 				action.setTextColor(Color.WHITE);
-				action.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+				action.setGravity(android.view.Gravity.CENTER);
+				action.setTextSize(12);
+				action.setMinWidth(0);
+				action.setMinHeight(0);
+				action.setPadding((int)(10 * getResources().getDisplayMetrics().density), 0,
+					(int)(10 * getResources().getDisplayMetrics().density), 0);
+				action.setMaxWidth((int)(240 * getResources().getDisplayMetrics().density));
 				action.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(48,48,48)));
 				action.setOnClickListener(v -> {
 					dialogDismissForAction(v);
 					onOptionsItemSelected(item);
 				});
-				row.addView(action, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+				row.addView(action, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+					(int)(42 * getResources().getDisplayMetrics().density)));
 			}
 			TextView description = new TextView(this);
 			description.setText(settingDescription(id));
@@ -2259,6 +2278,12 @@ public class MainActivity extends AppCompatActivity {
 			.create();
 		categoryDialog = dialog;
 		dialog.show();
+		if (dialog.getWindow() != null) {
+			int screenWidth = getResources().getDisplayMetrics().widthPixels;
+			dialog.getWindow().setLayout(Math.min((int)(screenWidth * 0.88f),
+				(int)(440 * getResources().getDisplayMetrics().density)),
+				ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
 	}
 
 	private AlertDialog categoryDialog;
