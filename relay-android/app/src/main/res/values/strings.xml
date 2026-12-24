@@ -315,4 +315,5 @@ Message history and retained callsigns are stored in app data on your device. De
 	<string name="quick_message_hint_single">Enter one quick message</string>
 	<string name="add_quick_message">Add message</string>
 	<string name="remove">Remove</string>
+	<string name="stop_tx">STOP TX</string>
 </resources>
