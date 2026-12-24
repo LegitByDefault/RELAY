@@ -26,11 +26,13 @@
 <item
 		android:id="@+id/action_export_messages"
 		android:title="@string/export_messages" />
+<item android:id="@+id/action_clear_session" android:title="@string/clear_session" />
 </menu></item>
 <item android:title="@string/menu_receive"><menu>
 <item android:title="@string/spoken_callsign_title">
 		<menu>
 			<item android:id="@+id/action_spoken_callsign_toggle" android:title="@string/spoken_callsign_enable" android:checkable="true" />
+			<item android:id="@+id/action_spoken_callsign_mode_select" android:title="@string/spoken_callsign_mode_select" />
 			<item android:title="@string/spoken_callsign_mode">
 				<menu>
 					<group android:checkableBehavior="single">
