@@ -133,8 +133,11 @@ public class MainActivity extends AppCompatActivity {
 	private volatile boolean spokenCallsignEnabled;
 	private volatile boolean radioTranscriptionEnabled;
 	private TextView radioTranscriptionText;
+	private TextView radioTranscriptionTitle;
 	private View radioTranscriptionPanel;
 	private final StringBuilder radioTranscriptBuffer = new StringBuilder();
+	private final ArrayList<String> radioTranscriptHistory = new ArrayList<>();
+	private static final int RADIO_TRANSCRIPT_HISTORY_LIMIT = 2000;
 	private volatile boolean spokenCallsignStarting;
 	private volatile long spokenRuntimeGeneration;
 	private volatile CallsignRecognizer.Mode spokenCallsignMode = CallsignRecognizer.Mode.UNKNOWN;
@@ -420,6 +423,7 @@ public class MainActivity extends AppCompatActivity {
 		pendingTxRequestAck = false;
 		pendingTxControl = false;
 		pendingTxRetryId = null;
+		setStatus(getString(listeningPaused ? R.string.listening_paused : R.string.listening));
 		handler.postDelayed(() -> {
 			if (!activityResumed) return;
 			// Schedule the normal retry scan first. If CW arbitration discovers
@@ -700,10 +704,10 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void setStatus(String str, boolean tmp) {
-		if (statusTimer != null)
-			handler.removeCallbacks(statusTimer);
+		if (statusTimer != null) handler.removeCallbacks(statusTimer);
 		if (tmp) {
-			statusTimer = () -> status.setText(prevStatus);
+			final String restore = prevStatus == null ? getString(R.string.listening_paused) : prevStatus;
+			statusTimer = () -> status.setText(restore);
 			handler.postDelayed(statusTimer, 10000);
 		} else {
 			prevStatus = str;
@@ -1447,8 +1451,24 @@ public class MainActivity extends AppCompatActivity {
 		startCwCountdown();
 		setContentView(binding.getRoot());
 		if (getSupportActionBar() != null) getSupportActionBar().setDisplayShowTitleEnabled(false);
+		Button qraCwidButton = findViewById(R.id.qraCwidButton);
+		if (qraCwidButton != null) qraCwidButton.setOnClickListener(v -> sendManualCwId());
+		TextView relayWordmark = findViewById(R.id.relayWordmark);
+		if (relayWordmark != null) {
+			android.text.SpannableString wordmark = new android.text.SpannableString("RELAY");
+			wordmark.setSpan(new android.text.style.ForegroundColorSpan(ContextCompat.getColor(this, R.color.white)), 0, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			wordmark.setSpan(new android.text.style.ForegroundColorSpan(ContextCompat.getColor(this, R.color.red)), 2, 5, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			wordmark.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, 5, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			relayWordmark.setText(wordmark);
+		}
 		radioTranscriptionPanel = findViewById(R.id.radioTranscriptionPanel);
 		radioTranscriptionText = findViewById(R.id.radioTranscriptionText);
+		radioTranscriptionTitle = findViewById(R.id.radioTranscriptionTitle);
+		String savedTranscriptHistory = cwPrefs.getString("radioTranscriptHistory", "");
+		if (!savedTranscriptHistory.isEmpty()) for (String entry : savedTranscriptHistory.split("\\n")) if (!entry.trim().isEmpty()) radioTranscriptHistory.add(entry);
+		if (radioTranscriptionTitle != null) radioTranscriptionTitle.setOnClickListener(v -> showRecentTranscriptions());
+		if (radioTranscriptionText != null) radioTranscriptionText.setOnClickListener(v -> showRecentTranscriptions());
+		if (radioTranscriptionPanel != null) radioTranscriptionPanel.setOnClickListener(v -> showRecentTranscriptions());
 		if (radioTranscriptionPanel != null) radioTranscriptionPanel.setVisibility(radioTranscriptionEnabled ? View.VISIBLE : View.GONE);
 		if (radioTranscriptionEnabled && radioTranscriptionText != null) radioTranscriptionText.setText(R.string.radio_transcription_waiting);
 		setStatus(getString(R.string.listening_paused));
@@ -2001,6 +2021,9 @@ public class MainActivity extends AppCompatActivity {
 		menu.findItem(R.id.action_cw_contacts_auto).setChecked(cwAutoRetainContacts);
 		menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(spokenCallsignEnabled);
 		menu.findItem(R.id.action_radio_transcription_toggle).setChecked(radioTranscriptionEnabled);
+		menu.findItem(R.id.action_radio_transcription_recent).setEnabled(!radioTranscriptHistory.isEmpty());
+		menu.findItem(R.id.action_radio_transcription_export).setEnabled(!radioTranscriptHistory.isEmpty());
+		menu.findItem(R.id.action_radio_transcription_clear).setEnabled(!radioTranscriptHistory.isEmpty());
 		SharedPreferences displayPreferences = getPreferences(Context.MODE_PRIVATE);
 		boolean callsignLookupInApp = displayPreferences.getBoolean("callsignLookupInApp", true);
 		menu.findItem(R.id.action_callsign_result_in_app).setChecked(callsignLookupInApp);
@@ -2038,6 +2061,9 @@ public class MainActivity extends AppCompatActivity {
 			setRadioTranscriptionEnabled(!radioTranscriptionEnabled);
 			return true;
 		}
+		if (id == R.id.action_radio_transcription_recent) { showRecentTranscriptions(); return true; }
+		if (id == R.id.action_radio_transcription_export) { exportRadioTranscriptionHistory(); return true; }
+		if (id == R.id.action_radio_transcription_clear) { confirmClearRadioTranscriptionHistory(); return true; }
 		if (id == R.id.action_spoken_callsign_toggle) {
 			if (spokenCallsignEnabled) setSpokenCallsignEnabled(false);
 			else requestSpokenCallsignEnable();
@@ -2083,16 +2109,7 @@ public class MainActivity extends AppCompatActivity {
 			return true;
 		}
 		if (id == R.id.action_cw_id_settings) { showCwIdSettings(); return true; }
-		if (id == R.id.action_cw_id_now) {
-			cwManualPending = true;
-			if (!modemTxBusy && !decoderBusy && cwAudioTrack == null
-					&& pendingControlPackets.isEmpty() && pendingRetries.isEmpty()) {
-				startCwIdNow();
-			} else {
-				setStatus(getString(R.string.cw_id_queued), true);
-			}
-			return true;
-		}
+		if (id == R.id.action_cw_id_now) { sendManualCwId(); return true; }
 		if (id == R.id.action_ping) {
 			transmitMessage("");
 			return true;
@@ -3425,6 +3442,12 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private void sendManualCwId() {
+		cwManualPending = true;
+		if (!modemTxBusy && !decoderBusy && cwAudioTrack == null && pendingControlPackets.isEmpty() && pendingRetries.isEmpty()) startCwIdNow();
+		else setStatus(getString(R.string.cw_id_queued), true);
+	}
+
 	private void startCwCountdown() {
 		cwTimer = new Runnable() {
 			@Override public void run() {
@@ -3702,8 +3725,20 @@ public class MainActivity extends AppCompatActivity {
 	private void appendRadioTranscript(String transcript) {
 		if (!radioTranscriptionEnabled || transcript == null || transcript.trim().isEmpty()
 				|| radioTranscriptionText == null) return;
+		String finalized = transcript.trim().replace('\n', ' ');
+		String timestamped = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()) + " - " + finalized;
+		radioTranscriptHistory.add(timestamped);
+		while (radioTranscriptHistory.size() > RADIO_TRANSCRIPT_HISTORY_LIMIT) radioTranscriptHistory.remove(0);
+		StringBuilder saved = new StringBuilder();
+		for (String entry : radioTranscriptHistory) { if (saved.length() > 0) saved.append('\n'); saved.append(entry); }
+		getPreferences(Context.MODE_PRIVATE).edit().putString("radioTranscriptHistory", saved.toString()).apply();
+		if (menu != null) {
+			menu.findItem(R.id.action_radio_transcription_recent).setEnabled(true);
+			menu.findItem(R.id.action_radio_transcription_export).setEnabled(true);
+			menu.findItem(R.id.action_radio_transcription_clear).setEnabled(true);
+		}
 		if (radioTranscriptBuffer.length() > 0) radioTranscriptBuffer.append('\n');
-		radioTranscriptBuffer.append(transcript.trim());
+		radioTranscriptBuffer.append(finalized);
 		// Keep the most recent five finalized utterances visible; older text
 		// is intentionally discarded because this panel is a live scratch area.
 		int lineBreaks = 0;
@@ -3718,6 +3753,47 @@ public class MainActivity extends AppCompatActivity {
 		if (radioTranscriptBuffer.length() > 1200)
 			radioTranscriptBuffer.delete(0, radioTranscriptBuffer.length() - 1200);
 		radioTranscriptionText.setText(radioTranscriptBuffer.toString());
+	}
+
+	private String recentTranscriptionText(int limit) {
+		StringBuilder text = new StringBuilder();
+		int start = Math.max(0, radioTranscriptHistory.size() - limit);
+		for (int i = start; i < radioTranscriptHistory.size(); i++) { if (text.length() > 0) text.append('\n'); text.append(radioTranscriptHistory.get(i)); }
+		return text.toString();
+	}
+
+	private void showRecentTranscriptions() {
+		if (radioTranscriptHistory.isEmpty()) { showTextPage(getString(R.string.radio_transcription_recent), getString(R.string.radio_transcription_empty)); return; }
+		TextView content = new TextView(this);
+		int pad = (int) (16 * getResources().getDisplayMetrics().density);
+		content.setPadding(pad, pad, pad, pad);
+		content.setTextColor(ContextCompat.getColor(this, R.color.white));
+		content.setTextSize(14);
+		content.setTextIsSelectable(true);
+		content.setText(recentTranscriptionText(25));
+		ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.addView(content);
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog).setTitle(R.string.radio_transcription_recent)
+			.setView(scroll).setPositiveButton(R.string.close, null)
+			.setNeutralButton(R.string.export_messages, (d, w) -> exportRadioTranscriptionHistory()).show();
+	}
+
+	private void exportRadioTranscriptionHistory() {
+		if (radioTranscriptHistory.isEmpty()) { setStatus(getString(R.string.radio_transcription_empty), true); return; }
+		StringBuilder log = new StringBuilder("RELAY radio transcription session log\\n\\n");
+		for (String entry : radioTranscriptHistory) log.append(entry).append('\\n');
+		saveTextDocument("RELAY-Transcription-Session.txt", log.toString());
+	}
+
+	private void confirmClearRadioTranscriptionHistory() {
+		new AlertDialog.Builder(this, R.style.Theme_AlertDialog).setTitle(R.string.radio_transcription_clear)
+			.setMessage(R.string.radio_transcription_clear_prompt).setNegativeButton(R.string.cancel, null)
+			.setPositiveButton(R.string.clear, (d, w) -> {
+				radioTranscriptHistory.clear(); radioTranscriptBuffer.setLength(0);
+				getPreferences(Context.MODE_PRIVATE).edit().remove("radioTranscriptHistory").apply();
+				if (radioTranscriptionText != null) radioTranscriptionText.setText(R.string.radio_transcription_waiting);
+				if (menu != null) { menu.findItem(R.id.action_radio_transcription_recent).setEnabled(false); menu.findItem(R.id.action_radio_transcription_export).setEnabled(false); menu.findItem(R.id.action_radio_transcription_clear).setEnabled(false); }
+				setStatus(getString(R.string.radio_transcription_cleared), true);
+			}).show();
 	}
 
 	private void setRadioTranscriptionEnabled(boolean enabled) {
