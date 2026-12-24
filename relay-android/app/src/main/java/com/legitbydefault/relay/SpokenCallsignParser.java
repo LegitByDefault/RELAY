@@ -115,6 +115,13 @@ final class SpokenCallsignParser {
         for (int i = 0; i < tokens.size(); i++) {
             String token = tokens.get(i);
             String decoded = SPOKEN_CHARACTERS.get(token);
+            // Some US-English speech models transcribe the spoken digit "four"
+            // as the homophone "for". Accept that spelling only in the final
+            // numeric portion of a four-letter GMRS candidate.
+            if (decoded == null && "FOR".equals(token) && run.length() == 4
+                    && run.toString().matches("[A-Z]{4}")
+                    && (mode == CallsignRecognizer.Mode.GMRS || mode == CallsignRecognizer.Mode.UNKNOWN))
+                decoded = "4";
             if (decoded == null && token.matches("[A-Z0-9]")) decoded = token;
             // Preserve an unspelled GMRS prefix only when an actual three-digit
             // spoken suffix follows it. Ordinary words such as HELP are not prefixes.
