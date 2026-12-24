@@ -86,7 +86,7 @@ jobs:
       - name: Verify bundled offline speech model
         working-directory: relay-android
         run: |
-          apk="app/build/outputs/apk/debug/RELAY-1.25-debug.apk"
+          apk="app/build/outputs/apk/debug/RELAY-1.26-debug.apk"
           test -f "$apk"
           expected="30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
           actual="$(unzip -p "$apk" assets/speech-model.zip | sha256sum | cut -d' ' -f1)"
