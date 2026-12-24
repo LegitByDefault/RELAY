@@ -114,6 +114,7 @@ public class MainActivity extends AppCompatActivity {
 	private int[] spectrumPixels, spectrogramPixels;
 	private ImageView spectrumView, spectrogramView;
 	private TextView status;
+	private Button stopTxButton;
 	private AudioRecord audioRecord;
 	private volatile AudioTrack audioTrack;
 	private AudioTrack cwAudioTrack;
@@ -416,6 +417,7 @@ public class MainActivity extends AppCompatActivity {
 			persistDeliveryTracker();
 		}
 		modemTxBusy = false;
+		updateStopTransmissionButton();
 		repeaterTransmissionActive = false;
 		pendingTxText = null;
 		pendingTxPacket = null;
@@ -1055,6 +1057,7 @@ public class MainActivity extends AppCompatActivity {
 		try { if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.stop(); } catch (Exception ignored) { }
 		try { track.release(); } catch (Exception ignored) { }
 		if (cwAudioTrack == track) cwAudioTrack = null;
+		updateStopTransmissionButton();
 	}
 
 	private void abortCwForAudioOutputLoss() {
@@ -1454,6 +1457,9 @@ public class MainActivity extends AppCompatActivity {
 		if (getSupportActionBar() != null) getSupportActionBar().setDisplayShowTitleEnabled(false);
 		Button qraCwidButton = findViewById(R.id.qraCwidButton);
 		if (qraCwidButton != null) qraCwidButton.setOnClickListener(v -> sendManualCwId());
+		stopTxButton = findViewById(R.id.stopTxButton);
+		if (stopTxButton != null) stopTxButton.setOnClickListener(v -> stopCurrentTransmission());
+		updateStopTransmissionButton();
 		TextView relayWordmark = findViewById(R.id.relayWordmark);
 		if (relayWordmark != null) {
 			android.text.SpannableString wordmark = new android.text.SpannableString("RELAY");
@@ -3020,6 +3026,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 		}
 		modemTxBusy = true;
+		updateStopTransmissionButton();
 		txDrainPending = false;
 		txMarkerReached = false;
 		txFramesWritten = (audioTrack.getPlaybackHeadPosition() & 0xFFFFFFFFL);
@@ -3437,6 +3444,7 @@ public class MainActivity extends AppCompatActivity {
 						try { track.stop(); } catch (IllegalStateException ignored) { }
 						try { track.release(); } catch (IllegalStateException ignored) { }
 						cwAudioTrack = null;
+						updateStopTransmissionButton();
 						cwMarkerFrames = 0;
 						applyAudioOutputRoute(false);
 						cwActiveManual = false;
@@ -3461,6 +3469,7 @@ public class MainActivity extends AppCompatActivity {
 				@Override public void onPeriodicNotification(AudioTrack track) { }
 			});
 			cwAudioTrack.play();
+			updateStopTransmissionButton();
 			if (!awaitSelectedAudioOutput(cwAudioTrack, 200L))
 				throw new IllegalStateException("Selected audio output was not confirmed");
 			if (!beginExternalPtt()) throw new IllegalStateException("External PTT is unavailable");
@@ -3475,9 +3484,19 @@ public class MainActivity extends AppCompatActivity {
 			cwManualPending = cwManualPending || cwActiveManual;
 			cwActiveManual = false;
 			cwMarkerFrames = 0;
+			updateStopTransmissionButton();
 			setStatus(getString(R.string.cw_id_audio_error), true);
 			resumeListeningOrControl();
 		}
+	}
+
+	private void updateStopTransmissionButton() {
+		if (stopTxButton != null) stopTxButton.setVisibility(modemTxBusy || cwAudioTrack != null ? View.VISIBLE : View.GONE);
+	}
+
+	private void stopCurrentTransmission() {
+		if (modemTxBusy && audioTrack != null) { abortModemTransmissionOnMainThread(audioTrack); return; }
+		if (cwAudioTrack != null) { stopCwForInterruption(); updateStopTransmissionButton(); if (activityResumed) resumeListeningOrControl(); }
 	}
 
 	private void sendManualCwId() {
