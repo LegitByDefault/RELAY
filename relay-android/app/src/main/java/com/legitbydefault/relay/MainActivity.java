@@ -1343,7 +1343,7 @@ public class MainActivity extends AppCompatActivity {
 				int dotColor = 0;
 				if (entry.contains(getString(R.string.delivery_confirmed)))
 					dotColor = Color.rgb(76, 175, 80);
-				else if (entry.contains(getString(R.string.delivery_expired)))
+				else if (entry.contains(getString(R.string.delivery_expired).split("%")[0].trim()))
 					dotColor = ContextCompat.getColor(MainActivity.this, R.color.red);
 				else if (entry.contains(getString(R.string.received)))
 					dotColor = ContextCompat.getColor(MainActivity.this, R.color.white);
