@@ -1,345 +1,158 @@
-<menu xmlns:android="http://schemas.android.com/apk/res/android"
-	xmlns:app="http://schemas.android.com/apk/res-auto"
-	xmlns:tools="http://schemas.android.com/tools"
-	tools:context="com.legitbydefault.relay.MainActivity">
-<item android:id="@+id/action_listening_toggle" android:title="@string/resume_listening" android:checkable="true" />
-<item
-		android:id="@+id/action_ping"
-		android:icon="@drawable/ic_baseline_notifications_none_24"
-		android:title="@string/ping"
-		app:iconTint="@color/tint"
-		app:showAsAction="always|withText"
-		tools:ignore="AlwaysShowAction" />
-<item
-		android:id="@+id/action_compose"
-		android:icon="@drawable/ic_baseline_chat_bubble_outline_24"
-		android:title="@string/compose"
-		app:iconTint="@color/tint"
-		app:showAsAction="always|withText" />
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:tools="http://schemas.android.com/tools" tools:context="com.legitbydefault.relay">
+<item android:id="@+id/action_listening_toggle" android:title="@string/resume_listening" android:checkable="true"/>
+<item android:id="@+id/action_ping" android:icon="@drawable/ic_baseline_notifications_none_24" android:title="@string/ping" app:iconTint="@color/tint" app:showAsAction="always|withText" tools:ignore="AlwaysShowAction"/>
+<item android:id="@+id/action_compose" android:icon="@drawable/ic_baseline_chat_bubble_outline_24" android:title="@string/compose" app:iconTint="@color/tint" app:showAsAction="always|withText"/>
 <item android:title="@string/menu_messaging"><menu>
-<item
-		android:id="@+id/action_conversations"
-		android:title="@string/conversations" />
-<item
-		android:id="@+id/action_quick_messages"
-		android:title="@string/quick_messages" />
-<item
-		android:id="@+id/action_export_messages"
-		android:title="@string/export_messages" />
-<item android:id="@+id/action_clear_session" android:title="@string/clear_session" />
+<item android:id="@+id/action_conversations" android:title="@string/conversations"/>
+<item android:id="@+id/action_quick_messages" android:title="@string/quick_messages"/>
+<item android:id="@+id/action_export_messages" android:title="@string/export_messages"/>
+<item android:id="@+id/action_clear_session" android:title="@string/clear_session"/>
 </menu></item>
 <item android:title="@string/menu_receive"><menu>
-<item android:title="@string/spoken_callsign_title">
-		<menu>
-			<item android:id="@+id/action_spoken_callsign_toggle" android:title="@string/spoken_callsign_enable" android:checkable="true" />
-			<item android:id="@+id/action_spoken_callsign_mode_select" android:title="@string/spoken_callsign_mode_select" />
-			<item android:title="@string/spoken_callsign_mode">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item android:id="@+id/action_spoken_callsign_mode_ham" android:title="@string/spoken_callsign_mode_ham" />
-						<item android:id="@+id/action_spoken_callsign_mode_gmrs" android:title="@string/spoken_callsign_mode_gmrs" />
-						<item android:id="@+id/action_spoken_callsign_mode_unknown" android:title="@string/spoken_callsign_mode_unknown" />
-					</group>
-				</menu>
-			</item>
-		</menu>
-	</item>
-<item android:title="@string/cw_decoder_settings"><menu><item android:id="@+id/action_cw_decoder_toggle" android:title="@string/cw_decoder_enable" android:checkable="true" />
-			<item android:id="@+id/action_cw_decoder_pause" android:title="@string/cw_decoder_pause" android:checkable="true" /><item android:id="@+id/action_cw_contacts_auto" android:title="@string/cw_contacts_auto" android:checkable="true" /><item android:id="@+id/action_cw_contacts_show" android:title="@string/cw_contacts" /><item android:id="@+id/action_cw_contacts_clear" android:title="@string/cw_contacts_clear" /><item android:id="@+id/action_cw_decoder_clear" android:title="@string/cw_decoder_clear" /></menu></item>
-<item android:title="@string/radio_transcription_title"><menu><item android:id="@+id/action_radio_transcription_toggle" android:title="@string/radio_transcription_toggle" android:checkable="true" />
-<item android:id="@+id/action_radio_transcription_auto_export" android:title="@string/radio_transcription_auto_export" android:checkable="true" /><item android:id="@+id/action_radio_transcription_recent" android:title="@string/radio_transcription_recent" /><item android:id="@+id/action_radio_transcription_export" android:title="@string/radio_transcription_export" /><item android:id="@+id/action_radio_transcription_clear" android:title="@string/radio_transcription_clear" /></menu></item>
+<item android:title="@string/spoken_callsign_title"><menu>
+<item android:id="@+id/action_spoken_callsign_toggle" android:title="@string/spoken_callsign_enable" android:checkable="true"/>
+<item android:id="@+id/action_spoken_callsign_mode_select" android:title="@string/spoken_callsign_mode_select"/>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_spoken_callsign_mode_ham" android:title="@string/spoken_callsign_mode_ham"/>
+<item android:id="@+id/action_spoken_callsign_mode_gmrs" android:title="@string/spoken_callsign_mode_gmrs"/>
+<item android:id="@+id/action_spoken_callsign_mode_unknown" android:title="@string/spoken_callsign_mode_unknown"/>
+</group></menu></item>
+<item android:title="@string/cw_decoder_settings"><menu>
+<item android:id="@+id/action_cw_decoder_toggle" android:title="@string/cw_decoder_enable" android:checkable="true"/>
+<item android:id="@+id/action_cw_decoder_pause" android:title="@string/cw_decoder_pause" android:checkable="true"/>
+<item android:id="@+id/action_cw_contacts_auto" android:title="@string/cw_contacts_auto" android:checkable="true"/>
+<item android:id="@+id/action_cw_contacts_show" android:title="@string/cw_contacts"/>
+<item android:id="@+id/action_cw_contacts_clear" android:title="@string/cw_contacts_clear"/>
+<item android:id="@+id/action_cw_decoder_clear" android:title="@string/cw_decoder_clear"/>
+</menu></item>
+<item android:title="@string/radio_transcription_title"><menu>
+<item android:id="@+id/action_radio_transcription_toggle" android:title="@string/radio_transcription_toggle" android:checkable="true"/>
+<item android:id="@+id/action_radio_transcription_auto_export" android:title="@string/radio_transcription_auto_export" android:checkable="true"/>
+<item android:id="@+id/action_radio_transcription_recent" android:title="@string/radio_transcription_recent"/>
+<item android:id="@+id/action_radio_transcription_export" android:title="@string/radio_transcription_export"/>
+<item android:id="@+id/action_radio_transcription_clear" android:title="@string/radio_transcription_clear"/>
+</menu></item>
 </menu></item>
 <item android:title="@string/menu_transmit"><menu>
-<item android:title="@string/cw_id_settings"><menu><item android:id="@+id/action_cw_id_settings" android:title="@string/cw_id_configure" /><item android:id="@+id/action_cw_id_now" android:title="@string/cw_id_send_now" /></menu></item>
-</menu></item>
-<item android:title="@string/menu_audio"><menu>
-<item android:title="@string/encoder_settings">
-		<menu>
-			<item android:title="@string/sample_rate">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item
-							android:id="@+id/action_set_output_rate_8000"
-							android:title="@string/rate_8000" />
-						<item
-							android:id="@+id/action_set_output_rate_16000"
-							android:title="@string/rate_16000" />
-						<item
-							android:id="@+id/action_set_output_rate_32000"
-							android:title="@string/rate_32000" />
-						<item
-							android:id="@+id/action_set_output_rate_44100"
-							android:title="@string/rate_44100" />
-						<item
-							android:id="@+id/action_set_output_rate_48000"
-							android:title="@string/rate_48000" />
-					</group>
-				</menu>
-			</item>
-			<item android:title="@string/channel_select">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item
-							android:id="@+id/action_set_output_channel_default"
-							android:title="@string/channel_default" />
-						<item
-							android:id="@+id/action_set_output_channel_first"
-							android:title="@string/channel_first" />
-						<item
-							android:id="@+id/action_set_output_channel_second"
-							android:title="@string/channel_second" />
-						<item
-							android:id="@+id/action_set_output_channel_analytic"
-							android:title="@string/channel_analytic" />
-					</group>
-				</menu>
-			</item>
-			<item android:title="@string/leading_noise">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item
-							android:id="@+id/action_disable_noise"
-							android:title="@string/disable" />
-						<item
-							android:id="@+id/action_set_noise_quarter_second"
-							android:title="@string/quarter_second" />
-						<item
-							android:id="@+id/action_set_noise_half_second"
-							android:title="@string/half_second" />
-						<item
-							android:id="@+id/action_set_noise_one_second"
-							android:title="@string/one_second" />
-						<item
-							android:id="@+id/action_set_noise_two_seconds"
-							android:title="@string/two_seconds" />
-						<item
-							android:id="@+id/action_set_noise_four_seconds"
-							android:title="@string/four_seconds" />
-					</group>
-				</menu>
-			</item>
-			<item android:title="@string/fancy_header">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item
-							android:id="@+id/action_enable_fancy_header"
-							android:title="@string/enable" />
-						<item
-							android:id="@+id/action_disable_fancy_header"
-							android:title="@string/disable" />
-					</group>
-				</menu>
-			</item>
-			<item
-				android:id="@+id/action_set_carrier_frequency"
-				android:title="@string/carrier_frequency" />
-		</menu>
-	</item>
-<item android:title="@string/decoder_settings">
-		<menu>
-			<item android:title="@string/sample_rate">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item
-							android:id="@+id/action_set_record_rate_8000"
-							android:title="@string/rate_8000" />
-						<item
-							android:id="@+id/action_set_record_rate_16000"
-							android:title="@string/rate_16000" />
-						<item
-							android:id="@+id/action_set_record_rate_32000"
-							android:title="@string/rate_32000" />
-						<item
-							android:id="@+id/action_set_record_rate_44100"
-							android:title="@string/rate_44100" />
-						<item
-							android:id="@+id/action_set_record_rate_48000"
-							android:title="@string/rate_48000" />
-					</group>
-				</menu>
-			</item>
-			<item android:title="@string/channel_select">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item
-							android:id="@+id/action_set_record_channel_default"
-							android:title="@string/channel_default" />
-						<item
-							android:id="@+id/action_set_record_channel_first"
-							android:title="@string/channel_first" />
-						<item
-							android:id="@+id/action_set_record_channel_second"
-							android:title="@string/channel_second" />
-						<item
-							android:id="@+id/action_set_record_channel_summation"
-							android:title="@string/channel_summation" />
-						<item
-							android:id="@+id/action_set_record_channel_analytic"
-							android:title="@string/channel_analytic" />
-					</group>
-				</menu>
-			</item>
-			<item android:title="@string/audio_source">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item
-							android:id="@+id/action_set_source_default"
-							android:title="@string/source_default" />
-						<item
-							android:id="@+id/action_set_source_microphone"
-							android:title="@string/source_microphone" />
-						<item
-							android:id="@+id/action_set_source_camcorder"
-							android:title="@string/source_camcorder" />
-						<item
-							android:id="@+id/action_set_source_voice_recognition"
-							android:title="@string/source_voice_recognition" />
-						<item
-							android:id="@+id/action_set_source_unprocessed"
-							android:title="@string/source_unprocessed" />
-					</group>
-				</menu>
-			</item>
-			<item android:title="@string/audio_input_device">
-				<menu><group android:checkableBehavior="single">
-					<item android:id="@+id/action_input_route_auto" android:title="@string/audio_route_auto" />
-					<item android:id="@+id/action_input_route_wired" android:title="@string/audio_route_wired" />
-					<item android:id="@+id/action_input_route_usb" android:title="@string/audio_route_usb" />
-					<item android:id="@+id/action_input_route_builtin" android:title="@string/audio_route_builtin_input" />
-				</group></menu>
-			</item>
-			<item android:title="@string/audio_output_device">
-				<menu><group android:checkableBehavior="single">
-					<item android:id="@+id/action_output_route_auto" android:title="@string/audio_route_auto" />
-					<item android:id="@+id/action_output_route_wired" android:title="@string/audio_route_wired" />
-					<item android:id="@+id/action_output_route_usb" android:title="@string/audio_route_usb" />
-					<item android:id="@+id/action_output_route_builtin" android:title="@string/audio_route_builtin_output" />
-				</group></menu>
-			</item>
-			<item android:title="@string/ptt_control">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item android:id="@+id/action_ptt_off" android:title="@string/ptt_off" />
-						<item android:id="@+id/action_ptt_usb_rts" android:title="@string/ptt_usb_rts" />
-						<item android:id="@+id/action_ptt_usb_dtr" android:title="@string/ptt_usb_dtr" />
-					</group>
-					<item android:id="@+id/action_ptt_select_usb" android:title="@string/ptt_select_usb" />
-					<item android:id="@+id/action_ptt_invert" android:checkable="true" android:title="@string/ptt_invert" />
-				</menu>
-			</item>
-			<item
-				android:id="@+id/action_show_spectrum"
-				android:title="@string/spectrum_analyzer" />
-		</menu>
-	</item>
+<item android:id="@+id/action_cw_id_settings" android:title="@string/cw_id_configure"/>
+<item android:id="@+id/action_cw_id_now" android:title="@string/cw_id_send_now"/>
 </menu></item>
 <item android:title="@string/menu_radio"><menu>
-<item android:title="@string/repeater_mode">
-		<menu>
-			<group android:checkableBehavior="single">
-				<item
-					android:id="@+id/action_enable_repeater_mode"
-					android:title="@string/enable" />
-				<item
-					android:id="@+id/action_disable_repeater_mode"
-					android:title="@string/disable" />
-			</group>
-			<item android:title="@string/delay">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item
-							android:id="@+id/action_set_repeater_no_delay"
-							android:title="@string/no_delay" />
-						<item
-							android:id="@+id/action_set_repeater_delay_one_second"
-							android:title="@string/one_second" />
-						<item
-							android:id="@+id/action_set_repeater_delay_two_seconds"
-							android:title="@string/two_seconds" />
-						<item
-							android:id="@+id/action_set_repeater_delay_four_seconds"
-							android:title="@string/four_seconds" />
-						<item
-							android:id="@+id/action_set_repeater_delay_eight_seconds"
-							android:title="@string/eight_seconds" />
-					</group>
-				</menu>
-			</item>
-			<item
-				android:id="@+id/action_repeater_blocked_callsigns"
-				android:title="@string/repeater_blocked_callsigns" />
-			<item android:title="@string/debounce">
-				<menu>
-					<group android:checkableBehavior="single">
-						<item
-							android:id="@+id/action_set_repeater_allow_bouncing"
-							android:title="@string/allow_bouncing" />
-						<item
-							android:id="@+id/action_set_repeater_debounce_quarter_minute"
-							android:title="@string/quarter_minute" />
-						<item
-							android:id="@+id/action_set_repeater_debounce_half_minute"
-							android:title="@string/half_minute" />
-						<item
-							android:id="@+id/action_set_repeater_debounce_one_minute"
-							android:title="@string/one_minute" />
-						<item
-							android:id="@+id/action_set_repeater_debounce_two_minutes"
-							android:title="@string/two_minutes" />
-					</group>
-				</menu>
-			</item>
-		</menu>
-	</item>
+<item android:title="@string/repeater_mode"><menu>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_enable_repeater_mode" android:title="@string/enable"/>
+<item android:id="@+id/action_disable_repeater_mode" android:title="@string/disable"/>
+</group>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_set_repeater_no_delay" android:title="@string/no_delay"/>
+<item android:id="@+id/action_set_repeater_delay_one_second" android:title="@string/one_second"/>
+<item android:id="@+id/action_set_repeater_delay_two_seconds" android:title="@string/two_seconds"/>
+<item android:id="@+id/action_set_repeater_delay_four_seconds" android:title="@string/four_seconds"/>
+<item android:id="@+id/action_set_repeater_delay_eight_seconds" android:title="@string/eight_seconds"/>
+</group>
+<item android:id="@+id/action_repeater_blocked_callsigns" android:title="@string/repeater_blocked_callsigns"/>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_set_repeater_allow_bouncing" android:title="@string/allow_bouncing"/>
+<item android:id="@+id/action_set_repeater_debounce_quarter_minute" android:title="@string/quarter_minute"/>
+<item android:id="@+id/action_set_repeater_debounce_half_minute" android:title="@string/half_minute"/>
+<item android:id="@+id/action_set_repeater_debounce_one_minute" android:title="@string/one_minute"/>
+<item android:id="@+id/action_set_repeater_debounce_two_minutes" android:title="@string/two_minutes"/>
+</group></menu></item>
+</menu></item>
+<item android:title="@string/menu_audio"><menu>
+<item android:title="@string/encoder_settings"><menu>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_set_output_rate_8000" android:title="@string/rate_8000"/>
+<item android:id="@+id/action_set_output_rate_16000" android:title="@string/rate_16000"/>
+<item android:id="@+id/action_set_output_rate_32000" android:title="@string/rate_32000"/>
+<item android:id="@+id/action_set_output_rate_44100" android:title="@string/rate_44100"/>
+<item android:id="@+id/action_set_output_rate_48000" android:title="@string/rate_48000"/>
+</group>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_set_output_channel_default" android:title="@string/channel_default"/>
+<item android:id="@+id/action_set_output_channel_first" android:title="@string/channel_first"/>
+<item android:id="@+id/action_set_output_channel_second" android:title="@string/channel_second"/>
+<item android:id="@+id/action_set_output_channel_analytic" android:title="@string/channel_analytic"/>
+</group>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_disable_noise" android:title="@string/disable"/>
+<item android:id="@+id/action_set_noise_quarter_second" android:title="@string/quarter_second"/>
+<item android:id="@+id/action_set_noise_half_second" android:title="@string/half_second"/>
+<item android:id="@+id/action_set_noise_one_second" android:title="@string/one_second"/>
+<item android:id="@+id/action_set_noise_two_seconds" android:title="@string/two_seconds"/>
+<item android:id="@+id/action_set_noise_four_seconds" android:title="@string/four_seconds"/>
+</group>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_enable_fancy_header" android:title="@string/enable"/>
+<item android:id="@+id/action_disable_fancy_header" android:title="@string/disable"/>
+</group>
+<item android:id="@+id/action_set_carrier_frequency" android:title="@string/carrier_frequency"/>
+<item android:id="@+id/action_output_route_auto" android:title="@string/audio_route_auto"/>
+<item android:id="@+id/action_output_route_wired" android:title="@string/audio_route_wired"/>
+<item android:id="@+id/action_output_route_usb" android:title="@string/audio_route_usb"/>
+<item android:id="@+id/action_output_route_builtin" android:title="@string/audio_route_builtin_output"/>
+</menu></item>
+<item android:title="@string/decoder_settings"><menu>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_set_record_rate_8000" android:title="@string/rate_8000"/>
+<item android:id="@+id/action_set_record_rate_16000" android:title="@string/rate_16000"/>
+<item android:id="@+id/action_set_record_rate_32000" android:title="@string/rate_32000"/>
+<item android:id="@+id/action_set_record_rate_44100" android:title="@string/rate_44100"/>
+<item android:id="@+id/action_set_record_rate_48000" android:title="@string/rate_48000"/>
+</group>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_set_record_channel_default" android:title="@string/channel_default"/>
+<item android:id="@+id/action_set_record_channel_first" android:title="@string/channel_first"/>
+<item android:id="@+id/action_set_record_channel_second" android:title="@string/channel_second"/>
+<item android:id="@+id/action_set_record_channel_summation" android:title="@string/channel_summation"/>
+<item android:id="@+id/action_set_record_channel_analytic" android:title="@string/channel_analytic"/>
+</group>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_set_source_default" android:title="@string/source_default"/>
+<item android:id="@+id/action_set_source_microphone" android:title="@string/source_microphone"/>
+<item android:id="@+id/action_set_source_camcorder" android:title="@string/source_camcorder"/>
+<item android:id="@+id/action_set_source_voice_recognition" android:title="@string/source_voice_recognition"/>
+<item android:id="@+id/action_set_source_unprocessed" android:title="@string/source_unprocessed"/>
+</group>
+<item android:id="@+id/action_input_route_auto" android:title="@string/audio_route_auto"/>
+<item android:id="@+id/action_input_route_wired" android:title="@string/audio_route_wired"/>
+<item android:id="@+id/action_input_route_usb" android:title="@string/audio_route_usb"/>
+<item android:id="@+id/action_input_route_builtin" android:title="@string/audio_route_builtin_input"/>
+<item android:id="@+id/action_show_spectrum" android:title="@string/spectrum_analyzer"/>
+</menu></item>
+<item android:title="@string/ptt_control"><menu>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_ptt_off" android:title="@string/ptt_off"/>
+<item android:id="@+id/action_ptt_usb_rts" android:title="@string/ptt_usb_rts"/>
+<item android:id="@+id/action_ptt_usb_dtr" android:title="@string/ptt_usb_dtr"/>
+</group>
+<item android:id="@+id/action_ptt_select_usb" android:title="@string/ptt_select_usb"/>
+<item android:id="@+id/action_ptt_invert" android:checkable="true" android:title="@string/ptt_invert"/>
+</menu></item>
 </menu></item>
 <item android:title="@string/menu_contacts"><menu>
-<item android:id="@+id/action_callsign_lookup" android:title="@string/callsign_lookup" />
-<item android:title="@string/callsign_result_display">
-		<menu>
-			<group android:checkableBehavior="single">
-				<item android:id="@+id/action_callsign_result_in_app" android:title="@string/callsign_result_in_app" />
-				<item android:id="@+id/action_callsign_result_browser" android:title="@string/callsign_result_browser" />
-			</group>
-		</menu>
-	</item>
-</menu></item>
-<item android:title="@string/menu_station"><menu>
-<item
-		android:id="@+id/action_edit_call_sign"
-		android:title="@string/call_sign" />
+<item android:id="@+id/action_callsign_lookup" android:title="@string/callsign_lookup"/>
+<item android:title="@string/callsign_result_display"><menu>
+<group android:checkableBehavior="single">
+<item android:id="@+id/action_callsign_result_in_app" android:title="@string/callsign_result_in_app"/>
+<item android:id="@+id/action_callsign_result_browser" android:title="@string/callsign_result_browser"/>
+</group></menu></item>
+<item android:id="@+id/action_edit_call_sign" android:title="@string/call_sign"/>
 </menu></item>
 <item android:title="@string/menu_preferences"><menu>
-<item android:title="@string/notification_settings">
-		<menu>
-			<group android:checkableBehavior="all">
-				<item android:id="@+id/action_incoming_sound" android:title="@string/incoming_sound" android:checkable="true" />
-				<item android:id="@+id/action_incoming_vibration" android:title="@string/incoming_vibration" android:checkable="true" />
-			</group>
-		</menu>
-	</item>
+<group android:checkableBehavior="all">
+<item android:id="@+id/action_incoming_sound" android:title="@string/incoming_sound" android:checkable="true"/>
+<item android:id="@+id/action_incoming_vibration" android:title="@string/incoming_vibration" android:checkable="true"/>
+</group>
 </menu></item>
 <item android:title="@string/menu_information"><menu>
-<item android:id="@+id/action_help" android:title="@string/help" />
-<item
-		android:id="@+id/action_privacy_policy"
-		android:title="@string/privacy_policy" />
-<item
-		android:id="@+id/action_about"
-		android:title="@string/about" />
+<item android:id="@+id/action_help" android:title="@string/help"/>
+<item android:id="@+id/action_privacy_policy" android:title="@string/privacy_policy"/>
+<item android:id="@+id/action_about" android:title="@string/about"/>
 </menu></item>
 <item android:title="@string/menu_advanced"><menu>
-<item android:title="@string/danger_zone">
-		<menu>
-			<item
-				android:id="@+id/action_delete_messages"
-				android:title="@string/delete_messages" />
-			<item
-				android:id="@+id/action_enable_ultrasonic"
-				android:title="@string/enable_ultrasonic" />
-			<item
-				android:id="@+id/action_force_quit"
-				android:title="@string/force_quit" />
-		</menu>
-	</item>
+<item android:id="@+id/action_delete_messages" android:title="@string/delete_messages"/>
+<item android:id="@+id/action_enable_ultrasonic" android:title="@string/enable_ultrasonic"/>
+<item android:id="@+id/action_force_quit" android:title="@string/force_quit"/>
 </menu></item>
 </menu>
