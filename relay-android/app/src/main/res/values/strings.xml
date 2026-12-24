@@ -305,4 +305,14 @@ Message history and retained callsigns are stored in app data on your device. De
 	<string name="menu_station">Station Setup</string>
 	<string name="menu_information">Help and Information</string>
 	<string name="menu_advanced">Advanced</string>
+	<string name="radio_transcription_recent">Recent Transcriptions (25)</string>
+	<string name="radio_transcription_export">Export Transcription Log</string>
+	<string name="radio_transcription_clear">Clear Transcription History</string>
+	<string name="radio_transcription_clear_prompt">Clear all saved transcription entries on this device? This cannot be undone.</string>
+	<string name="radio_transcription_empty">No transcription entries have been recorded yet.</string>
+	<string name="radio_transcription_cleared">Transcription history cleared.</string>
+	<string name="use_quick_message">Use selected</string>
+	<string name="quick_message_hint_single">Enter one quick message</string>
+	<string name="add_quick_message">Add message</string>
+	<string name="remove">Remove</string>
 </resources>
