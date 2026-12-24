@@ -65,6 +65,8 @@ import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.CompoundButton;
+import android.widget.RadioButton;
 import android.widget.LinearLayout;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -2248,6 +2250,17 @@ public class MainActivity extends AppCompatActivity {
 		return "DIAGNOSTICS / APP CONTROL";
 	}
 
+	private boolean isSingleChoiceMenuItem(MenuItem item) {
+		int group = item.getGroupId();
+		return group == R.id.group_spoken_mode || group == R.id.group_repeater_mode
+				|| group == R.id.group_repeater_delay || group == R.id.group_repeater_debounce
+				|| group == R.id.group_tx_rate || group == R.id.group_tx_channel
+				|| group == R.id.group_tx_leading_noise || group == R.id.group_tx_header
+				|| group == R.id.group_rx_rate || group == R.id.group_rx_channel
+				|| group == R.id.group_rx_source || group == R.id.group_ptt_mode
+				|| group == R.id.group_lookup_display;
+	}
+
 	private void showSettingsCategory(String category) {
 		if (menu == null) {
 			setStatus("Settings are still loading. Try again.", true);
@@ -2256,7 +2269,7 @@ public class MainActivity extends AppCompatActivity {
 		int[] ids = categoryActionIds(category);
 		LinearLayout content = new LinearLayout(this);
 		content.setOrientation(LinearLayout.VERTICAL);
-		ArrayList<CheckBox> categoryChecks = new ArrayList<>();
+		ArrayList<CompoundButton> categoryChecks = new ArrayList<>();
 		ArrayList<MenuItem> categoryCheckItems = new ArrayList<>();
 		int pad = (int)(14 * getResources().getDisplayMetrics().density);
 		content.setPadding(pad, pad, pad, pad);
@@ -2283,7 +2296,7 @@ public class MainActivity extends AppCompatActivity {
 			row.setPadding(0, pad / 3, 0, pad / 3);
 			String title = item.getTitle() == null ? "Setting" : item.getTitle().toString();
 			if (item.isCheckable()) {
-				CheckBox control = new CheckBox(this);
+				CompoundButton control = isSingleChoiceMenuItem(item) ? new RadioButton(this) : new CheckBox(this);
 				control.setText(title);
 				control.setTextColor(Color.WHITE);
 				control.setButtonTintList(new android.content.res.ColorStateList(
