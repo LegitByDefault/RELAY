@@ -24,6 +24,12 @@ public class SpokenCallsignParserTest {
         assertTrue(calls.contains("K1ABC"));
     }
 
+    @Test public void recognizesFourTranscribedAsForInGmrsNumericSuffix() {
+        Set<String> calls = SpokenCallsignParser.extractCandidates(
+                "ABCD for six three", CallsignRecognizer.Mode.GMRS);
+        assertTrue(calls.contains("ABCD463"));
+    }
+
     @Test public void decodesIndividuallySpokenLettersAndDigits() {
         Set<String> calls = SpokenCallsignParser.extractCandidates(
                 "S Y K E FOUR FIVE TWO", CallsignRecognizer.Mode.GMRS);
