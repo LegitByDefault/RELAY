@@ -12,12 +12,27 @@ Open the main menu and select Resume listening to start the receive path. The ma
 
 Pause listening stops the receive audio processing, including digital message reception and optional receive-side audio features. It does not disable outgoing transmissions. Resume listening when you are ready to monitor again.
 
-The main header uses the RELAY wordmark with RE in bold white and LAY in bold red. The blue QRA / CWID button at the upper left sends your configured station CW identification. While a modem or CW transmission is active, a red STOP TX button appears beside it. Stop TX stops the current audio transmission; stopping an ACK-requesting direct message also cancels its automatic delivery retries. A queued acknowledgement packet is preserved if its transmission is interrupted.
+The main header places the RELAY wordmark at the upper left, with RE in bold white and LAY in bold red. The wordmark is displayed at 70sp. The Compose button is directly below the wordmark; the QRA / CW ID button is directly below Compose. The QRA / CW ID button sends your configured station Morse identification. While a modem or CW transmission is active, a red STOP TX button appears beside the action buttons. Stop TX stops the current audio transmission; stopping an ACK-requesting direct message also cancels its automatic delivery retries. A queued acknowledgement packet is preserved if its transmission is interrupted.
+
+Immediately below the thin white header divider is a horizontally scrollable row of category buttons. Select a category to open its own popup panel. Each setting is presented by its name and a short explanation; checkable options use visible checkboxes with a red checked indicator. The second, thicker white divider separates the category bar from the message display. The old nested overflow menu is no longer the primary settings interface.
 
 The bottom status strip is white text on a red background against the black app interface. It reports the current operating state and important receive/transmit conditions. After a transmission finishes or is stopped, it returns to the current Listening or Listening Paused state. A status such as Listening does not by itself indicate that CW or spoken callsign recognition is active.
 
 MENU ORGANIZATION
-The main menu is grouped by task. Messaging contains conversations, Quick Messages, message export, and Clear Session. Receive & Recognition contains spoken callsign recognition, CW decoding and contacts, and radio transcription with its history and export controls. Transmit & CW ID contains station CW ID configuration and manual sending; the QRA / CWID button is the shortcut. Repeater & Radio contains digital Parrot Mode and its filtering/timing options. Audio & PTT Settings contains modem output, input, audio routing, and push-to-talk configuration. Station & Contacts contains your station callsign and callsign lookup. Preferences contains incoming notification sound and vibration. Help and Information contains this guide and app details. Advanced contains less frequently used or destructive controls.
+The horizontal category bar opens these popup panels:
+- Messaging: Compose, Ping, Quick Messages, Conversations, message export, and Clear Session.
+- Receive: listening control, CW decoder, spoken callsign recognition and format selection, and radio transcription/history/export.
+- Transmit: station CW ID configuration and immediate manual CW ID.
+- Repeater: digital Parrot Mode enable/disable, delay, blocked callsigns, and duplicate suppression.
+- Audio / PTT: modem input/output sample rates and channels, audio sources and device routing, leading noise, header, carrier frequency, spectrum diagnostics, and USB serial PTT controls.
+- Station: station callsign, callsign lookup/display destination, and retained CW contacts.
+- Preferences: incoming notification sound and vibration.
+- Help: this guide, privacy policy, and About.
+- Advanced: ultrasonic mode, crash log history, and force quit.
+
+Each popup uses named controls and short descriptions. Checked controls show an obvious red check mark. Some groups represent mutually exclusive choices; selecting one updates the checked state of the other choices in that group.
+
+Crash Logs is in Advanced. RELAY retains crash reports in its private app storage and appends new reports rather than replacing earlier ones. The report includes the crash time, thread, and stack trace. Open Crash Logs to review the retained records, copy the complete log to the clipboard, or export it as a TXT file. Crash reports remain until you explicitly choose Clear logs and confirm deletion. They are not automatically erased when the app restarts or updates.
 
 YOUR STATION CALLSIGN
 Open Station & Contacts > Call Sign to set the identifier used as the sender of your digital messages and for related station functions. The factory default is ANONYMOUS. Change it to your own authorized callsign before transmitting.
