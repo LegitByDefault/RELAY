@@ -134,6 +134,7 @@ public class MainActivity extends AppCompatActivity {
 	private volatile SpeechAudioBridge speechAudioBridge;
 	private volatile boolean spokenCallsignEnabled;
 	private volatile boolean radioTranscriptionEnabled;
+	private boolean radioTranscriptAutoExport;
 	private TextView radioTranscriptionText;
 	private TextView radioTranscriptionTitle;
 	private View radioTranscriptionPanel;
@@ -380,6 +381,7 @@ public class MainActivity extends AppCompatActivity {
 		pendingTxRequestAck = false;
 		pendingTxControl = false;
 		pendingTxRetryId = null;
+		setStatus(getString(listeningPaused ? R.string.listening_paused : R.string.listening));
 		if (activityResumed) handler.postDelayed(() -> {
 			resumeListeningOrControl();
 			scheduleDeliveryRetryCheck(1000L);
@@ -1451,6 +1453,7 @@ public class MainActivity extends AppCompatActivity {
 		cwDecoderEnabled = cwPrefs.getBoolean("cwDecoderEnabled", false);
 		cwDecoderPaused = cwPrefs.getBoolean("cwDecoderPaused", false);
 		radioTranscriptionEnabled = cwPrefs.getBoolean("radioTranscriptionEnabled", false);
+		radioTranscriptAutoExport = cwPrefs.getBoolean("radioTranscriptAutoExport", false);
 		cwAutoRetainContacts = cwPrefs.getBoolean("cwAutoRetainContacts", true);
 		cwContacts = new CwContactBook(cwPrefs.getString("cwContacts", ""));
 		spokenCallsignEnabled = cwPrefs.getBoolean("spokenCallsignEnabled", false);
@@ -2038,6 +2041,7 @@ public class MainActivity extends AppCompatActivity {
 		menu.findItem(R.id.action_cw_contacts_auto).setChecked(cwAutoRetainContacts);
 		menu.findItem(R.id.action_spoken_callsign_toggle).setChecked(spokenCallsignEnabled);
 		menu.findItem(R.id.action_radio_transcription_toggle).setChecked(radioTranscriptionEnabled);
+		menu.findItem(R.id.action_radio_transcription_auto_export).setChecked(radioTranscriptAutoExport);
 		menu.findItem(R.id.action_radio_transcription_recent).setEnabled(!radioTranscriptHistory.isEmpty());
 		menu.findItem(R.id.action_radio_transcription_export).setEnabled(!radioTranscriptHistory.isEmpty());
 		menu.findItem(R.id.action_radio_transcription_clear).setEnabled(!radioTranscriptHistory.isEmpty());
@@ -2079,6 +2083,7 @@ public class MainActivity extends AppCompatActivity {
 			return true;
 		}
 		if (id == R.id.action_radio_transcription_recent) { showRecentTranscriptions(); return true; }
+		if (id == R.id.action_radio_transcription_auto_export) { setRadioTranscriptAutoExport(!radioTranscriptAutoExport); return true; }
 		if (id == R.id.action_radio_transcription_export) { exportRadioTranscriptionHistory(); return true; }
 		if (id == R.id.action_radio_transcription_clear) { confirmClearRadioTranscriptionHistory(); return true; }
 		if (id == R.id.action_spoken_callsign_toggle) {
@@ -3389,6 +3394,7 @@ public class MainActivity extends AppCompatActivity {
 				repeaterTransmissionActive = false;
 				modemTxBusy = false;
 				updateStopTransmissionButton();
+				setStatus(getString(listeningPaused ? R.string.listening_paused : R.string.listening));
 				if (activityResumed && !isFinishing() && !isDestroyed())
 					resumeListeningOrControl();
 				return;
@@ -3588,7 +3594,19 @@ public class MainActivity extends AppCompatActivity {
 			finally { userCanceledTransmission = false; }
 			return;
 		}
-		if (cwAudioTrack != null) { stopCwForInterruption(); updateStopTransmissionButton(); if (activityResumed) resumeListeningOrControl(); }
+		if (cwAudioTrack != null) {
+			boolean manual = cwActiveManual;
+			boolean automaticDue = cwAutoEnabled && nextCwIdAt > 0 && System.currentTimeMillis() >= nextCwIdAt;
+			stopCwForInterruption();
+			if (manual) cwManualPending = false;
+			if (automaticDue) {
+				nextCwIdAt = System.currentTimeMillis() + cwIntervalMinutes * 60000L;
+				getPreferences(Context.MODE_PRIVATE).edit().putLong("nextCwIdAt", nextCwIdAt).apply();
+			}
+			updateStopTransmissionButton();
+			setStatus(getString(R.string.transmission_stopped_by_operator), true);
+			if (activityResumed) resumeListeningOrControl();
+		}
 	}
 
 	private void sendManualCwId() {
@@ -3889,6 +3907,33 @@ public class MainActivity extends AppCompatActivity {
 		if (runtime != null) runtime.markDiscontinuity();
 	}
 
+	private void setRadioTranscriptAutoExport(boolean enabled) {
+		radioTranscriptAutoExport = enabled;
+		getPreferences(Context.MODE_PRIVATE).edit().putBoolean("radioTranscriptAutoExport", enabled).apply();
+		if (menu != null) menu.findItem(R.id.action_radio_transcription_auto_export).setChecked(enabled);
+		if (enabled) writeAutomaticTranscriptionExport();
+		setStatus(getString(enabled ? R.string.radio_transcription_auto_export_on : R.string.radio_transcription_auto_export_off), true);
+	}
+
+	private void writeAutomaticTranscriptionExport() {
+		if (!radioTranscriptAutoExport) return;
+		java.io.File base = getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS);
+		if (base == null) base = getFilesDir();
+		java.io.File directory = new java.io.File(base, "RELAY");
+		if (!directory.exists() && !directory.mkdirs()) {
+			setStatus(getString(R.string.radio_transcription_auto_export_failed), true);
+			return;
+		}
+		java.io.File file = new java.io.File(directory, "RELAY-Transcription-Session.txt");
+		try (java.io.FileOutputStream output = new java.io.FileOutputStream(file, false)) {
+			StringBuilder log = new StringBuilder("RELAY radio transcription session log\\n\\n");
+			for (String entry : radioTranscriptHistory) log.append(entry).append('\\n');
+			output.write(log.toString().getBytes(StandardCharsets.UTF_8));
+		} catch (java.io.IOException failure) {
+			setStatus(getString(R.string.radio_transcription_auto_export_failed), true);
+		}
+	}
+
 	private void appendRadioTranscript(String transcript) {
 		if (!radioTranscriptionEnabled || transcript == null || transcript.trim().isEmpty()
 				|| radioTranscriptionText == null) return;
@@ -3899,6 +3944,7 @@ public class MainActivity extends AppCompatActivity {
 		StringBuilder saved = new StringBuilder();
 		for (String entry : radioTranscriptHistory) { if (saved.length() > 0) saved.append('\n'); saved.append(entry); }
 		getPreferences(Context.MODE_PRIVATE).edit().putString("radioTranscriptHistory", saved.toString()).apply();
+		writeAutomaticTranscriptionExport();
 		if (menu != null) {
 			menu.findItem(R.id.action_radio_transcription_recent).setEnabled(true);
 			menu.findItem(R.id.action_radio_transcription_export).setEnabled(true);
@@ -3951,12 +3997,20 @@ public class MainActivity extends AppCompatActivity {
 		saveTextDocument("RELAY-Transcription-Session.txt", log.toString());
 	}
 
+	private void deleteAutomaticTranscriptionExport() {
+		java.io.File base = getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS);
+		if (base == null) base = getFilesDir();
+		java.io.File file = new java.io.File(new java.io.File(base, "RELAY"), "RELAY-Transcription-Session.txt");
+		if (file.exists()) file.delete();
+	}
+
 	private void confirmClearRadioTranscriptionHistory() {
 		new AlertDialog.Builder(this, R.style.Theme_AlertDialog).setTitle(R.string.radio_transcription_clear)
 			.setMessage(R.string.radio_transcription_clear_prompt).setNegativeButton(R.string.cancel, null)
 			.setPositiveButton(R.string.delete, (d, w) -> {
 				radioTranscriptHistory.clear(); radioTranscriptBuffer.setLength(0);
 				getPreferences(Context.MODE_PRIVATE).edit().remove("radioTranscriptHistory").apply();
+				deleteAutomaticTranscriptionExport();
 				if (radioTranscriptionText != null) radioTranscriptionText.setText(R.string.radio_transcription_waiting);
 				if (menu != null) { menu.findItem(R.id.action_radio_transcription_recent).setEnabled(false); menu.findItem(R.id.action_radio_transcription_export).setEnabled(false); menu.findItem(R.id.action_radio_transcription_clear).setEnabled(false); }
 				setStatus(getString(R.string.radio_transcription_cleared), true);
@@ -4263,6 +4317,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onResume() {
 		activityResumed = true;
+		updateStopTransmissionButton();
 		registerAudioDeviceCallback();
 		registerUsbPttReceiver();
 		reconnectSavedUsbPttDevice();
