@@ -7,4 +7,5 @@
 	<color name="thin">#FFE0E0E0</color>
 	<color name="white">#FFFFFFFF</color>
 	<color name="tint">@color/red</color>
+	<color name="relay_blue">#FF1976D2</color>
 </resources>
