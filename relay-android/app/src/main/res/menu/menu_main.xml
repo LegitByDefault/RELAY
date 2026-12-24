@@ -43,6 +43,7 @@
 <item android:id="@+id/action_enable_repeater_mode" android:title="@string/enable"/>
 <item android:id="@+id/action_disable_repeater_mode" android:title="@string/disable"/>
 </group>
+<item android:title="@string/menu_repeater_delay" android:enabled="false"/>
 <group android:id="@+id/group_repeater_delay" android:checkableBehavior="single">
 <item android:id="@+id/action_set_repeater_no_delay" android:title="@string/no_delay"/>
 <item android:id="@+id/action_set_repeater_delay_one_second" android:title="@string/one_second"/>
@@ -51,6 +52,7 @@
 <item android:id="@+id/action_set_repeater_delay_eight_seconds" android:title="@string/eight_seconds"/>
 </group>
 <item android:id="@+id/action_repeater_blocked_callsigns" android:title="@string/repeater_blocked_callsigns"/>
+<item android:title="@string/menu_repeater_debounce" android:enabled="false"/>
 <group android:id="@+id/group_repeater_debounce" android:checkableBehavior="single">
 <item android:id="@+id/action_set_repeater_allow_bouncing" android:title="@string/allow_bouncing"/>
 <item android:id="@+id/action_set_repeater_debounce_quarter_minute" android:title="@string/quarter_minute"/>
@@ -61,6 +63,7 @@
 </menu></item>
 <item android:title="@string/menu_audio"><menu>
 <item android:title="@string/encoder_settings"><menu>
+<item android:title="@string/menu_output_sample_rate" android:enabled="false"/>
 <group android:id="@+id/group_tx_rate" android:checkableBehavior="single">
 <item android:id="@+id/action_set_output_rate_8000" android:title="@string/rate_8000"/>
 <item android:id="@+id/action_set_output_rate_16000" android:title="@string/rate_16000"/>
@@ -68,12 +71,14 @@
 <item android:id="@+id/action_set_output_rate_44100" android:title="@string/rate_44100"/>
 <item android:id="@+id/action_set_output_rate_48000" android:title="@string/rate_48000"/>
 </group>
+<item android:title="@string/menu_output_channel" android:enabled="false"/>
 <group android:id="@+id/group_tx_channel" android:checkableBehavior="single">
 <item android:id="@+id/action_set_output_channel_default" android:title="@string/channel_default"/>
 <item android:id="@+id/action_set_output_channel_first" android:title="@string/channel_first"/>
 <item android:id="@+id/action_set_output_channel_second" android:title="@string/channel_second"/>
 <item android:id="@+id/action_set_output_channel_analytic" android:title="@string/channel_analytic"/>
 </group>
+<item android:title="@string/menu_output_noise" android:enabled="false"/>
 <group android:id="@+id/group_tx_leading_noise" android:checkableBehavior="single">
 <item android:id="@+id/action_disable_noise" android:title="@string/disable"/>
 <item android:id="@+id/action_set_noise_quarter_second" android:title="@string/quarter_second"/>
@@ -82,10 +87,12 @@
 <item android:id="@+id/action_set_noise_two_seconds" android:title="@string/two_seconds"/>
 <item android:id="@+id/action_set_noise_four_seconds" android:title="@string/four_seconds"/>
 </group>
+<item android:title="@string/menu_output_header" android:enabled="false"/>
 <group android:id="@+id/group_tx_header" android:checkableBehavior="single">
 <item android:id="@+id/action_enable_fancy_header" android:title="@string/enable"/>
 <item android:id="@+id/action_disable_fancy_header" android:title="@string/disable"/>
 </group>
+<item android:title="@string/menu_output_device" android:enabled="false"/>
 <item android:id="@+id/action_set_carrier_frequency" android:title="@string/carrier_frequency"/>
 <item android:id="@+id/action_output_route_auto" android:title="@string/audio_route_auto"/>
 <item android:id="@+id/action_output_route_wired" android:title="@string/audio_route_wired"/>
@@ -93,6 +100,7 @@
 <item android:id="@+id/action_output_route_builtin" android:title="@string/audio_route_builtin_output"/>
 </menu></item>
 <item android:title="@string/decoder_settings"><menu>
+<item android:title="@string/menu_input_sample_rate" android:enabled="false"/>
 <group android:id="@+id/group_rx_rate" android:checkableBehavior="single">
 <item android:id="@+id/action_set_record_rate_8000" android:title="@string/rate_8000"/>
 <item android:id="@+id/action_set_record_rate_16000" android:title="@string/rate_16000"/>
@@ -100,6 +108,7 @@
 <item android:id="@+id/action_set_record_rate_44100" android:title="@string/rate_44100"/>
 <item android:id="@+id/action_set_record_rate_48000" android:title="@string/rate_48000"/>
 </group>
+<item android:title="@string/menu_input_channel" android:enabled="false"/>
 <group android:id="@+id/group_rx_channel" android:checkableBehavior="single">
 <item android:id="@+id/action_set_record_channel_default" android:title="@string/channel_default"/>
 <item android:id="@+id/action_set_record_channel_first" android:title="@string/channel_first"/>
@@ -107,6 +116,7 @@
 <item android:id="@+id/action_set_record_channel_summation" android:title="@string/channel_summation"/>
 <item android:id="@+id/action_set_record_channel_analytic" android:title="@string/channel_analytic"/>
 </group>
+<item android:title="@string/menu_input_source" android:enabled="false"/>
 <group android:id="@+id/group_rx_source" android:checkableBehavior="single">
 <item android:id="@+id/action_set_source_default" android:title="@string/source_default"/>
 <item android:id="@+id/action_set_source_microphone" android:title="@string/source_microphone"/>
@@ -114,6 +124,7 @@
 <item android:id="@+id/action_set_source_voice_recognition" android:title="@string/source_voice_recognition"/>
 <item android:id="@+id/action_set_source_unprocessed" android:title="@string/source_unprocessed"/>
 </group>
+<item android:title="@string/menu_input_device" android:enabled="false"/>
 <item android:id="@+id/action_input_route_auto" android:title="@string/audio_route_auto"/>
 <item android:id="@+id/action_input_route_wired" android:title="@string/audio_route_wired"/>
 <item android:id="@+id/action_input_route_usb" android:title="@string/audio_route_usb"/>
