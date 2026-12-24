@@ -2300,8 +2300,13 @@ public class MainActivity extends AppCompatActivity {
 		java.io.File file = crashLogFile();
 		if (!file.isFile()) return "";
 		try {
-			byte[] bytes = java.nio.file.Files.readAllBytes(file.toPath());
-			return new String(bytes, StandardCharsets.UTF_8);
+			try (java.io.FileInputStream input = new java.io.FileInputStream(file);
+					java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+				byte[] buffer = new byte[4096];
+				int count;
+				while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+				return new String(output.toByteArray(), StandardCharsets.UTF_8);
+			}
 		} catch (IOException failure) { return "Unable to read the retained crash log: " + failure.getMessage(); }
 	}
 
