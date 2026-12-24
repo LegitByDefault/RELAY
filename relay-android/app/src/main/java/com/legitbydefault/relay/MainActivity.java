@@ -2307,6 +2307,7 @@ public class MainActivity extends AppCompatActivity {
 					new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
 					new int[]{Color.rgb(255, 70, 70), Color.LTGRAY}));
 				control.setChecked(item.isChecked());
+				control.setEnabled(item.isEnabled());
 				categoryChecks.add(control);
 				categoryCheckItems.add(item);
 				control.setOnClickListener(v -> {
@@ -2328,6 +2329,7 @@ public class MainActivity extends AppCompatActivity {
 					(int)(10 * getResources().getDisplayMetrics().density), 0);
 				action.setMaxWidth((int)(240 * getResources().getDisplayMetrics().density));
 				action.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(48,48,48)));
+				action.setEnabled(item.isEnabled());
 				action.setOnClickListener(v -> {
 					dialogDismissForAction(v);
 					onOptionsItemSelected(item);
