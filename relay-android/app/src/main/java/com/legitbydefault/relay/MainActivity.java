@@ -2793,7 +2793,8 @@ public class MainActivity extends AppCompatActivity {
 		for (String phrase : getQuickMessages()) addQuickMessageEditorRow(rows, fields, phrase);
 		ScrollView scroll = new ScrollView(this);
 		scroll.addView(rows);
-		panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+		scroll.setMinimumHeight((int) (220 * getResources().getDisplayMetrics().density));
+		panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (320 * getResources().getDisplayMetrics().density)));
 		Button add = new Button(this);
 		add.setText(R.string.add_quick_message);
 		add.setOnClickListener(v -> {
@@ -3953,7 +3954,7 @@ public class MainActivity extends AppCompatActivity {
 	private void confirmClearRadioTranscriptionHistory() {
 		new AlertDialog.Builder(this, R.style.Theme_AlertDialog).setTitle(R.string.radio_transcription_clear)
 			.setMessage(R.string.radio_transcription_clear_prompt).setNegativeButton(R.string.cancel, null)
-			.setPositiveButton(R.string.clear, (d, w) -> {
+			.setPositiveButton(R.string.delete, (d, w) -> {
 				radioTranscriptHistory.clear(); radioTranscriptBuffer.setLength(0);
 				getPreferences(Context.MODE_PRIVATE).edit().remove("radioTranscriptHistory").apply();
 				if (radioTranscriptionText != null) radioTranscriptionText.setText(R.string.radio_transcription_waiting);
