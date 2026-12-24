@@ -1335,7 +1335,34 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onCreate(Bundle state) {
-		messages = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
+		messages = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1) {
+			@Override public View getView(int position, View convertView, ViewGroup parent) {
+				TextView row = (TextView) super.getView(position, convertView, parent);
+				String entry = getItem(position);
+				if (entry == null) return row;
+				int dotColor = 0;
+				if (entry.contains(getString(R.string.delivery_confirmed)))
+					dotColor = Color.rgb(76, 175, 80);
+				else if (entry.contains(getString(R.string.delivery_expired)))
+					dotColor = ContextCompat.getColor(MainActivity.this, R.color.red);
+				else if (entry.contains(getString(R.string.received)))
+					dotColor = ContextCompat.getColor(MainActivity.this, R.color.white);
+				else if (entry.contains(getString(R.string.transmitted))
+						|| entry.contains(getString(R.string.transmitted_to, "")))
+					dotColor = ContextCompat.getColor(MainActivity.this, R.color.relay_blue);
+				if (dotColor == 0) {
+					row.setText(entry);
+					row.setTextColor(ContextCompat.getColor(MainActivity.this, R.color.white));
+					return row;
+				}
+				android.text.SpannableString marked = new android.text.SpannableString("● " + entry);
+				marked.setSpan(new android.text.style.ForegroundColorSpan(dotColor), 0, 1,
+						android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+				row.setText(marked);
+				row.setTextColor(ContextCompat.getColor(MainActivity.this, R.color.white));
+				return row;
+			}
+		};
 		final int defaultSampleRate = 8000;
 		final int defaultChannelSelect = 0;
 		final int defaultAudioSource = MediaRecorder.AudioSource.DEFAULT;
