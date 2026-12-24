@@ -159,6 +159,7 @@ public class MainActivity extends AppCompatActivity {
 	private String pendingTxMessageId;
 	private boolean pendingTxRequestAck;
 	private boolean pendingTxControl;
+	private boolean userCanceledTransmission;
 	private volatile String lastCwDecodedText = "";
 	private String lastCwContactScanText = "";
 	private boolean cwAutoRetainContacts;
@@ -344,16 +345,24 @@ public class MainActivity extends AppCompatActivity {
 			repeaterDuplicateCache.forget(stagedCall, payload);
 			addLine(new String(stagedCall).trim(), getString(R.string.repeater_transmission_interrupted));
 		} else if (pendingTxRetryId != null) {
-			deliveryTracker.retryTransmissionFailed(pendingTxRetryId, System.currentTimeMillis());
+			if (userCanceledTransmission) {
+				deliveryTracker.forget(pendingTxRetryId);
+				addLine(pendingTxDestination == null ? "" : pendingTxDestination, getString(R.string.transmission_cancelled));
+			} else deliveryTracker.retryTransmissionFailed(pendingTxRetryId, System.currentTimeMillis());
 			persistDeliveryTracker();
 		} else if (pendingTxControl && pendingTxPacket != null) {
 			pendingControlPackets.offerFirst(pendingTxPacket);
 			persistControlPacketQueue();
 		} else if (pendingTxRequestAck && pendingTxMessageId != null) {
-			deliveryTracker.initialTransmissionFailed(pendingTxMessageId, System.currentTimeMillis());
+			if (userCanceledTransmission) {
+				deliveryTracker.forget(pendingTxMessageId);
+				addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_cancelled));
+			} else {
+				deliveryTracker.initialTransmissionFailed(pendingTxMessageId, System.currentTimeMillis());
+				if (pendingTxText != null && !pendingTxText.isEmpty()) draftText = pendingTxText;
+				addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
+			}
 			persistDeliveryTracker();
-			if (pendingTxText != null && !pendingTxText.isEmpty()) draftText = pendingTxText;
-			addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
 		} else {
 			if (pendingTxText != null && !pendingTxText.isEmpty()) draftText = pendingTxText;
 			addLine(callSign == null ? "" : callSign.trim(), getString(R.string.transmission_interrupted));
@@ -361,6 +370,7 @@ public class MainActivity extends AppCompatActivity {
 		txDrainPending = false;
 		txMarkerReached = false;
 		modemTxBusy = false;
+		updateStopTransmissionButton();
 		applyAudioOutputRoute(false);
 		repeaterTransmissionActive = false;
 		pendingTxText = null;
@@ -3263,6 +3273,7 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		modemTxBusy = true;
+		updateStopTransmissionButton();
 		txDrainPending = false;
 		txFramesWritten = (audioTrack.getPlaybackHeadPosition() & 0xFFFFFFFFL);
 		repeaterTransmissionActive = true;
@@ -3302,6 +3313,7 @@ public class MainActivity extends AppCompatActivity {
 				pendingTxText = null;
 				repeaterTransmissionActive = false;
 				modemTxBusy = false;
+				updateStopTransmissionButton();
 				if (activityResumed && !isFinishing() && !isDestroyed())
 					resumeListeningOrControl();
 				return;
@@ -3495,7 +3507,12 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void stopCurrentTransmission() {
-		if (modemTxBusy && audioTrack != null) { abortModemTransmissionOnMainThread(audioTrack); return; }
+		if (modemTxBusy && audioTrack != null) {
+			userCanceledTransmission = true;
+			try { abortModemTransmissionOnMainThread(audioTrack); }
+			finally { userCanceledTransmission = false; }
+			return;
+		}
 		if (cwAudioTrack != null) { stopCwForInterruption(); updateStopTransmissionButton(); if (activityResumed) resumeListeningOrControl(); }
 	}
 
