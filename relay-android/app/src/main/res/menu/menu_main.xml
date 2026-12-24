@@ -166,4 +166,5 @@
 <item android:id="@+id/action_enable_ultrasonic" android:title="@string/enable_ultrasonic"/>
 <item android:id="@+id/action_force_quit" android:title="@string/force_quit"/>
 </menu></item>
+<item android:id="@+id/action_crash_logs" android:title="Crash logs" />
 </menu>
