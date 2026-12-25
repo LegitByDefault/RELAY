@@ -1344,6 +1344,7 @@ public class MainActivity extends AppCompatActivity {
 		return true;
 	}
 
+	@SuppressLint("RestrictedApi") // Explicitly instantiate AppCompat's hidden action registry under NoActionBar.
 	@Override
 	protected void onCreate(Bundle state) {
 		messages = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1) {
