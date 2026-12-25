@@ -2149,7 +2149,14 @@ public class MainActivity extends AppCompatActivity {
 					(int)(38 * getResources().getDisplayMetrics().density), 1f);
 				params.setMargins(2, 2, 2, 2);
 				row.addView(button, params);
-				button.setOnClickListener(v -> showSettingsCategory(name));
+				button.setOnClickListener(v -> {
+					try {
+						showSettingsCategory(name);
+					} catch (RuntimeException error) {
+						android.util.Log.e("RELAY", "Could not open settings category: " + name, error);
+						setStatus("Could not open " + name + ": " + error.getClass().getSimpleName(), true);
+					}
+				});
 			}
 			settingsCategoryButtons.addView(row, new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -2367,19 +2374,27 @@ public class MainActivity extends AppCompatActivity {
 			content.addView(separator, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
 		}
 		scroll.addView(content);
-		AlertDialog dialog = new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
+		int screenHeight = getResources().getDisplayMetrics().heightPixels;
+		scroll.setFillViewport(false);
+		scroll.setVerticalScrollBarEnabled(true);
+		scroll.setLayoutParams(new ViewGroup.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT,
+			(int)(screenHeight * 0.68f)));
+		AlertDialog dialog = new AlertDialog.Builder(this)
 			.setTitle(categoryTitle(category))
 			.setView(scroll)
 			.setPositiveButton(R.string.close, null)
 			.create();
 		categoryDialog = dialog;
+		dialog.setOnShowListener(ignored -> {
+			if (dialog.getWindow() != null) {
+				int screenWidth = getResources().getDisplayMetrics().widthPixels;
+				dialog.getWindow().setLayout(Math.min((int)(screenWidth * 0.88f),
+					(int)(440 * getResources().getDisplayMetrics().density)),
+					(int)(screenHeight * 0.78f));
+			}
+		});
 		dialog.show();
-		if (dialog.getWindow() != null) {
-			int screenWidth = getResources().getDisplayMetrics().widthPixels;
-			dialog.getWindow().setLayout(Math.min((int)(screenWidth * 0.88f),
-				(int)(440 * getResources().getDisplayMetrics().density)),
-				ViewGroup.LayoutParams.WRAP_CONTENT);
-		}
 	}
 
 	private AlertDialog categoryDialog;
