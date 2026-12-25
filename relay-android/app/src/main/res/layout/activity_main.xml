@@ -14,12 +14,24 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="top"
+        android:gravity="center_vertical"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
         android:paddingTop="0dp"
         android:paddingBottom="0dp"
         android:background="@color/black">
+
+        <TextView
+            android:id="@+id/relayWordmark"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="start"
+            android:text="RELAY"
+            android:textColor="@color/white"
+            android:textSize="70sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.04" />
 
         <LinearLayout
             android:layout_width="wrap_content"
