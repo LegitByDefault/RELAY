@@ -1505,7 +1505,6 @@ public class MainActivity extends AppCompatActivity {
 		cwDecoded.setText(cwDecoder.getText());
 		startCwCountdown();
 		setContentView(binding.getRoot());
-		if (getSupportActionBar() != null) getSupportActionBar().setDisplayShowTitleEnabled(false);
 		Button composeButton = findViewById(R.id.composeButton);
 		if (composeButton != null) composeButton.setOnClickListener(v -> composeMessage(null));
 		Button qraCwidButton = findViewById(R.id.qraCwidButton);
