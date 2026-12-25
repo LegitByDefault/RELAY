@@ -21,6 +21,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.content.BroadcastReceiver;
 import android.content.IntentFilter;
 import android.hardware.usb.UsbDevice;
@@ -2075,6 +2076,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	@SuppressLint("RestrictedApi") // RELAY builds this AppCompat menu as an internal action registry.
 	@Override
 	public boolean onCreateOptionsMenu(Menu menu) {
 		getMenuInflater().inflate(R.menu.menu_main, menu);
