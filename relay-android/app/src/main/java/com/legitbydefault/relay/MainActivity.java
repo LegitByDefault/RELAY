@@ -1513,16 +1513,6 @@ public class MainActivity extends AppCompatActivity {
 		stopTxButton = findViewById(R.id.stopTxButton);
 		if (stopTxButton != null) stopTxButton.setOnClickListener(v -> stopCurrentTransmission());
 		updateStopTransmissionButton();
-		TextView relayWordmark = findViewById(R.id.relayWordmark);
-		if (relayWordmark != null) {
-			android.text.SpannableString wordmark = new android.text.SpannableString("RELAY");
-			wordmark.setSpan(new android.text.style.ForegroundColorSpan(ContextCompat.getColor(this, R.color.white)), 0, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-			wordmark.setSpan(new android.text.style.ForegroundColorSpan(ContextCompat.getColor(this, R.color.red)), 2, 5, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-			wordmark.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, 5, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-			relayWordmark.setText(wordmark);
-			relayWordmark.setGravity(android.view.Gravity.START);
-			relayWordmark.setTextSize(70);
-		}
 		radioTranscriptionPanel = findViewById(R.id.radioTranscriptionPanel);
 		radioTranscriptionText = findViewById(R.id.radioTranscriptionText);
 		radioTranscriptionTitle = findViewById(R.id.radioTranscriptionTitle);
