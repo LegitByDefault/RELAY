@@ -18,7 +18,7 @@
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
         android:paddingTop="0dp"
-        android:paddingBottom="0dp"
+        android:paddingBottom="6dp"
         android:background="@color/black">
 
         <TextView
