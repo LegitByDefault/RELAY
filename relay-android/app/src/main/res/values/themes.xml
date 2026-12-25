@@ -1,6 +1,6 @@
 <resources>
 	<!-- RELAY uses a fixed dark interface; do not follow the device DayNight setting. -->
-	<style name="Theme.RELAY" parent="Theme.MaterialComponents">
+	<style name="Theme.RELAY" parent="Theme.MaterialComponents.NoActionBar">
 		<item name="colorPrimary">@color/red</item>
 		<item name="colorPrimaryVariant">@color/black</item>
 		<item name="colorOnPrimary">@color/white</item>
