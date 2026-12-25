@@ -1447,6 +1447,16 @@ public class MainActivity extends AppCompatActivity {
 		EdgeToEdge.enable(this);
 		ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
 		status = binding.status;
+		TextView relayWordmark = binding.getRoot().findViewById(R.id.relayWordmark);
+		if (relayWordmark != null) {
+			android.text.SpannableString wordmark = new android.text.SpannableString("RELAY");
+			wordmark.setSpan(new android.text.style.ForegroundColorSpan(ContextCompat.getColor(this, R.color.white)), 0, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			wordmark.setSpan(new android.text.style.ForegroundColorSpan(ContextCompat.getColor(this, R.color.red)), 2, 5, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			wordmark.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, 5, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			relayWordmark.setText(wordmark);
+			relayWordmark.setGravity(android.view.Gravity.START);
+			relayWordmark.setTextSize(70);
+		}
 		operatorSummary = binding.operatorSummary;
 		handler = new Handler(getMainLooper());
 		audioCallbackThread = new HandlerThread("RELAY-audio-decoder");
