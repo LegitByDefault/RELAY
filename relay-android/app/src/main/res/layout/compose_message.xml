@@ -17,7 +17,8 @@
 		android:id="@+id/request_ack"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:text="@string/request_delivery_ack" />
+		android:text="@string/request_delivery_ack"
+		android:buttonTint="@color/relay_checkbox_tint" />
 
 	<Button
 		android:id="@+id/insert_gps"
