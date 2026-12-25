@@ -1586,10 +1586,10 @@ public class MainActivity extends AppCompatActivity {
 	private void handleInsets() {
 		ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
 			Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-			// Reduce excess top inset while retaining Android status-bar clearance while
+			// Reclaim a small amount of the unused space above the header while
 			// retaining clearance for the Android status-bar icons.
 			int topClearance = Math.max(0, systemBars.top
-					- (int)(12 * getResources().getDisplayMetrics().density));
+					- (int)(8 * getResources().getDisplayMetrics().density));
 			v.setPadding(systemBars.left, topClearance, systemBars.right, systemBars.bottom);
 			return insets;
 		});
