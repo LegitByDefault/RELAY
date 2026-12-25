@@ -10,6 +10,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.view.menu.MenuBuilder;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -1526,6 +1527,10 @@ public class MainActivity extends AppCompatActivity {
 		cwDecoded.setText(cwDecoder.getText());
 		startCwCountdown();
 		setContentView(binding.getRoot());
+		// NoActionBar themes do not guarantee onCreateOptionsMenu() is invoked.
+		// Build the hidden MenuItem registry explicitly because the category
+		// buttons dispatch their actions through these MenuItems.
+		onCreateOptionsMenu(new MenuBuilder(this));
 		Button composeButton = findViewById(R.id.composeButton);
 		if (composeButton != null) composeButton.setOnClickListener(v -> composeMessage(null));
 		Button qraCwidButton = findViewById(R.id.qraCwidButton);
