@@ -1450,12 +1450,23 @@ public class MainActivity extends AppCompatActivity {
 		TextView relayWordmark = binding.getRoot().findViewById(R.id.relayWordmark);
 		if (relayWordmark != null) {
 			android.text.SpannableString wordmark = new android.text.SpannableString("RELAY");
-			wordmark.setSpan(new android.text.style.ForegroundColorSpan(ContextCompat.getColor(this, R.color.white)), 0, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-			wordmark.setSpan(new android.text.style.ForegroundColorSpan(ContextCompat.getColor(this, R.color.red)), 2, 5, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			wordmark.setSpan(new android.text.style.ForegroundColorSpan(Color.WHITE), 0, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			wordmark.setSpan(new android.text.style.CharacterStyle() {
+				@Override public void updateDrawState(android.text.TextPaint paint) {
+					paint.setShader(new android.graphics.LinearGradient(0f, -paint.getTextSize() * 0.72f,
+							0f, paint.getTextSize() * 0.28f,
+							new int[] { Color.rgb(255, 125, 125), Color.rgb(239, 55, 55),
+								Color.rgb(198, 40, 40), Color.rgb(130, 18, 18) },
+							new float[] { 0f, 0.28f, 0.72f, 1f }, android.graphics.Shader.TileMode.CLAMP));
+					paint.setAntiAlias(true);
+				}
+			}, 2, 5, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			wordmark.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, 5, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			relayWordmark.setText(wordmark);
+			relayWordmark.setTypeface(android.graphics.Typeface.create("sans-serif-rounded", android.graphics.Typeface.BOLD));
 			relayWordmark.setGravity(android.view.Gravity.START);
 			relayWordmark.setTextSize(70);
+			relayWordmark.setLetterSpacing(0.025f);
 		}
 		operatorSummary = binding.operatorSummary;
 		handler = new Handler(getMainLooper());
