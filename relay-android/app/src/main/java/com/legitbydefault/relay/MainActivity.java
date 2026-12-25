@@ -2128,8 +2128,8 @@ public class MainActivity extends AppCompatActivity {
 				button.setSingleLine(true);
 				button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55, 55, 55)));
 				LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
-					(int)(38 * getResources().getDisplayMetrics().density), 1f);
-				params.setMargins(2, 2, 2, 2);
+					(int)(32 * getResources().getDisplayMetrics().density), 1f);
+				params.setMargins(1, 1, 1, 1);
 				row.addView(button, params);
 				button.setOnClickListener(v -> showSettingsCategory(name));
 			}
