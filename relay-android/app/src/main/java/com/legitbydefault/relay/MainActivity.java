@@ -3266,7 +3266,18 @@ public class MainActivity extends AppCompatActivity {
 		AlertDialog dialog = new AlertDialog.Builder(this, R.style.Theme_AlertDialog)
 			.setTitle(R.string.edit_quick_messages).setView(panel)
 			.setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.save, null).create();
-		dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+		dialog.setOnShowListener(ignored -> {
+			// AlertDialog windows can inherit flags that prevent the IME from attaching
+			// to dynamically-created EditTexts. Explicitly make this window IME-focusable.
+			if (dialog.getWindow() != null) {
+				dialog.getWindow().clearFlags(
+					WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+						| WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+				dialog.getWindow().setSoftInputMode(
+					WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+						| WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+			}
+			dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
 			StringBuilder saved = new StringBuilder();
 			for (EditText field : fields) {
 				String phrase = field.getText().toString().trim();
@@ -3279,7 +3290,8 @@ public class MainActivity extends AppCompatActivity {
 			}
 			getPreferences(Context.MODE_PRIVATE).edit().putString("quickMessages", saved.toString()).apply();
 			dialog.dismiss();
-		}));
+			});
+		});
 		dialog.show();
 	}
 
