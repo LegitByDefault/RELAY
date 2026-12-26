@@ -3216,6 +3216,23 @@ public class MainActivity extends AppCompatActivity {
 		phrase.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
 		phrase.setHint(R.string.quick_message_hint_single);
 		phrase.setText(value);
+		phrase.setFocusable(true);
+		phrase.setFocusableInTouchMode(true);
+		phrase.setOnClickListener(v -> {
+			phrase.requestFocus();
+			phrase.post(() -> {
+				android.view.inputmethod.InputMethodManager imm =
+					(android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+				if (imm != null) imm.showSoftInput(phrase, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+			});
+		});
+		phrase.setOnFocusChangeListener((v, hasFocus) -> {
+			if (hasFocus) phrase.post(() -> {
+				android.view.inputmethod.InputMethodManager imm =
+					(android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+				if (imm != null) imm.showSoftInput(phrase, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+			});
+		});
 		styleRedCursor(phrase);
 		row.addView(phrase, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		Button remove = new Button(this);
