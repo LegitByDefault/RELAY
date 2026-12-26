@@ -3271,11 +3271,11 @@ public class MainActivity extends AppCompatActivity {
 			// to dynamically-created EditTexts. Explicitly make this window IME-focusable.
 			if (dialog.getWindow() != null) {
 				dialog.getWindow().clearFlags(
-					WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
-						| WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+					android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+						| android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
 				dialog.getWindow().setSoftInputMode(
-					WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-						| WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+					android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+						| android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
 			}
 			dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
 			StringBuilder saved = new StringBuilder();
