@@ -18,6 +18,16 @@ public class RelayPacketCodecTest {
         assertEquals("HELLO – RELAY", p.message);
     }
 
+    @Test public void gpsCoordinateMessageRoundTripsAsAddressedData() {
+        String gps = "GPS: 61.21806, -149.90028";
+        RelayPacketCodec.Packet p = RelayPacketCodec.decode(
+                RelayPacketCodec.encodeData("W1ABC", ID, true, gps));
+        assertNotNull(p);
+        assertEquals("W1ABC", p.destination);
+        assertTrue(p.acknowledgementRequested);
+        assertEquals(gps, p.message);
+    }
+
     @Test public void acknowledgementRoundTripsWithoutAckRequest() {
         RelayPacketCodec.Packet p = RelayPacketCodec.decode(
                 RelayPacketCodec.encodeAcknowledgement("W1ABC", ID));
