@@ -3335,21 +3335,25 @@ public class MainActivity extends AppCompatActivity {
 		// location is available; otherwise the first listener could append later.
 		stopLocationRequest(manager);
 		Location best = null;
+		long now = System.currentTimeMillis();
 		try {
 			boolean finePermission = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
 			for (String provider : manager.getProviders(true)) {
 				if (!finePermission && !LocationManager.NETWORK_PROVIDER.equals(provider) && !LocationManager.PASSIVE_PROVIDER.equals(provider))
 					continue;
 				Location candidate = manager.getLastKnownLocation(provider);
-				if (candidate != null && (best == null || candidate.getTime() > best.getTime()))
+				if (candidate == null || !candidate.hasAccuracy()
+						|| !LocationFixPolicy.isUsable(candidate.getTime(), candidate.getAccuracy(), now))
+					continue;
+				if (best == null || LocationFixPolicy.isBetter(candidate.getAccuracy(), candidate.getTime(),
+						best.getAccuracy(), best.getTime()))
 					best = candidate;
 			}
 		} catch (SecurityException e) {
 			setStatus(getString(R.string.location_permission_denied), true);
 			return;
 		}
-		if (best != null && best.getTime() <= System.currentTimeMillis()
-				&& System.currentTimeMillis() - best.getTime() < 120000L) {
+		if (best != null) {
 			appendLocationToComposer(edit, best);
 			return;
 		}
@@ -3357,18 +3361,27 @@ public class MainActivity extends AppCompatActivity {
 			manager.removeUpdates(locationListener);
 		if (locationTimeout != null)
 			handler.removeCallbacks(locationTimeout);
+		final Location[] bestLiveFix = new Location[1];
 		locationListener = new LocationListener() {
 			@Override public void onLocationChanged(@NonNull Location location) {
-				// A provider can deliver a queued callback after its listener was
-				// replaced. Do not let that callback stop or populate a newer request.
+				// Ignore queued callbacks from superseded requests or composers.
 				if (locationListener != this || activeComposerEdit != edit)
 					return;
-				stopLocationRequest(manager);
-				long now = System.currentTimeMillis();
-				if (location.getTime() <= now && now - location.getTime() < 120000L)
-					appendLocationToComposer(edit, location);
-				else
-					setStatus(getString(R.string.location_unavailable), true);
+				long fixNow = System.currentTimeMillis();
+				if (!location.hasAccuracy()
+						|| !LocationFixPolicy.isUsable(location.getTime(), location.getAccuracy(), fixNow))
+					return;
+				Location previous = bestLiveFix[0];
+				if (previous == null || LocationFixPolicy.isBetter(location.getAccuracy(), location.getTime(),
+						previous.getAccuracy(), previous.getTime()))
+					bestLiveFix[0] = new Location(location);
+				// A sufficiently accurate fix can be used immediately; otherwise
+				// keep listening for a better one until the request timeout.
+				if (location.getAccuracy() <= 30.0f) {
+					Location selected = bestLiveFix[0];
+					stopLocationRequest(manager);
+					appendLocationToComposer(edit, selected);
+				}
 			}
 		};
 		try {
@@ -3390,8 +3403,12 @@ public class MainActivity extends AppCompatActivity {
 					// Ignore a timeout already queued for a superseded GPS request.
 					if (locationTimeout != this || locationListener == null)
 						return;
-					setStatus(getString(R.string.location_unavailable), true);
+					Location selected = bestLiveFix[0];
 					stopLocationRequest(manager);
+					if (selected != null)
+						appendLocationToComposer(edit, selected);
+					else
+						setStatus(getString(R.string.location_unavailable), true);
 				}
 			};
 			handler.postDelayed(locationTimeout, 15000L);
@@ -3415,7 +3432,8 @@ public class MainActivity extends AppCompatActivity {
 	private void appendLocationToComposer(EditText edit, Location location) {
 		if (edit == null || edit != activeComposerEdit)
 			return;
-		String coordinates = String.format(Locale.US, "GPS: %.5f, %.5f", location.getLatitude(), location.getLongitude());
+		String coordinates = String.format(Locale.US, "GPS: %.6f, %.6f (±%.0f m)",
+				location.getLatitude(), location.getLongitude(), location.getAccuracy());
 		String current = edit.getText().toString();
 		String updated = current.isEmpty() ? coordinates : current + (current.endsWith("\n") ? "" : "\n") + coordinates;
 		edit.setText(updated);
