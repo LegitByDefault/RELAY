@@ -3942,7 +3942,12 @@ public class MainActivity extends AppCompatActivity {
 			// traffic owns the transmitter.
 			return;
 		}
-		if (!transmissionRoutesReady()) return;
+		if (!transmissionRoutesReady()) {
+			cwManualPending = cwManualPending || cwActiveManual;
+			setStatus(getString(!audioOutputRouteReady()
+					? R.string.audio_output_route_unavailable : R.string.ptt_usb_not_connected), true);
+			return;
+		}
 		// A retry may have reached its deadline before the scheduler callback runs.
 		// Do not let a CW timer win that race and postpone delivery traffic.
 		if (deliveryTracker != null && deliveryTracker.hasDueRetry(System.currentTimeMillis())) {
@@ -3951,7 +3956,14 @@ public class MainActivity extends AppCompatActivity {
 		}
 		cwActiveManual = cwManualPending;
 		cwManualPending = false;
-		String id = cwCallSign == null ? "" : cwCallSign.trim().toUpperCase(Locale.US);
+		String configuredId = cwCallSign == null ? "" : cwCallSign.trim();
+		// A blank legacy CW-specific preference must not mask the station callsign.
+		if (configuredId.isEmpty() && callSign != null && !callSign.trim().isEmpty()) {
+			configuredId = callSign.trim();
+			cwCallSign = configuredId;
+			getPreferences(Context.MODE_PRIVATE).edit().putString("cwCallSign", configuredId).apply();
+		}
+		String id = configuredId.toUpperCase(Locale.US);
 		if (id.isEmpty() || id.length() > 9 || !id.matches("[A-Z0-9/]+")) {
 			cwActiveManual = false;
 			setStatus(getString(R.string.cw_id_invalid_callsign), true);
@@ -4088,6 +4100,17 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void sendManualCwId() {
+		String configuredId = cwCallSign == null ? "" : cwCallSign.trim();
+		if (configuredId.isEmpty() && callSign != null && !callSign.trim().isEmpty()) {
+			configuredId = callSign.trim();
+			cwCallSign = configuredId;
+			getPreferences(Context.MODE_PRIVATE).edit().putString("cwCallSign", configuredId).apply();
+		}
+		if (configuredId.isEmpty()) {
+			setStatus(getString(R.string.cw_id_invalid_callsign), true);
+			showCwIdSettings();
+			return;
+		}
 		cwManualPending = true;
 		if (!modemTxBusy && !decoderBusy && cwAudioTrack == null && pendingControlPackets.isEmpty() && pendingRetries.isEmpty()) startCwIdNow();
 		else setStatus(getString(R.string.cw_id_queued), true);
